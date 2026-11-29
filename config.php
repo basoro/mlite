@@ -47,7 +47,12 @@ if (DBDRIVER == 'sqlite') {
     $db_host = '';
     $db_user = '';
     $db_pass = '';
-    $db_name = BASE_DIR . '/systems/data/mlite.sdb';
+    // Nama file SQLite bisa diatur lewat SQLITEDATABASE di .env
+    // (mis. systems/data/rsgm.sdb); default tetap mlite.sdb.
+    $db_name = env('SQLITEDATABASE') ?: 'systems/data/mlite.sdb';
+    if (!str_starts_with($db_name, '/')) {
+        $db_name = BASE_DIR . '/' . $db_name;
+    }
     $db_port = '';
 } else {
     $db_host = env('MYSQLHOST') ?: 'localhost';
