@@ -48,7 +48,7 @@ if (DBDRIVER == 'sqlite') {
     $db_user = '';
     $db_pass = '';
     // Nama file SQLite bisa diatur lewat SQLITEDATABASE di .env
-    // (mis. systems/data/rsgm.sdb); default tetap mlite.sdb.
+    // (mis. systems/data/dev_mlite.sdb); default tetap mlite.sdb.
     $db_name = env('SQLITEDATABASE') ?: 'systems/data/mlite.sdb';
     if (!str_starts_with($db_name, '/')) {
         $db_name = BASE_DIR . '/' . $db_name;
