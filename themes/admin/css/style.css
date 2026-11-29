@@ -1124,7 +1124,7 @@ select[multiple].form-control {
 /* Menu aktif: huruf dibalik (invert) menjadi putih terang dan ditebalkan.
    Warna dasar dibuat hitam agar hasil inversinya putih (#fff), bukan gelap. */
 .menu-top .navbar-nav>li.dropdown.active>a {
-    color: #000000;
+    /* color: #000000; */
     filter: invert(1);
     font-weight: bold;
 }
