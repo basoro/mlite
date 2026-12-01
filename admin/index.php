@@ -196,6 +196,15 @@ try {
             }
         });
 
+        // URL modul tanpa metode (mis. /admin/profil): pakai metode pertama dari
+        // navigasi modul agar nav dan data modul tetap terisi sebelum layout digambar.
+        $core->router->set('(:str)', function ($module) use ($core) {
+            $nav = $core->module->{$module} ? $core->module->{$module}->navigation() : [];
+            $method = !empty($nav) ? reset($nav) : 'index';
+            $core->createNav($module, $method);
+            $core->loadModule($module, $method);
+        });
+
         $core->router->execute();
         $core->drawTheme('index.html');
         $core->module->finishLoop();
