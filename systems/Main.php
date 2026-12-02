@@ -229,7 +229,10 @@ abstract class Main
             return '<strong>Upstream Server</strong><br />The server is not valid. Please correct it or go to settings module and save.';
         }
 
-        return trim($buffer);
+        // Hanya HTML yang boleh di-trim. trim() membuang byte NUL/whitespace di
+        // akhir sehingga unduhan biner (ZIP modul, berkas) terpotong beberapa
+        // byte dan ditolak klien walau status HTTP 200.
+        return $isHTML ? trim($buffer) : $buffer;
     }
 
     public function loginCheck()
