@@ -89,6 +89,8 @@ Jika Anda ingin tetap up to date dengan semua berita terbaru, perbaikan bug dan 
 
 Pembaruan mengunduh paket sumber (`mlite-<tag>.zip`) tanpa `vendor/`; folder `vendor/` yang sudah terpasang dipertahankan. Bila fitur PDF/email memerlukan dependensi baru, unduh paket built-in atau paket `-full` versi terbaru.
 
+Instalasi 6.4.5 dan versi sebelumnya: buat folder `tmp/` lebih dulu (`mkdir tmp`) karena updater lama berhenti sebelum mengunduh bila folder tersebut belum ada. Updater lama juga tidak menyalin berkas root (`index.php`, `tools.php`, `.htaccess`), jadi setelah pembaruan pertama salin berkas itu dari paket rilis. Versi 6.5.1 dan seterusnya membuat `tmp/` otomatis dan ikut memperbarui berkas root.
+
 Jika terjadi kesalahan atau kesulitan update otomatis, Anda dapat menggunakan mode update manual. Untuk melakukannya, unduh mLITE versi terbaru, unggah ke direktori aplikasi utama, lalu tambahkan parameter `&manual` di akhir URL bookmark pembaruan. CMS akan mendeteksi paket zip dan ketika Anda mengklik tombol update, proses mengekstrak dan menimpa file akan dilakukan.
 
 Sebelum setiap pembaruan, mLITE membuat cadangan. Anda akan menemukannya di direktori skrip, di folder `backup/`. Jika pembaruan gagal, Anda dapat memulihkannya kapan saja.

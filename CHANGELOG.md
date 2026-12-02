@@ -1,5 +1,16 @@
 # Changelog
 
+## [6.5.1] - 2026-12-02
+
+### Fixed
+- Bootstrap aplikasi (`systems/Main.php`) kini membuat `tmp/` dan `admin/tmp` bila belum ada. Sebelumnya pembaruan dari 6.4.5 lewat **Pengaturan -> Pembaruan** berhenti di halaman "System Error" karena updater lama membuka `tmp/latest.zip` sebelum foldernya dibuat; folder yang sama dipakai cache tampilan, QR, dan berkas sementara plugin.
+- `settings.version` di `mlite_db.sql` dinaikkan ke `6.5.1` dan `case '6.5.0'` di `systems/upgrade.php` mengembalikan `6.5.1` (fallback akhir juga `6.5.1`), sehingga workflow Auto Release membuat tag `6.5.1` beserta asetnya pada push ke `master`. Rilis ini tidak membawa perubahan skema.
+
+### Catatan pembaruan dari 6.4.5
+- Updater 6.4.5 berhenti sebelum mengunduh apa pun bila `tmp/` belum ada (`fopen(tmp/latest.zip)`), jadi `mkdir tmp` (atau unggah satu folder kosong `tmp/`) perlu dilakukan sekali sebelum menekan **Update**. Setelah itu pembaruan ke 6.5.0 berjalan normal; 6.5.1 dan seterusnya tidak memerlukannya lagi karena folder dibuat otomatis saat aplikasi dibuka.
+- Updater 6.4.5 hanya menyalin `systems/`, `plugins/`, `assets/`, dan `themes/`, lalu mengembalikan `config.php` dan `manifest.json`. Berkas root seperti `index.php`, `tools.php`, dan `.htaccess` tidak ikut diperbarui, termasuk aturan 403 baru pada `tools.php`; setelah pembaruan pertama, salin berkas root dari paket rilis (atau pasang paket built-in/-full) agar seluruh berkas satu versi. Updater 6.5.0 sudah menyalin berkas root tersebut.
+- Cadangan sebelum pembaruan tetap dibuat di `backup/<tanggal>/` (`systems`, `plugins`, `assets`, `themes`, `config.php`, `manifest.json`). `vendor/`, `.env`, `systems/data/`, dan `plugins/lisensi/` tidak disentuh, sehingga dependensi dan data pengguna tetap aman.
+
 ## [6.5.0] - 2026-12-02
 
 ### Added

@@ -3202,10 +3202,17 @@ switch ($version) {
         // Tidak ada perubahan skema.
         $return = '6.5.0';
         break;
+
+    case '6.5.0':
+        // Release v6.5.1: bootstrap aplikasi membuat tmp/ dan admin/tmp bila
+        // belum ada, sehingga pembaruan dari 6.4.5 tidak lagi berhenti karena
+        // updater lama gagal membuka tmp/latest.zip. Tidak ada perubahan skema.
+        $return = '6.5.1';
+        break;
     }
 
     if (!isset($return) || !$return) {
-        $return = '6.5.0';
+        $return = '6.5.1';
     }
 
 return $return;

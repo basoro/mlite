@@ -30,6 +30,17 @@ abstract class Main
         }
         QueryWrapper::connect($dsn, DBUSER, DBPASS);
 
+        // Folder tmp dipakai updater, cache, dan berkas sementara. Pastikan
+        // selalu ada agar instalasi baru tidak gagal menulis ke dalamnya.
+        if (!is_dir(BASE_DIR . '/tmp')) {
+            mkdir(BASE_DIR . '/tmp', 0755);
+        }
+
+        // admin/tmp menyimpan QR dan hasil cetak yang dibuat plugin.
+        if (!is_dir(BASE_DIR . '/' . ADMIN . '/tmp')) {
+            mkdir(BASE_DIR . '/' . ADMIN . '/tmp', 0755);
+        }
+
         if (!is_dir(WEBAPPS_PATH)) {
             mkdir(WEBAPPS_PATH, 0777);
         }

@@ -104,6 +104,7 @@ Catatan:
 - Websocket Workerman tidak didukung di Windows karena membutuhkan `pcntl`.
 - Pembaruan lewat **Pengaturan -> Pembaruan** mengunduh paket sumber tanpa `vendor/`; `vendor/` yang sudah ada dipertahankan. Bila fitur PDF/email membutuhkan dependensi baru, unduh paket built-in versi terbaru.
 - Pengguna paket built-in 6.3.0: pembaruan otomatis lama belum bisa berjalan karena ekstensi `zip` belum aktif. Unduh paket 6.5.0 atau lebih baru, ganti folder `php/` dan `start.bat`, dan jangan menyentuh `.env` atau `systems/data/`.
+- Instalasi 6.4.5 atau lebih lama: buat folder `tmp/` lebih dulu (`mkdir tmp`) karena updater lama gagal sebelum mengunduh bila folder itu belum ada. Updater lama juga tidak menyalin berkas root (`index.php`, `tools.php`, `.htaccess`), jadi salin berkas tersebut dari paket rilis setelah pembaruan pertama. Versi 6.5.1 dan seterusnya membuat `tmp/` otomatis dan ikut memperbarui berkas root.
 
 ## Menjalankan Websocket (workerman.php)
 
