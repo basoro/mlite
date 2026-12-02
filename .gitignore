@@ -28,6 +28,7 @@ plugins/jasper
 plugins/apam
 plugins/utd/www
 plugins/lisensi
+plugins/rme_pro
 plugins/licenserver
 plugins/foo
 tools/
