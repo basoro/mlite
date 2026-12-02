@@ -40,10 +40,8 @@ class SoapRevision
         if (self::$schemaChecked) {
             return;
         }
-        self::$schemaChecked = true;
-
         try {
-            $pdo->exec("
+            $ddl = "
                 CREATE TABLE IF NOT EXISTS `mlite_rme_revisions` (
                   `id` bigint(20) NOT NULL AUTO_INCREMENT,
                   `module` varchar(40) NOT NULL DEFAULT 'rawat_jalan',
@@ -70,7 +68,15 @@ class SoapRevision
                   KEY `idx_no_rawat` (`no_rawat`),
                   KEY `idx_created` (`created_at`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-            ");
+            ";
+
+            // DDL di atas memakai dialek MySQL; SQLite memerlukan penerjemahan
+            // (AUTO_INCREMENT, enum, KEY, ENGINE) agar tabel benar-benar dibuat.
+            if ($pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite') {
+                MigrationRunner::create_table($pdo, $ddl, true);
+            } else {
+                $pdo->exec($ddl);
+            }
 
             $auditCols = [
                 'entry_created_at' => 'DATETIME NULL DEFAULT NULL',
@@ -81,13 +87,20 @@ class SoapRevision
                 'void_reason'      => 'VARCHAR(255) NULL DEFAULT NULL',
             ];
             foreach (['pemeriksaan_ralan', 'pemeriksaan_ranap'] as $tbl) {
-                $existing = $pdo->query("SHOW COLUMNS FROM `{$tbl}`")->fetchAll(\PDO::FETCH_COLUMN);
-                foreach ($auditCols as $col => $def) {
-                    if (!in_array($col, $existing, true)) {
-                        $pdo->exec("ALTER TABLE `{$tbl}` ADD COLUMN `{$col}` {$def}");
+                try {
+                    $existing = MigrationRunner::columns($pdo, $tbl);
+
+                    foreach ($auditCols as $col => $def) {
+                        if (!in_array($col, $existing, true)) {
+                            $pdo->exec("ALTER TABLE `{$tbl}` ADD COLUMN `{$col}` {$def}");
+                        }
                     }
+                } catch (\Throwable $e) {
+                    // Tabel pemeriksaan tidak tersedia pada instalasi ini.
                 }
             }
+
+            self::$schemaChecked = true;
         } catch (\Throwable $e) {
             error_log('SoapRevision ensureSchema error: ' . $e->getMessage());
         }
@@ -225,7 +238,7 @@ class SoapRevision
     {
         static $cache = [];
         if (!isset($cache[$table])) {
-            $cols = $pdo->query("SHOW COLUMNS FROM `{$table}`")->fetchAll(\PDO::FETCH_COLUMN);
+            $cols = MigrationRunner::columns($pdo, $table);
             $cache[$table] = array_values(array_diff($cols, [
                 'entry_created_at', 'last_revised_at', 'revision_count',
                 'deleted_at', 'deleted_by', 'void_reason'

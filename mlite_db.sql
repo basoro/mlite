@@ -3420,6 +3420,25 @@ CREATE TABLE `mlite_surat_sakit` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;
 
 
+CREATE TABLE `mlite_surat_perawatan` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `nomor_surat` varchar(100) DEFAULT NULL,
+  `no_rawat` varchar(100) DEFAULT NULL,
+  `no_rkm_medis` varchar(100) DEFAULT NULL,
+  `nm_pasien` varchar(100) DEFAULT NULL,
+  `tgl_lahir` varchar(100) DEFAULT NULL,
+  `umur` varchar(100) DEFAULT NULL,
+  `jk` varchar(100) DEFAULT NULL,
+  `alamat` TEXT DEFAULT NULL,
+  `tanggal_perawatan` varchar(100) DEFAULT NULL,
+  `diagnosa` varchar(100) DEFAULT NULL,
+  `keperluan` varchar(250) DEFAULT NULL,
+  `dokter` varchar(100) DEFAULT NULL,
+  `petugas` varchar(100) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;
+
+
 CREATE TABLE `mlite_surat_sehat` (
   `id` int NOT NULL AUTO_INCREMENT,
   `nomor_surat` varchar(100) DEFAULT NULL,

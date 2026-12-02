@@ -82,6 +82,15 @@ define('ADMIN', 'admin');
 // Themes path
 define('THEMES', BASE_DIR . '/themes');
 
+// Folder layout admin (bukan skin Bootstrap settings.theme_admin).
+// Diatur lewat ADMIN_THEME_DIR di .env; fallback ke "admin" bila kosong
+// atau foldernya tidak tersedia agar admin tidak pernah gagal tampil.
+$adminThemeDir = basename(trim((string) (env('ADMIN_THEME_DIR') ?: 'admin')));
+if ($adminThemeDir === '' || $adminThemeDir === '.' || !is_dir(THEMES . '/' . $adminThemeDir)) {
+    $adminThemeDir = 'admin';
+}
+define('ADMIN_THEME_DIR', $adminThemeDir);
+
 // Modules path
 define('MODULES', BASE_DIR . '/plugins');
 

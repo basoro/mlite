@@ -105,11 +105,20 @@ abstract class Main
             mkdir(UPLOADS."/radiologi", 0777);
         }
         
+        $adminThemeDir = admin_theme_dir();
+        $adminThemeLogo = THEMES.'/'.$adminThemeDir.'/img/logo.png';
+        $adminThemeWallpaper = THEMES.'/'.$adminThemeDir.'/img/wallpaper.jpg';
+        if (!file_exists($adminThemeLogo)) {
+            $adminThemeLogo = THEMES.'/admin/img/logo.png';
+        }
+        if (!file_exists($adminThemeWallpaper)) {
+            $adminThemeWallpaper = THEMES.'/admin/img/wallpaper.jpg';
+        }
         if (!file_exists(UPLOADS.'/settings/logo.png')) {
-            copy(THEMES.'/admin/img/logo.png', UPLOADS.'/settings/logo.png');
+            copy($adminThemeLogo, UPLOADS.'/settings/logo.png');
         }
         if (!file_exists(UPLOADS.'/settings/wallpaper.jpg')) {
-            copy(THEMES.'/admin/img/wallpaper.jpg', UPLOADS.'/settings/wallpaper.jpg');
+            copy($adminThemeWallpaper, UPLOADS.'/settings/wallpaper.jpg');
         }
 
         $this->settings = new Settings($this);
@@ -119,6 +128,11 @@ abstract class Main
         $this->router = new Router;
 
         $this->append(base64_decode('PG1ldGEgbmFtZT0iZ2VuZXJhdG9yIiBjb250ZW50PSJNZWRpYyBMSVRFIEluZG9uZXNpYSIgLz4='), 'header');
+
+        // Lisensi membaca pengaturan lewat $GLOBALS['core']. Tanpa ini,
+        // License::can()/payload() menganggap instalasi belum punya core dan
+        // seluruh gate modul/tema berbayar tidak pernah aktif.
+        $GLOBALS['core'] = $this;
     }
 
     public function db($table = null)

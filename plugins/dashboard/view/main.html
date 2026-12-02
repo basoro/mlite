@@ -8,7 +8,7 @@
     <link rel="icon" href="{?=url()?}/{?=isset_or($settings.logo)?}" type="image/x-icon">
     <link href="{?=url()?}/assets/css/{?=isset_or($settings.theme_admin)?}.min.css" rel="stylesheet">
     <link href="{?=url()?}/assets/css/animate.min.css" rel="stylesheet">
-    <link href="{?=url(THEMES.'/admin/css/style.css?v='.$mlite.version)?}" rel="stylesheet">
+    <link href="{?=url(THEMES.'/'.admin_theme_dir().'/css/style.css?v='.$mlite.version)?}" rel="stylesheet">
     <link href="{?=url()?}/assets/css/font-awesome.css" rel="stylesheet">
     
     <!-- PWA Support -->
@@ -38,8 +38,8 @@
     <script src="{?=url()?}/assets/jscripts/bootbox.min.js"></script>
     <script src="{?=url()?}/assets/jscripts/html.sortable.min.js"></script>
     <script src="{?=url()?}/assets/jscripts/tinynav.min.js"></script>
-    <script src="{?=url(THEMES.'/admin/js/kalypto.min.js')?}"></script>
-    <script src="{?=url(THEMES.'/admin/js/selectator.js')?}"></script>
+    <script src="{?=url(THEMES.'/'.admin_theme_dir().'/js/kalypto.min.js')?}"></script>
+    <script src="{?=url(THEMES.'/'.admin_theme_dir().'/js/selectator.js')?}"></script>
     
 
 </head>
@@ -392,7 +392,7 @@
             </div>
             <div class="modal-body">
               <div class="text-center">
-                <img src="{?=url()?}/themes/admin/img/logo.png" width="100px" alt="">
+                <img src="{?=url()?}/themes/{?=admin_theme_dir()?}/img/logo.png" width="100px" alt="">
                 <h4>
                   Telegram Group mLITE Indonesia
                   <div class="">
@@ -423,7 +423,7 @@
             </div>
             <div class="modal-body">
               <div class="text-center">
-                <img src="{?=url()?}/themes/admin/img/logo.png" width="50px" alt="">
+                <img src="{?=url()?}/themes/{?=admin_theme_dir()?}/img/logo.png" width="50px" alt="">
                 <h4>
                   mLITE
                   <div class="">
@@ -463,6 +463,6 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 <!-- End PWA Support -->
-<script src="{?= url(THEMES.'/admin/js/scripts.js') ?}"></script>
+<script src="{?= url(THEMES.'/'.admin_theme_dir().'/js/scripts.js') ?}"></script>
 </body>
 </html>

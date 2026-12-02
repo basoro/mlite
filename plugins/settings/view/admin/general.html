@@ -436,6 +436,18 @@
             <form method="post" action="{?=url([ADMIN,'settings','license'])?}">
                 <div class="modal-body">
                     <p>Tempel <strong>token lisensi</strong> dari server lisensi mLITE (diawali <code>MLITE1.</code>) pada isian di bawah untuk mengaktifkan modul tambahan di instalasi ini. Token diperiksa langsung oleh aplikasi, tanpa mengirim data pasien ke mana pun.</p>
+                    {if: \Systems\Lib\License::hasPublicKey()}
+                    <p class="text-muted small">
+                        Kunci publik lisensi terpasang (sidik jari
+                        <code>{?=substr(hash('sha256', LICENSE_PUBLIC_KEY), 0, 12)?}</code>).
+                        Token hanya sah bila ditandatangani dengan kunci privat pasangan kunci ini.
+                    </p>
+                    {else}
+                    <div class="alert alert-warning">
+                        <b>LICENSE_PUBLIC_KEY belum diisi.</b> Token <code>MLITE1.…</code> tidak bisa diverifikasi
+                        sebelum kunci publik server lisensi dipasang di <code>.env</code>.
+                    </div>
+                    {/if}
                     <p>Kode validasi pendaftaran lama juga masih diterima. Kode validasi pendaftaran bisa dilihat pada email konfirmasi <a href="{?=url([ADMIN,'settings','cekdaftar'])?}"><b>permintaan kode validasi</b></a>, dan juga bisa dipakai sebagai API KEY Whatsapp Gateway.</p>
                     <textarea name="license-key" class="form-control" rows="3" style="font-family:monospace;font-size:12px;" placeholder="MLITE1...."></textarea>
                 </div>

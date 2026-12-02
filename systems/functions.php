@@ -443,6 +443,16 @@ function getRedirectData()
 }
 
 
+/**
+ * Direktori tema layout admin yang boleh dipakai. Tema berbayar yang belum
+ * termasuk lisensi otomatis jatuh ke tema bawaan.
+ */
+function admin_theme_dir()
+{
+    return \Systems\Lib\AdminTheme::dir();
+}
+
+
 function currentURL($query = false)
 {
     if (isset_or($GLOBALS['core'], null) instanceof \Systems\Admin) {

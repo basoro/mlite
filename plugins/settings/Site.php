@@ -23,7 +23,7 @@ class Site extends SiteModule
           <title>mLITE</title>
           <link rel="icon" href="'.url().'/favicon.png" type="image/ico">
           <link href="'.url().'/assets/css/bootstrap.min.css" rel="stylesheet">
-          <link href="'.url().'/themes/admin/css/style.css" rel="stylesheet">
+          <link href="'.url().'/themes/'.admin_theme_dir().'/css/style.css" rel="stylesheet">
           <style>
           body{
               background-color: #fff;

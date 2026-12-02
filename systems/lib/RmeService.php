@@ -37,9 +37,7 @@ class RmeService
         if (self::$schemaEnsured) {
             return;
         }
-        self::$schemaEnsured = true;
-
-        $pdo->exec("
+        self::runDdl($pdo, "
             CREATE TABLE IF NOT EXISTS `mlite_rme_access_logs` (
                 `id` BIGINT(20) NOT NULL AUTO_INCREMENT,
                 `user_id` INT(11) NOT NULL DEFAULT 0,
@@ -64,7 +62,7 @@ class RmeService
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         ");
 
-        $pdo->exec("
+        self::runDdl($pdo, "
             CREATE TABLE IF NOT EXISTS `mlite_klpcm_reviews` (
                 `id` BIGINT(20) NOT NULL AUTO_INCREMENT,
                 `no_rawat` VARCHAR(30) NOT NULL,
@@ -94,17 +92,18 @@ class RmeService
 
         // Upgrade kolom workflow KLPCM secara idempoten bila tabel sudah ada sebelumnya
         try {
-            $revCols = [];
-            $statusType = '';
-            foreach ($pdo->query("SHOW COLUMNS FROM `mlite_klpcm_reviews`")->fetchAll(\PDO::FETCH_ASSOC) as $rc) {
-                $revCols[$rc['Field']] = true;
-                if ($rc['Field'] === 'status_review') {
-                    $statusType = (string)$rc['Type'];
+            $isSqlite = $pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite';
+            $revCols = array_flip(MigrationRunner::columns($pdo, 'mlite_klpcm_reviews'));
+
+            // MODIFY COLUMN hanya dikenal MySQL; SQLite tidak membatasi panjang TEXT.
+            if (!$isSqlite) {
+                $statusRow = $pdo->query("SHOW COLUMNS FROM `mlite_klpcm_reviews` LIKE 'status_review'")->fetch(\PDO::FETCH_ASSOC);
+                $statusType = isset($statusRow['Type']) ? (string)$statusRow['Type'] : '';
+                if (strpos($statusType, 'Menunggu Verifikasi RM') === false) {
+                    $pdo->exec("ALTER TABLE `mlite_klpcm_reviews` MODIFY COLUMN `status_review` ENUM('Lengkap','Belum Lengkap','Perlu Revisi','Menunggu Verifikasi RM') NOT NULL DEFAULT 'Belum Lengkap'");
                 }
             }
-            if (strpos($statusType, 'Menunggu Verifikasi RM') === false) {
-                $pdo->exec("ALTER TABLE `mlite_klpcm_reviews` MODIFY COLUMN `status_review` ENUM('Lengkap','Belum Lengkap','Perlu Revisi','Menunggu Verifikasi RM') NOT NULL DEFAULT 'Belum Lengkap'");
-            }
+
             $extraRevCols = [
                 'target_ppas'    => "ADD COLUMN `target_ppas` VARCHAR(255) NOT NULL DEFAULT '' AFTER `catatan`",
                 'returned_at'    => "ADD COLUMN `returned_at` DATETIME NULL DEFAULT NULL AFTER `target_ppas`",
@@ -119,13 +118,13 @@ class RmeService
                     $alters[] = $ddl;
                 }
             }
-            if (!empty($alters)) {
-                $pdo->exec("ALTER TABLE `mlite_klpcm_reviews` " . implode(', ', $alters));
+            foreach ($alters as $ddl) {
+                MigrationRunner::alter_table($pdo, "ALTER TABLE `mlite_klpcm_reviews` " . $ddl, $isSqlite);
             }
         } catch (\Throwable $e) {
         }
 
-        $pdo->exec("
+        self::runDdl($pdo, "
             CREATE TABLE IF NOT EXISTS `mlite_klpcm_notifications` (
                 `id` BIGINT(20) NOT NULL AUTO_INCREMENT,
                 `no_rawat` VARCHAR(30) NOT NULL,
@@ -149,7 +148,7 @@ class RmeService
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         ");
 
-        $pdo->exec("
+        self::runDdl($pdo, "
             CREATE TABLE IF NOT EXISTS `mlite_mrmik_singkatan` (
                 `id` INT(11) NOT NULL AUTO_INCREMENT,
                 `kode` VARCHAR(50) NOT NULL,
@@ -168,6 +167,20 @@ class RmeService
         ");
 
         self::seedDefaultSingkatan($pdo);
+        self::$schemaEnsured = true;
+    }
+
+    /**
+     * Jalankan DDL bergaya MySQL pada driver aktif.
+     */
+    private static function runDdl(\PDO $pdo, string $ddl): void
+    {
+        if ($pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite') {
+            MigrationRunner::create_table($pdo, $ddl, true);
+            return;
+        }
+
+        $pdo->exec($ddl);
     }
 
     /* =========================================================================
@@ -331,13 +344,14 @@ class RmeService
             }
 
             // Dedup 5 detik agar request ganda / AJAX cepat tidak duplikat
+            $dedupSince = date('Y-m-d H:i:s', time() - 5);
             $stDup = $pdo->prepare("
                 SELECT id FROM mlite_rme_access_logs
                 WHERE user_id = ? AND action_type = ? AND route = ? AND no_rkm_medis = ? AND no_rawat = ?
-                  AND created_at >= DATE_SUB(NOW(), INTERVAL 5 SECOND)
+                  AND created_at >= ?
                 LIMIT 1
             ");
-            $stDup->execute([$userId, $actionType, $route, $noRm, $noRawat]);
+            $stDup->execute([$userId, $actionType, $route, $noRm, $noRawat, $dedupSince]);
             if ($stDup->fetchColumn()) {
                 return;
             }
@@ -348,8 +362,9 @@ class RmeService
             $ins = $pdo->prepare("
                 INSERT INTO mlite_rme_access_logs
                 (user_id, username, fullname, user_role, action_type, module, route, no_rkm_medis, nm_pasien, no_rawat, detail, ip_address, user_agent, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ");
+            $now = date('Y-m-d H:i:s');
             $ins->execute([
                 $userId,
                 $username,
@@ -364,6 +379,7 @@ class RmeService
                 mb_substr($detail, 0, 250),
                 $ip,
                 $ua,
+                $now,
             ]);
         } catch (\Throwable $e) {
         }
@@ -753,7 +769,7 @@ class RmeService
         // Pindai seluruh tabel Form RME (82+ form Rajal, IGD, Ranap, Bedah) — HANYA menilai form yang benar-benar diisi
         $existingTables = [];
         try {
-            $existingTables = array_flip($pdo->query("SHOW TABLES")->fetchAll(\PDO::FETCH_COLUMN));
+            $existingTables = array_flip(MigrationRunner::tables($pdo));
         } catch (\Throwable $e) {
         }
 
@@ -1056,7 +1072,7 @@ class RmeService
 
         // 3. Pembuat form RME (created_by) pada kunjungan ini
         if (!empty($rmeFormMap)) {
-            $existingTables = array_flip($pdo->query("SHOW TABLES")->fetchAll(\PDO::FETCH_COLUMN));
+            $existingTables = array_flip(MigrationRunner::tables($pdo));
             $seenTbl = [];
             foreach ($rmeFormMap as $fi) {
                 $tbl = trim((string)($fi['table'] ?? ''));
@@ -1066,7 +1082,7 @@ class RmeService
                 if (!preg_match('/^[a-zA-Z0-9_]+$/', $tbl)) continue;
                 $seenTbl[$tbl] = true;
                 try {
-                    $cols = $pdo->query("SHOW COLUMNS FROM `{$tbl}`")->fetchAll(\PDO::FETCH_COLUMN);
+                    $cols = MigrationRunner::columns($pdo, $tbl);
                     if (!in_array('created_by', $cols, true) || !in_array('no_rawat', $cols, true)) continue;
                     $q = $pdo->prepare("SELECT DISTINCT created_by FROM `{$tbl}` WHERE no_rawat = ? AND created_by IS NOT NULL AND created_by != ''");
                     $q->execute([$noRawat]);
@@ -1150,48 +1166,60 @@ class RmeService
         }
         $targetPpasStr = implode(',', $targetUsernames);
 
-        $st = $pdo->prepare("
-            INSERT INTO mlite_klpcm_reviews
-                (no_rawat, no_rkm_medis, status_review, konsistensi_klinis, kejelasan_catatan, informed_consent_ok, skor_kuantitatif, catatan, target_ppas, returned_at, due_at, reviewer_username, reviewer_name, reviewed_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
-            ON DUPLICATE KEY UPDATE
-                no_rkm_medis = VALUES(no_rkm_medis),
-                status_review = VALUES(status_review),
-                konsistensi_klinis = VALUES(konsistensi_klinis),
-                kejelasan_catatan = VALUES(kejelasan_catatan),
-                informed_consent_ok = VALUES(informed_consent_ok),
-                skor_kuantitatif = VALUES(skor_kuantitatif),
-                catatan = VALUES(catatan),
-                target_ppas = VALUES(target_ppas),
-                returned_at = IF(VALUES(returned_at) IS NOT NULL, VALUES(returned_at), returned_at),
-                due_at = IF(VALUES(due_at) IS NOT NULL, VALUES(due_at), due_at),
-                reviewer_username = VALUES(reviewer_username),
-                reviewer_name = VALUES(reviewer_name),
-                updated_at = NOW()
-        ");
-        $st->execute([$noRawat, $noRm, $statusReview, $konsistensi, $kejelasan, $icOk, $skor, $catatan, $targetPpasStr, $returnedAt, $dueAt, $uname, $fname]);
+        // Upsert portabel: ON DUPLICATE KEY UPDATE hanya ada di MySQL.
+        $now = date('Y-m-d H:i:s');
+        $stExist = $pdo->prepare("SELECT id, returned_at, due_at FROM mlite_klpcm_reviews WHERE no_rawat = ? LIMIT 1");
+        $stExist->execute([$noRawat]);
+        $existingReview = $stExist->fetch(\PDO::FETCH_ASSOC);
+
+        if ($existingReview) {
+            $returnedAtFinal = $returnedAt !== null ? $returnedAt : $existingReview['returned_at'];
+            $dueAtFinal = $dueAt !== null ? $dueAt : $existingReview['due_at'];
+            $st = $pdo->prepare("
+                UPDATE mlite_klpcm_reviews SET
+                    no_rkm_medis = ?, status_review = ?, konsistensi_klinis = ?, kejelasan_catatan = ?,
+                    informed_consent_ok = ?, skor_kuantitatif = ?, catatan = ?, target_ppas = ?,
+                    returned_at = ?, due_at = ?, reviewer_username = ?, reviewer_name = ?, updated_at = ?
+                WHERE id = ?
+            ");
+            $st->execute([
+                $noRm, $statusReview, $konsistensi, $kejelasan, $icOk, $skor,
+                $catatan, $targetPpasStr, $returnedAtFinal, $dueAtFinal,
+                $uname, $fname, $now, (int)$existingReview['id'],
+            ]);
+        } else {
+            $st = $pdo->prepare("
+                INSERT INTO mlite_klpcm_reviews
+                    (no_rawat, no_rkm_medis, status_review, konsistensi_klinis, kejelasan_catatan, informed_consent_ok, skor_kuantitatif, catatan, target_ppas, returned_at, due_at, reviewer_username, reviewer_name, reviewed_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ");
+            $st->execute([
+                $noRawat, $noRm, $statusReview, $konsistensi, $kejelasan, $icOk, $skor,
+                $catatan, $targetPpasStr, $returnedAt, $dueAt, $uname, $fname, $now, $now,
+            ]);
+        }
 
         $notifSentCount = 0;
         if ($statusReview === 'Lengkap') {
             // Selesaikan seluruh notifikasi terbuka untuk kunjungan ini
-            $pdo->prepare("UPDATE mlite_klpcm_notifications SET is_resolved = 1, is_read = 1, resolved_at = NOW() WHERE no_rawat = ? AND is_resolved = 0")
-                ->execute([$noRawat]);
+            $pdo->prepare("UPDATE mlite_klpcm_notifications SET is_resolved = 1, is_read = 1, resolved_at = ? WHERE no_rawat = ? AND is_resolved = 0")
+                ->execute([$now, $noRawat]);
         } elseif ($isReturnToPpa) {
             // Tutup notifikasi terbuka sebelumnya agar tidak menumpuk ganda, lalu buat notifikasi baru ke PPA target
-            $pdo->prepare("UPDATE mlite_klpcm_notifications SET is_resolved = 1, resolved_at = NOW() WHERE no_rawat = ? AND is_resolved = 0")
-                ->execute([$noRawat]);
+            $pdo->prepare("UPDATE mlite_klpcm_notifications SET is_resolved = 1, resolved_at = ? WHERE no_rawat = ? AND is_resolved = 0")
+                ->execute([$now, $noRawat]);
 
             $msg = $catatan !== '' ? $catatan : 'Mohon melengkapi isian rekam medis & formulir RME sesuai hasil review KLPCM.';
             $insN = $pdo->prepare("
                 INSERT INTO mlite_klpcm_notifications
                     (no_rawat, no_rkm_medis, nm_pasien, target_username, target_name, notif_type, status_review, message, due_at, is_read, is_resolved, created_by, created_by_name, created_at)
-                VALUES (?, ?, ?, ?, ?, 'RETURNED_TO_PPA', ?, ?, ?, 0, 0, ?, ?, NOW())
+                VALUES (?, ?, ?, ?, ?, 'RETURNED_TO_PPA', ?, ?, ?, 0, 0, ?, ?, ?)
             ");
             foreach ($targetUsernames as $tu) {
                 $stU = $pdo->prepare("SELECT fullname FROM mlite_users WHERE username = ? LIMIT 1");
                 $stU->execute([$tu]);
                 $tName = (string)($stU->fetchColumn() ?: $tu);
-                $insN->execute([$noRawat, $noRm, $nmPasien, $tu, $tName, $statusReview, $msg, $dueAt, $uname, $fname]);
+                $insN->execute([$noRawat, $noRm, $nmPasien, $tu, $tName, $statusReview, $msg, $dueAt, $uname, $fname, $now]);
                 $notifSentCount++;
             }
         }
@@ -1223,6 +1251,7 @@ class RmeService
         $uname = (string)$core->getUserInfo('username', $uid, true);
         $fname = (string)$core->getUserInfo('fullname', $uid, true) ?: $uname;
         $noteClean = trim($note);
+        $now = date('Y-m-d H:i:s');
 
         $stRev = $pdo->prepare("SELECT * FROM mlite_klpcm_reviews WHERE no_rawat = ? LIMIT 1");
         $stRev->execute([$noRawat]);
@@ -1234,16 +1263,16 @@ class RmeService
         $pdo->prepare("
             UPDATE mlite_klpcm_reviews
             SET status_review = 'Menunggu Verifikasi RM',
-                resubmitted_at = NOW(),
+                resubmitted_at = ?,
                 resubmitted_by = ?,
                 resubmit_note = ?,
-                updated_at = NOW()
+                updated_at = ?
             WHERE no_rawat = ?
-        ")->execute([$fname, $noteClean, $noRawat]);
+        ")->execute([$now, $fname, $noteClean, $now, $noRawat]);
 
         // Selesaikan notifikasi RETURNED_TO_PPA untuk no_rawat ini
-        $pdo->prepare("UPDATE mlite_klpcm_notifications SET is_resolved = 1, is_read = 1, resolved_at = NOW() WHERE no_rawat = ? AND notif_type = 'RETURNED_TO_PPA' AND is_resolved = 0")
-            ->execute([$noRawat]);
+        $pdo->prepare("UPDATE mlite_klpcm_notifications SET is_resolved = 1, is_read = 1, resolved_at = ? WHERE no_rawat = ? AND notif_type = 'RETURNED_TO_PPA' AND is_resolved = 0")
+            ->execute([$now, $noRawat]);
 
         // Ambil nama pasien
         $stP = $pdo->prepare("SELECT r.no_rkm_medis, p.nm_pasien FROM reg_periksa r LEFT JOIN pasien p ON p.no_rkm_medis = r.no_rkm_medis WHERE r.no_rawat = ? LIMIT 1");
@@ -1257,8 +1286,8 @@ class RmeService
         $pdo->prepare("
             INSERT INTO mlite_klpcm_notifications
                 (no_rawat, no_rkm_medis, nm_pasien, target_username, target_name, notif_type, status_review, message, due_at, is_read, is_resolved, created_by, created_by_name, created_at)
-            VALUES (?, ?, ?, '__KOMITE_RM__', 'Komite / Petugas RM', 'RESUBMITTED_TO_RM', 'Menunggu Verifikasi RM', ?, NULL, 0, 0, ?, ?, NOW())
-        ")->execute([$noRawat, $noRm, $nmPasien, $msgRm, $uname, $fname]);
+            VALUES (?, ?, ?, '__KOMITE_RM__', 'Komite / Petugas RM', 'RESUBMITTED_TO_RM', 'Menunggu Verifikasi RM', ?, NULL, 0, 0, ?, ?, ?)
+        ")->execute([$noRawat, $noRm, $nmPasien, $msgRm, $uname, $fname, $now]);
 
         return ['status' => 'success', 'message' => 'Status berkas ' . $noRawat . ' berhasil diperbarui menjadi Menunggu Verifikasi RM.'];
     }
@@ -1352,8 +1381,9 @@ class RmeService
 
         // 2. NOTIFIKASI KLINIS — Rujukan Internal Poli yang belum dijawab (7 hari terakhir)
         try {
-            $rujWhere = ["(ri.jawab_rujukan IS NULL OR TRIM(ri.jawab_rujukan) = '')", "r.tgl_registrasi >= DATE_SUB(CURDATE(), INTERVAL 7 DAY)"];
-            $rujBind = [];
+            $rujWhere = ["(ri.jawab_rujukan IS NULL OR TRIM(ri.jawab_rujukan) = '')", "r.tgl_registrasi >= ?"];
+            // DATE_SUB(CURDATE(), ...) khusus MySQL; hitung tanggalnya di PHP.
+            $rujBind = [date('Y-m-d', strtotime('-7 days'))];
             if (!$isAdmin) {
                 $conds = [];
                 if ($uname !== '') {
@@ -1456,16 +1486,17 @@ class RmeService
         $hasRadAccess = ($role === 'radiologi') || in_array('radiologi', $accessList, true);
         if ($hasRadAccess) {
             try {
-                $stRad = $pdo->query("
+                $stRad = $pdo->prepare("
                     SELECT pr.noorder, pr.no_rawat, pr.tgl_permintaan, pr.jam_permintaan, pr.diagnosa_klinis, r.no_rkm_medis, p.nm_pasien
                     FROM permintaan_radiologi pr
                     LEFT JOIN reg_periksa r ON r.no_rawat = pr.no_rawat
                     LEFT JOIN pasien p ON p.no_rkm_medis = r.no_rkm_medis
-                    WHERE pr.tgl_permintaan >= DATE_SUB(CURDATE(), INTERVAL 1 DAY)
+                    WHERE pr.tgl_permintaan >= ?
                       AND (pr.tgl_hasil IS NULL OR pr.tgl_hasil = '0000-00-00')
                     ORDER BY pr.tgl_permintaan DESC, pr.jam_permintaan DESC
                     LIMIT 8
                 ");
+                $stRad->execute([date('Y-m-d', strtotime('-1 day'))]);
                 foreach ($stRad->fetchAll(\PDO::FETCH_ASSOC) as $rd) {
                     $items[] = [
                         'id'             => 'rad_' . $rd['noorder'],
@@ -1494,16 +1525,17 @@ class RmeService
         $hasLabAccess = ($role === 'laboratorium') || in_array('laboratorium', $accessList, true);
         if ($hasLabAccess) {
             try {
-                $stLab = $pdo->query("
+                $stLab = $pdo->prepare("
                     SELECT pl.noorder, pl.no_rawat, pl.tgl_permintaan, pl.jam_permintaan, pl.diagnosa_klinis, r.no_rkm_medis, p.nm_pasien
                     FROM permintaan_lab pl
                     LEFT JOIN reg_periksa r ON r.no_rawat = pl.no_rawat
                     LEFT JOIN pasien p ON p.no_rkm_medis = r.no_rkm_medis
-                    WHERE pl.tgl_permintaan >= DATE_SUB(CURDATE(), INTERVAL 1 DAY)
+                    WHERE pl.tgl_permintaan >= ?
                       AND (pl.tgl_hasil IS NULL OR pl.tgl_hasil = '0000-00-00')
                     ORDER BY pl.tgl_permintaan DESC, pl.jam_permintaan DESC
                     LIMIT 8
                 ");
+                $stLab->execute([date('Y-m-d', strtotime('-1 day'))]);
                 foreach ($stLab->fetchAll(\PDO::FETCH_ASSOC) as $lb) {
                     $items[] = [
                         'id'             => 'lab_' . $lb['noorder'],
@@ -1623,7 +1655,7 @@ class RmeService
         $kodeFilter = trim((string)($filters['kode_form'] ?? 'all'));
         $statusFilter = trim((string)($filters['status_kelengkapan'] ?? 'all'));
 
-        $existingTables = array_flip($pdo->query("SHOW TABLES")->fetchAll(\PDO::FETCH_COLUMN));
+        $existingTables = array_flip(MigrationRunner::tables($pdo));
         $scannedTables = [];
         $allItems = [];
         $formCodesSet = [];
@@ -1825,14 +1857,15 @@ class RmeService
         $uid = (int)($_SESSION['mlite_user'] ?? 0);
         $uname = (string)$core->getUserInfo('username', $uid, true) ?: 'admin';
 
+        $now = date('Y-m-d H:i:s');
         if ($id > 0) {
-            $st = $pdo->prepare("UPDATE mlite_mrmik_singkatan SET kode=?, kepanjangan=?, jenis=?, kategori=?, alternatif_benar=?, keterangan=?, updated_at=NOW() WHERE id=?");
-            $st->execute([$kode, $kepanjangan, $jenis, $kategori, $alternatif, $keterangan, $id]);
+            $st = $pdo->prepare("UPDATE mlite_mrmik_singkatan SET kode=?, kepanjangan=?, jenis=?, kategori=?, alternatif_benar=?, keterangan=?, updated_at=? WHERE id=?");
+            $st->execute([$kode, $kepanjangan, $jenis, $kategori, $alternatif, $keterangan, $now, $id]);
             return ['status' => 'success', 'message' => 'Entri kamus singkatan berhasil diperbarui.'];
         }
 
-        $st = $pdo->prepare("INSERT INTO mlite_mrmik_singkatan (kode, kepanjangan, jenis, kategori, alternatif_benar, keterangan, status, created_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, NOW())");
-        $st->execute([$kode, $kepanjangan, $jenis, $kategori, $alternatif, $keterangan, $uname]);
+        $st = $pdo->prepare("INSERT INTO mlite_mrmik_singkatan (kode, kepanjangan, jenis, kategori, alternatif_benar, keterangan, status, created_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)");
+        $st->execute([$kode, $kepanjangan, $jenis, $kategori, $alternatif, $keterangan, $uname, $now]);
         return ['status' => 'success', 'message' => 'Entri kamus singkatan baru berhasil ditambahkan.'];
     }
 
@@ -1844,8 +1877,8 @@ class RmeService
         $pdo = $core->db()->pdo();
         self::ensureSchema($pdo);
 
-        $st = $pdo->prepare("UPDATE mlite_mrmik_singkatan SET status = 0, updated_at = NOW() WHERE id = ?");
-        $st->execute([$id]);
+        $st = $pdo->prepare("UPDATE mlite_mrmik_singkatan SET status = 0, updated_at = ? WHERE id = ?");
+        $st->execute([date('Y-m-d H:i:s'), $id]);
         return ['status' => 'success', 'message' => 'Entri kamus singkatan berhasil dihapus.'];
     }
 
@@ -1920,10 +1953,11 @@ class RmeService
         $ins = $pdo->prepare("
             INSERT INTO mlite_mrmik_singkatan
                 (kode, kepanjangan, jenis, kategori, alternatif_benar, keterangan, status, created_by, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, 1, 'system', NOW())
+            VALUES (?, ?, ?, ?, ?, ?, 1, 'system', ?)
         ");
+        $now = date('Y-m-d H:i:s');
         foreach ($defaults as $d) {
-            $ins->execute($d);
+            $ins->execute(array_merge($d, [$now]));
         }
     }
 }

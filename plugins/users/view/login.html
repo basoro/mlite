@@ -8,7 +8,7 @@
     <link rel="icon" href="{?=isset_or($mlite.path)?}/favicon.png" type="image/x-icon">
     <link href="{?=isset_or($mlite.path)?}/assets/css/bootstrap.min.css?v={?=isset_or($mlite.version)?}" rel="stylesheet">
     <link href="{?=isset_or($mlite.path)?}/assets/css/bootstrap-theme.min.css?v={?=isset_or($mlite.version)?}" rel="stylesheet">
-    <link href="{?= url(THEMES.'/admin/css/style.css?v='.$mlite.version) ?}" rel="stylesheet">
+    <link href="{?= url(THEMES.'/'.admin_theme_dir().'/css/style.css?v='.$mlite.version) ?}" rel="stylesheet">
     <link href="{?=isset_or($mlite.path)?}/assets/css/font-awesome.css?v={?=isset_or($mlite.version)?}" rel="stylesheet">
     <!-- PWA Support -->
     <link rel="manifest" href="{?=isset_or($mlite.path)?}/manifest.json" />
@@ -33,7 +33,7 @@
     <link rel="apple-touch-icon" sizes="512x512" href="{?=isset_or($mlite.path)?}/assets/images/icon-512x512.png" />
     <!-- End PWA Support -->
     <script src="{?=isset_or($mlite.path)?}/assets/jscripts/jquery.min.js?v={?=isset_or($mlite.version)?}"></script>
-    <script src="{?=url(THEMES.'/admin/js/kalypto.min.js?v='.$mlite.version) ?}"></script>
+        <script src="{?=url(THEMES.'/'.admin_theme_dir().'/js/kalypto.min.js?v='.$mlite.version)?}"></script>
 </head>
 
 <body style="background: #222;margin:0;">
@@ -41,7 +41,7 @@
 	<section id="login">
         <div class="panel panel-default">
             <div class="panel-heading">
-                <img src="{?= url(THEMES.'/admin/img/logo.png') ?}" alt="logo"> <h2>m<span>SMIRS</span></h2>
+                <img src="{?= url(THEMES.'/'.admin_theme_dir().'/img/logo.png') ?}" alt="logo"> <h2>m<span>SMIRS</span></h2>
             </div>
             <div class="panel-body">
         		<form action="{?=url([ADMIN])?}" method="POST">

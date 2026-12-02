@@ -43,6 +43,8 @@ class Admin extends Main
         $this->assign['logo'] = $this->settings->get('settings.logo');
         $this->assign['wallpaper'] = $this->settings->get('settings.wallpaper');
         $this->assign['theme_admin'] = $this->settings->get('settings.theme_admin');
+        $this->assign['admin_theme'] = \Systems\Lib\AdminTheme::dir();
+        $this->assign['admin_theme_locked'] = \Systems\Lib\AdminTheme::reason() === 'license';
         $this->assign['version']       = $this->settings->get('settings.version');
         $this->assign['websocket'] = $this->settings->get('settings.websocket');
         $this->assign['websocket_proxy'] = $this->settings->get('settings.websocket_proxy');
@@ -81,7 +83,7 @@ class Admin extends Main
         $this->assign['presensi'] = $this->db('mlite_modules')->where('dir', 'presensi')->oneArray();
 
         $this->tpl->set('mlite', $this->assign);
-        echo $this->tpl->draw(THEMES.'/admin/'.$file, true);
+        echo $this->tpl->draw(THEMES.'/'.$this->assign['admin_theme'].'/'.$file, true);
     }
 
     public function loadModule($name, $method, $params = [])

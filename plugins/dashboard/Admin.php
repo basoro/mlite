@@ -379,6 +379,12 @@ class Admin extends AdminModule
     exit();
   }
 
+  public function getApiStats()
+  {
+    echo json_encode($this->apiStats(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit();
+  }
+
   public function apiStats()
   {
     header('Content-Type: application/json');
@@ -390,11 +396,16 @@ class Admin extends AdminModule
         exit;
     } 
     
-    // Validasi apakah user adalah dokter
+    // Statistik dokter memakai data milik dokter yang login.
+    // Admin non-dokter mendapat agregat seluruh instansi.
     $dokter = $this->db('dokter')->where('kd_dokter', $username)->oneArray();
     if (!$dokter) {
-        echo json_encode(['status' => 'error', 'message' => 'Akses ditolak. User bukan dokter. ' . $username]);
-        exit;
+        $user = $this->db('mlite_users')->where('username', $username)->oneArray();
+        if (!$user || ($user['access'] !== 'all' && strpos((string) $user['role'], 'admin') === false)) {
+            echo json_encode(['status' => 'error', 'message' => 'Akses ditolak. User bukan dokter. ' . $username]);
+            exit;
+        }
+        return $this->apiStatsInstansi();
     }
     
     $kd_dokter = $dokter['kd_dokter'];
@@ -491,6 +502,7 @@ class Admin extends AdminModule
     return [
         'status' => 'success',
         'data' => [
+            'scope' => 'dokter',
             'total_pasien' => $total_pasien,
             'bulan_ini' => $bulan_ini,
             'poli_bulan_ini' => $poli_bulan_ini,
@@ -500,7 +512,107 @@ class Admin extends AdminModule
                 'values' => $chart_values
             ],
             'pasien_aktif' => $pasien_aktif,
-            'antrian_terakhir' => $antrian_terakhir
+            'antrian_terakhir' => $antrian_terakhir,
+            'cara_bayar' => $this->_caraBayarHariIni($kd_dokter, $today)
+        ]
+    ];
+  }
+
+  private function _caraBayarHariIni($kd_dokter = null, $today = null)
+  {
+    $today = $today ?: date('Y-m-d');
+
+    $query = $this->db('reg_periksa')
+        ->select(['reg_periksa.kd_pj', 'count(reg_periksa.no_rawat) as jumlah', 'penjab.png_jawab'])
+        ->join('penjab', 'penjab.kd_pj = reg_periksa.kd_pj')
+        ->where('reg_periksa.tgl_registrasi', $today)
+        ->where('reg_periksa.stts', '!=', 'Batal');
+
+    if ($kd_dokter !== null) {
+        $query->where('reg_periksa.kd_dokter', $kd_dokter);
+    }
+
+    $rows = $query->group('reg_periksa.kd_pj')->desc('jumlah')->toArray();
+
+    return [
+        'labels' => array_column($rows, 'png_jawab'),
+        'values' => array_column($rows, 'jumlah')
+    ];
+  }
+
+  private function apiStatsInstansi()
+  {
+    $today = date('Y-m-d');
+    $firstDayOfMonth = date('Y-m-01');
+    $lastDayOfMonth = date('Y-m-t');
+
+    // 1. Total Pasien (Unik, seluruh instansi)
+    $stmt = $this->db()->pdo()->prepare("SELECT count(DISTINCT no_rkm_medis) FROM reg_periksa WHERE stts != 'Batal'");
+    $stmt->execute();
+    $total_pasien = $stmt->fetchColumn();
+
+    // 2. Kunjungan bulan ini
+    $bulan_ini = $this->db('reg_periksa')
+        ->where('tgl_registrasi', '>=', $firstDayOfMonth)
+        ->where('tgl_registrasi', '<=', $lastDayOfMonth)
+        ->where('stts', '!=', 'Batal')
+        ->count();
+
+    // 3. Kunjungan poli bulan ini (agregat seluruh poli)
+    $poli_bulan_ini = $bulan_ini;
+
+    // 4. Kunjungan hari ini
+    $poli_hari_ini = $this->db('reg_periksa')
+        ->where('tgl_registrasi', $today)
+        ->where('stts', '!=', 'Batal')
+        ->count();
+
+    // 5. Chart poliklinik hari ini
+    $chart_data = $this->db('reg_periksa')
+        ->select(['reg_periksa.kd_poli', 'count(reg_periksa.no_rawat) as jumlah', 'poliklinik.nm_poli'])
+        ->join('poliklinik', 'poliklinik.kd_poli = reg_periksa.kd_poli')
+        ->where('reg_periksa.tgl_registrasi', $today)
+        ->where('reg_periksa.stts', '!=', 'Batal')
+        ->group('reg_periksa.kd_poli')
+        ->toArray();
+
+    $chart_labels = array_column($chart_data, 'nm_poli');
+    $chart_values = array_column($chart_data, 'jumlah');
+
+    // 6. Pasien paling aktif (Top 10, seluruh instansi)
+    $pasien_aktif = $this->db('reg_periksa')
+        ->select(['pasien.nm_pasien', 'count(reg_periksa.no_rawat) as jumlah'])
+        ->join('pasien', 'pasien.no_rkm_medis = reg_periksa.no_rkm_medis')
+        ->where('reg_periksa.stts', '!=', 'Batal')
+        ->group('reg_periksa.no_rkm_medis')
+        ->desc('jumlah')
+        ->limit(10)
+        ->toArray();
+
+    // 7. Antrian 10 pasien terakhir hari ini
+    $antrian_terakhir = $this->db('reg_periksa')
+        ->select(['pasien.nm_pasien', 'reg_periksa.stts', 'reg_periksa.no_reg', 'reg_periksa.jam_reg'])
+        ->join('pasien', 'pasien.no_rkm_medis = reg_periksa.no_rkm_medis')
+        ->where('reg_periksa.tgl_registrasi', $today)
+        ->desc('reg_periksa.jam_reg')
+        ->limit(10)
+        ->toArray();
+
+    return [
+        'status' => 'success',
+        'data' => [
+            'scope' => 'instansi',
+            'total_pasien' => $total_pasien,
+            'bulan_ini' => $bulan_ini,
+            'poli_bulan_ini' => $poli_bulan_ini,
+            'poli_hari_ini' => $poli_hari_ini,
+            'chart' => [
+                'labels' => $chart_labels,
+                'values' => $chart_values
+            ],
+            'pasien_aktif' => $pasien_aktif,
+            'antrian_terakhir' => $antrian_terakhir,
+            'cara_bayar' => $this->_caraBayarHariIni(null, $today)
         ]
     ];
   }

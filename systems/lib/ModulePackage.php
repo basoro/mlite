@@ -5,7 +5,7 @@ namespace Systems\Lib;
 /**
  * Verifikasi dan pemasangan paket modul berbayar.
  *
- * Dipakai panel admin (Pengaturan -> Modul Berbayar) dan dapat dipakai alat
+ * Dipakai panel admin (Pengaturan -> Toko) dan dapat dipakai alat
  * CLI. Seluruh pemeriksaan dilakukan sebelum satu berkas pun ditulis:
  *
  *   1. sha256 ZIP
@@ -92,12 +92,16 @@ class ModulePackage
 
             $files = [];
             $expectedFiles = [];
+            // Paket tema memasang dirinya di themes/<slug>/; modul di
+            // plugins/<slug>/.
+            $root = self::payloadRoot($manifest);
+            $prefix = $root . '/' . $slug . '/';
 
             foreach ((array) $manifest['files'] as $entry) {
                 $path = isset($entry['path']) ? (string) $entry['path'] : '';
                 $sha = isset($entry['sha256']) ? (string) $entry['sha256'] : '';
 
-                if (strpos($path, 'plugins/' . $slug . '/') !== 0 || strpos($path, '..') !== false) {
+                if (strpos($path, $prefix) !== 0 || strpos($path, '..') !== false) {
                     throw new \RuntimeException('Manifest memuat path tidak aman: ' . $path);
                 }
 
@@ -164,36 +168,52 @@ class ModulePackage
                 throw new \RuntimeException('Rasio kompresi ZIP mencurigakan.');
             }
 
-            return ['manifest' => $manifest, 'files' => $files];
+            return ['manifest' => $manifest, 'files' => $files, 'root' => $root];
         } finally {
             $zip->close();
         }
     }
 
     /**
-     * Tulis berkas hasil verifikasi ke plugins/<slug>, dengan cadangan versi
+     * Root pemasangan yang diizinkan untuk sebuah manifest.
+     */
+    public static function payloadRoot(array $manifest)
+    {
+        $type = isset($manifest['type']) ? (string) $manifest['type'] : 'plugin';
+
+        return in_array($type, ['theme', 'admin_theme'], true) ? 'themes' : 'plugins';
+    }
+
+    /**
+     * Tulis berkas hasil verifikasi ke <base>/<slug>, dengan cadangan versi
      * lama bila ada.
      *
-     * @param array  $files      [path => isi] dari verify()
+     * @param array  $files  [path => isi] dari verify()
      * @param string $slug
-     * @param string $pluginsDir direktori plugins/ tujuan
+     * @param string $baseDir direktori plugins/ atau themes/ tujuan
+     * @param string $root    'plugins' atau 'themes', sesuai prefix berkas
      *
      * @return array ['target' => string, 'backup' => string|null]
      * @throws \RuntimeException
      */
-    public static function install(array $files, $slug, $pluginsDir)
+    public static function install(array $files, $slug, $baseDir, $root = 'plugins')
     {
         if (!preg_match('/^[a-z0-9_]{2,50}$/', (string) $slug)) {
             throw new \RuntimeException('Slug modul tidak valid.');
         }
 
-        $pluginsDir = rtrim($pluginsDir, '/');
+        if (!in_array($root, ['plugins', 'themes'], true)) {
+            throw new \RuntimeException('Jenis paket tidak dikenali.');
+        }
+
+        $pluginsDir = rtrim($baseDir, '/');
 
         if (!is_dir($pluginsDir) && !mkdir($pluginsDir, 0755, true) && !is_dir($pluginsDir)) {
-            throw new \RuntimeException('Direktori plugins tidak dapat dibuat.');
+            throw new \RuntimeException('Direktori tujuan tidak dapat dibuat.');
         }
 
         $staging = sys_get_temp_dir() . '/mlite-install-' . $slug . '-' . bin2hex(random_bytes(4));
+        $prefix = $root . '/' . $slug . '/';
         $target = $pluginsDir . '/' . $slug;
         $backup = null;
 
@@ -203,7 +223,7 @@ class ModulePackage
             }
 
             foreach ($files as $path => $content) {
-                $relative = substr($path, strlen('plugins/' . $slug . '/'));
+                $relative = substr($path, strlen($prefix));
 
                 if ($relative === '' || strpos($relative, '..') !== false) {
                     throw new \RuntimeException('Path berkas tidak aman: ' . $path);

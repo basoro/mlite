@@ -365,13 +365,7 @@ class RmeFormRevision
             return;
         }
         try {
-            $cols = [];
-            $q = $pdo->query("SHOW COLUMNS FROM `{$table}`");
-            if ($q) {
-                foreach ($q->fetchAll(\PDO::FETCH_ASSOC) as $c) {
-                    $cols[$c['Field']] = true;
-                }
-            }
+            $cols = array_flip(MigrationRunner::columns($pdo, $table));
             $alterCols = [
                 'entry_created_at' => "ADD COLUMN `entry_created_at` DATETIME NULL DEFAULT NULL",
                 'last_revised_at'  => "ADD COLUMN `last_revised_at` DATETIME NULL DEFAULT NULL",
@@ -398,16 +392,7 @@ class RmeFormRevision
 
     private static function getValidTableColumns(\PDO $pdo, $table)
     {
-        $cols = [];
-        try {
-            $q = $pdo->query("SHOW COLUMNS FROM `{$table}`");
-            if ($q) {
-                foreach ($q->fetchAll(\PDO::FETCH_ASSOC) as $r) {
-                    $cols[] = $r['Field'];
-                }
-            }
-        } catch (\Throwable $e) {}
-        return $cols;
+        return MigrationRunner::columns($pdo, $table);
     }
 
     public static function getActorMeta($core, $overrideUsername = null)
@@ -1362,14 +1347,12 @@ class RmeFormRevision
             exit();
         }
 
-        $tableExistsStmt = $pdo->prepare("SHOW TABLES LIKE ?");
-        $tableExistsStmt->execute([$table]);
-        if (!$tableExistsStmt->fetchColumn()) {
+        if (!MigrationRunner::table_exists($pdo, $table)) {
             echo json_encode(['status' => 'error', 'message' => 'Tabel formulir tidak ditemukan di database.']);
             exit();
         }
 
-        $tblCols = $pdo->query("SHOW COLUMNS FROM `{$table}`")->fetchAll(\PDO::FETCH_COLUMN);
+        $tblCols = MigrationRunner::columns($pdo, $table);
         $pkCol = in_array('id', $tblCols, true) ? 'id' : (in_array('id_triase', $tblCols, true) ? 'id_triase' : '');
         $orderCol = $pkCol !== '' ? $pkCol : (in_array('created_at', $tblCols, true) ? 'created_at' : (in_array('tanggal', $tblCols, true) ? 'tanggal' : ''));
 

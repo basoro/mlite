@@ -42,6 +42,65 @@ public static function column_exists($pdo, $table, $column, $isSqlite)
 }
 
 /**
+ * Daftar nama kolom tabel pada driver yang sedang dipakai.
+ * SQLite memakai PRAGMA table_info, MySQL memakai SHOW COLUMNS.
+ */
+public static function columns($pdo, $table)
+{
+    try {
+        if ($pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite') {
+            $rows = $pdo->query("PRAGMA table_info(`$table`)")->fetchAll(\PDO::FETCH_ASSOC);
+
+            return array_map(function ($col) {
+                return $col['name'];
+            }, $rows);
+        }
+
+        return $pdo->query("SHOW COLUMNS FROM `$table`")->fetchAll(\PDO::FETCH_COLUMN);
+    } catch (\Throwable $e) {
+        return [];
+    }
+}
+
+/**
+ * Daftar nama tabel pada driver yang sedang dipakai.
+ */
+public static function tables($pdo)
+{
+    try {
+        if ($pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite') {
+            return $pdo->query("SELECT name FROM sqlite_master WHERE type = 'table'")->fetchAll(\PDO::FETCH_COLUMN);
+        }
+
+        return $pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN);
+    } catch (\Throwable $e) {
+        return [];
+    }
+}
+
+/**
+ * Cek keberadaan tabel pada driver yang sedang dipakai.
+ */
+public static function table_exists($pdo, $table)
+{
+    try {
+        if ($pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite') {
+            $stmt = $pdo->prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1");
+            $stmt->execute([$table]);
+
+            return (bool) $stmt->fetchColumn();
+        }
+
+        $stmt = $pdo->prepare('SHOW TABLES LIKE ?');
+        $stmt->execute([$table]);
+
+        return (bool) $stmt->fetchColumn();
+    } catch (\Throwable $e) {
+        return false;
+    }
+}
+
+/**
  * Ganti tipe enum(...)/set(...) menjadi TEXT. Tanda kurung di dalam nilai enum
  * (mis. 'Pasien Dewasa (18-65 tahun)') membuat regex biasa salah potong.
  */

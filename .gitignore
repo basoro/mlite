@@ -81,9 +81,17 @@ composer.lock
 backups
 plugins/klaim_bpjs_satusehat
 themes/atilamedika
+
+# Tema admin berbayar: hanya didistribusikan sebagai paket bertanda tangan
+# lewat server lisensi (tools/module-build.php --type=theme).
+themes/admin_modern
+themes/shadcn_ui
+/themes/.backup
 .vercel
 api/
 docker/.env
 mobile-react/node_modules/.package-lock.json
 import_mysql_to_sqlite.py
 convert_mysql_to_sqlite.py
+docs/jual-tema-admin-modern.md
+docs/tema-admin-berbayar.md

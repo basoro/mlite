@@ -81,6 +81,59 @@ class License
     }
 
     /**
+     * Apakah kunci publik lisensi sudah dikonfigurasi. Tanpa kunci ini,
+     * seluruh token MLITE1 akan ditolak karena tanda tangannya tidak bisa
+     * diperiksa.
+     */
+    public static function hasPublicKey()
+    {
+        return self::publicKey() !== false;
+    }
+
+    /**
+     * Diagnostic untuk token yang gagal diverifikasi. Mengembalikan kode
+     * singkat agar pesan ke pengguna menyebut penyebab sebenarnya:
+     *
+     *   empty, legacy, public_key, format, signature, expired, domain, ok
+     */
+    public static function diagnose($token)
+    {
+        $token = trim((string) $token);
+
+        if ($token === '') {
+            return 'empty';
+        }
+
+        if (!self::isToken($token)) {
+            return 'legacy';
+        }
+
+        if (!self::hasPublicKey()) {
+            return 'public_key';
+        }
+
+        $parsed = self::parseToken($token);
+
+        if ($parsed === false) {
+            return 'format';
+        }
+
+        if (!$parsed['signature_ok']) {
+            return 'signature';
+        }
+
+        if ($parsed['expired']) {
+            return 'expired';
+        }
+
+        if (!$parsed['domain_ok']) {
+            return 'domain';
+        }
+
+        return 'ok';
+    }
+
+    /**
      * Isi token bila tanda tangan valid, belum kedaluwarsa, dan domain cocok.
      * Mengembalikan null bila tidak ada token atau token tidak sah.
      */
@@ -308,7 +361,16 @@ class License
 
     private static function decodeKey($key)
     {
-        $decoded = base64_decode(trim((string) $key), true);
+        $key = trim((string) $key);
+        $decoded = base64_decode($key, true);
+
+        if ($decoded === false || strlen($decoded) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES) {
+            // Terima juga kunci berformat base64url (hasil LicenseIssuer),
+            // yang memakai - dan _ serta tanpa padding.
+            $normalized = strtr($key, '-_', '+/');
+            $normalized .= str_repeat('=', (4 - strlen($normalized) % 4) % 4);
+            $decoded = base64_decode($normalized, true);
+        }
 
         if ($decoded === false || strlen($decoded) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES) {
             return false;

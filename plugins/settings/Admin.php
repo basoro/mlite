@@ -3,6 +3,7 @@
 namespace Plugins\Settings;
 
 use Systems\AdminModule;
+use Systems\Lib\AdminTheme;
 use Systems\Lib\License;
 use Systems\Lib\HttpRequest;
 use Systems\Lib\ModulePackage;
@@ -25,7 +26,8 @@ class Admin extends AdminModule
         return [
             'Pengaturan'          => 'manage',
             'Umum'          => 'general',
-            'Modul Berbayar' => 'modul',
+            'Toko' => 'toko',
+            'Tampilan Admin' => 'tampilan',
             'Tema' => 'theme',
             'Pembaruan'          => 'updates',
             'Backup & Restore'   => 'backuprestore',
@@ -36,7 +38,8 @@ class Admin extends AdminModule
     {
       $sub_modules = [
         ['name' => 'Pengaturan Umum', 'url' => url([ADMIN, 'settings', 'general']), 'icon' => 'wrench', 'desc' => 'Pengaturan umum mLITE'],
-        ['name' => 'Modul Tambahan', 'url' => url([ADMIN, 'settings', 'modul']), 'icon' => 'puzzle-piece', 'desc' => 'Daftar modul tambahan dan status pemasangan'],
+        ['name' => 'Toko Modul & Tema', 'url' => url([ADMIN, 'settings', 'toko']), 'icon' => 'shopping-cart', 'desc' => 'Modul dan tema berbayar: harga, status, dan pemasangan'],
+        ['name' => 'Tampilan Admin', 'url' => url([ADMIN, 'settings', 'tampilan']), 'icon' => 'desktop', 'desc' => 'Pilih layout panel admin, termasuk tema berbayar'],
         ['name' => 'Tema Publik', 'url' => url([ADMIN, 'settings', 'theme']), 'icon' => 'cubes', 'desc' => 'Pengaturan tema tampilan publik'],
         ['name' => 'Pembaruan Sistem', 'url' => url([ADMIN, 'settings', 'updates']), 'icon' => 'cubes', 'desc' => 'Pembaruan sistem'],
         ['name' => 'Backup & Restore', 'url' => url([ADMIN, 'settings', 'backuprestore']), 'icon' => 'database', 'desc' => 'Backup dan restore database'],
@@ -246,11 +249,11 @@ class Admin extends AdminModule
     public function anyLicense()
     {
         if (isset($_POST['license-key'])) {
-            $licenseKey = $_POST['license-key'];
+            $licenseKey = trim((string) $_POST['license-key']);
 
             $verify = License::verify($licenseKey);
             if ($verify != License::REGISTERED) {
-                $this->notify('failure', 'Token lisensi tidak valid, sudah kedaluwarsa, atau kode validasi tidak sesuai.');
+                $this->notify('failure', $this->_licenseFailureMessage($licenseKey));
             } else {
                 // Simpan token agar gating modul berbayar langsung berlaku.
                 $this->settings('settings', 'license', $licenseKey);
@@ -261,6 +264,45 @@ class Admin extends AdminModule
         }
 
         redirect(url([ADMIN,'settings','general']));
+    }
+
+    /**
+     * Pesan kegagalan aktivasi yang menyebut penyebabnya, bukan sekadar
+     * "token tidak valid". Tanpa ini, token yang ditolak karena kunci publik
+     * berbeda terlihat sama dengan token yang salah ketik.
+     */
+    private function _licenseFailureMessage($licenseKey)
+    {
+        $reason = License::diagnose($licenseKey);
+        $parsed = License::isToken($licenseKey) ? License::parseToken($licenseKey) : false;
+        $host = isset($_SERVER['HTTP_HOST']) ? (string) $_SERVER['HTTP_HOST'] : '';
+
+        switch ($reason) {
+            case 'public_key':
+                return 'Kunci publik lisensi (LICENSE_PUBLIC_KEY) belum diisi di .env, sehingga token MLITE1 tidak bisa diperiksa. Isi dengan hasil <code>php tools/license.php pubkey</code> dari server lisensi.';
+
+            case 'format':
+                return 'Format token tidak dikenali. Token harus berbentuk MLITE1.&lt;payload&gt;.&lt;signature&gt; tanpa spasi atau baris tambahan.';
+
+            case 'signature':
+                return 'Token tidak cocok dengan kunci publik instalasi ini. Pastikan token diterbitkan oleh server lisensi yang kunci publiknya dipasang di LICENSE_PUBLIC_KEY (bukan kunci dari instalasi/server lain).';
+
+            case 'expired':
+                $exp = is_array($parsed) && isset($parsed['payload']['exp']) ? (int) $parsed['payload']['exp'] : 0;
+
+                return 'Token sudah kedaluwarsa' . ($exp > 0 ? ' pada ' . date('d-m-Y H:i', $exp) : '') . '. Minta perpanjangan ke penyedia lisensi.';
+
+            case 'domain':
+                $bound = is_array($parsed) && isset($parsed['payload']['domain']) ? (string) $parsed['payload']['domain'] : '';
+
+                return 'Token terikat domain <code>' . htmlspecialchars($bound, ENT_QUOTES, 'UTF-8') . '</code>, sedangkan aplikasi diakses dari <code>' . htmlspecialchars($host, ENT_QUOTES, 'UTF-8') . '</code>. Gunakan token untuk domain ini atau minta token tanpa ikatan domain.';
+
+            case 'legacy':
+                return 'Kode validasi lama tidak cocok dengan e-mail instalasi ini. Untuk fitur berbayar, gunakan token MLITE1 dari server lisensi.';
+
+            default:
+                return 'Token lisensi tidak valid, sudah kedaluwarsa, atau kode validasi tidak sesuai.';
+        }
     }
 
     public function anyTheme($theme = null, $file = null)
@@ -676,7 +718,7 @@ class Admin extends AdminModule
         $themes = glob(THEMES.'/*', GLOB_ONLYDIR);
         $return = [];
         foreach ($themes as $e) {
-            if ($e != THEMES.'/admin') {
+            if (!AdminTheme::isAdminTheme(basename($e))) {
                 $manifest = array_fill_keys(['name', 'version', 'author', 'email', 'thumb'], 'Unknown');
                 $manifest['name'] = basename($e);
                 $manifest['thumb'] = '../admin/img/unknown_theme.png';
@@ -1079,7 +1121,125 @@ class Admin extends AdminModule
      * diverifikasi tanda tangannya, lalu dibandingkan dengan plugin yang
      * benar-benar ada di direktori plugins/.
      */
+    /**
+     * Pengaturan -> Tampilan Admin.
+     *
+     * Menampilkan seluruh layout panel yang terpasang, status lisensi, dan
+     * harga tema berbayar. Tema yang belum termasuk lisensi tetap tampil
+     * (dengan tombol nonaktif) agar pengguna tahu cara mengaktifkannya.
+     */
+    public function getTampilan()
+    {
+        if ($this->core->getUserInfo('role') != 'admin') {
+            $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
+            redirect(url([ADMIN, 'settings', 'manage']));
+        }
+
+        $license = License::payload();
+        $entitled = License::modules();
+        $catalog = $this->_catalog(false);
+        $catalogEntries = [];
+
+        foreach ($catalog['modules'] as $entry) {
+            if (isset($entry['slug'])) {
+                $catalogEntries[(string) $entry['slug']] = $entry;
+            }
+        }
+
+        $activeDir = AdminTheme::dir();
+        $layouts = [];
+
+        foreach (AdminTheme::available() as $layout) {
+            $slug = $layout['requires'];
+            $owned = $slug === '' || in_array('*', $entitled, true) || in_array($slug, $entitled, true);
+            $pricing = isset($catalogEntries[$slug]['pricing']) && is_array($catalogEntries[$slug]['pricing'])
+                ? $catalogEntries[$slug]['pricing']
+                : $layout['pricing'];
+            $price = $this->_pricingDisplay(['pricing' => $pricing]);
+
+            $layouts[] = array_merge($layout, [
+                'owned' => $owned,
+                'active' => $layout['dir'] === $activeDir,
+                'price' => $price['monthly'],
+                'price_yearly' => $price['yearly'],
+                'price_note' => $price['note'],
+                'thumb_url' => url(THEMES . '/' . $layout['dir'] . '/' . $layout['thumb']),
+                'license_label' => $slug === '' ? 'Gratis' : ($owned ? 'Termasuk lisensi' : 'Berbayar')
+            ]);
+        }
+
+        return $this->draw('tampilan.html', [
+            'layouts' => htmlspecialchars_array($layouts),
+            'active_dir' => $activeDir,
+            'requested_dir' => AdminTheme::requested(),
+            'locked' => AdminTheme::reason() === 'license',
+            'license_ok' => $license !== null,
+            'license_id' => $license !== null && isset($license['id']) ? (string) $license['id'] : '',
+            'license_exp' => $license !== null && isset($license['exp']) ? date('d-m-Y', (int) $license['exp']) : '',
+            'license_modules' => !empty($entitled) ? implode(', ', $entitled) : '-',
+            'url_save' => url([ADMIN, 'settings', 'tampilan']),
+            'url_general' => url([ADMIN, 'settings', 'general']) . '#status-aplikasi'
+        ]);
+    }
+
+    /**
+     * Simpan pilihan layout panel. Tema berbayar ditolak bila entitlement
+     * tidak ada, sehingga pilihan tidak bisa dipaksa lewat POST.
+     */
+    public function postTampilan()
+    {
+        if ($this->core->getUserInfo('role') != 'admin') {
+            $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
+            redirect(url([ADMIN, 'settings', 'manage']));
+        }
+
+        $selected = basename(trim((string) isset_or($_POST['layout'])));
+        $layout = null;
+
+        foreach (AdminTheme::available() as $item) {
+            if ($item['dir'] === $selected) {
+                $layout = $item;
+                break;
+            }
+        }
+
+        if ($layout === null) {
+            $this->notify('failure', 'Tema yang dipilih tidak tersedia.');
+            redirect(url([ADMIN, 'settings', 'tampilan']));
+        }
+
+        if ($layout['requires'] !== '' && !License::can($layout['requires'])) {
+            $this->notify('failure', 'Tema %s memerlukan lisensi aktif. Masukkan token lisensi di Pengaturan -> Umum -> Status Aplikasi.', $layout['name']);
+            redirect(url([ADMIN, 'settings', 'tampilan']));
+        }
+
+        $exists = $this->db('mlite_settings')->where('module', 'settings')->where('field', 'admin_theme_layout')->oneArray();
+
+        if ($exists) {
+            $saved = $this->db('mlite_settings')->where('module', 'settings')->where('field', 'admin_theme_layout')->save(['value' => $layout['dir']]);
+        } else {
+            $saved = $this->db('mlite_settings')->save(['module' => 'settings', 'field' => 'admin_theme_layout', 'value' => $layout['dir']]);
+        }
+
+        if ($saved) {
+            $this->notify('success', 'Tampilan admin diatur ke %s.', $layout['name']);
+        } else {
+            $this->notify('failure', 'Tampilan admin gagal disimpan.');
+        }
+
+        redirect(url([ADMIN, 'settings', 'tampilan']));
+    }
+
+    /**
+     * Rute lama `settings/modul` tetap dilayani agar bookmark dan tautan yang
+     * sudah beredar tidak berakhir 404.
+     */
     public function getModul()
+    {
+        redirect(url([ADMIN, 'settings', 'toko']));
+    }
+
+    public function getToko()
     {
         if ($this->core->getUserInfo('role') != 'admin') {
             $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
@@ -1115,8 +1275,11 @@ class Admin extends AdminModule
             $owned = in_array('*', $entitled, true) || in_array($slug, $entitled, true);
             $pricing = $this->_pricingDisplay($module);
 
+            $type = isset($module['type']) ? (string) $module['type'] : 'plugin';
+
             $modules[] = [
                 'slug' => $slug,
+                'type' => in_array($type, ['theme', 'admin_theme'], true) ? 'Tema' : 'Modul',
                 'name' => isset($module['name']) && trim((string) $module['name']) !== '' ? (string) $module['name'] : $slug,
                 'installed' => $installed !== '' ? $installed : '-',
                 'latest' => $latest !== '' ? $latest : '-',
@@ -1130,7 +1293,7 @@ class Admin extends AdminModule
                 'price' => $pricing['monthly'],
                 'price_yearly' => $pricing['yearly'],
                 'price_note' => $pricing['note'],
-                'url_install' => ($owned && $statusClass !== 'success') ? url([ADMIN, 'settings', 'modulinstall', $slug]) : '',
+                'url_install' => ($owned && $statusClass !== 'success') ? url([ADMIN, 'settings', 'tokoinstall', $slug]) : '',
                 'install_label' => $installed === '' ? 'Pasang' : 'Perbarui'
             ];
         }
@@ -1150,7 +1313,7 @@ class Admin extends AdminModule
             'license_id' => $license !== null && isset($license['id']) ? $license['id'] : '',
             'license_exp' => $license !== null && isset($license['exp']) ? date('d-m-Y', (int) $license['exp']) : '',
             'license_modules' => !empty($entitled) ? implode(', ', $entitled) : '-',
-            'url_refresh' => url([ADMIN, 'settings', 'modul']),
+            'url_refresh' => url([ADMIN, 'settings', 'toko']),
             'url_general' => url([ADMIN, 'settings', 'general']) . '#status-aplikasi'
         ]);
     }
@@ -1205,6 +1368,11 @@ class Admin extends AdminModule
 
     public function postModul()
     {
+        redirect(url([ADMIN, 'settings', 'toko']));
+    }
+
+    public function postToko()
+    {
         if ($this->core->getUserInfo('role') != 'admin') {
             $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
             redirect(url([ADMIN, 'settings', 'manage']));
@@ -1213,19 +1381,19 @@ class Admin extends AdminModule
         $catalog = $this->_catalog(true);
 
         if ($catalog['signature_ok']) {
-            $this->notify('success', 'Daftar modul dimuat: %d modul.', $catalog['total']);
+            $this->notify('success', 'Katalog dimuat: %d item.', $catalog['total']);
         } else {
-            $this->notify('failure', 'Daftar modul gagal dimuat: %s', $catalog['error'] !== '' ? $catalog['error'] : 'data tidak lolos pemeriksaan');
+            $this->notify('failure', 'Katalog gagal dimuat: %s', $catalog['error'] !== '' ? $catalog['error'] : 'data tidak lolos pemeriksaan');
         }
 
-        redirect(url([ADMIN, 'settings', 'modul']));
+        redirect(url([ADMIN, 'settings', 'toko']));
     }
 
     /**
      * Pasang/perbarui satu modul langsung dari panel: aktivasi ke server
      * lisensi, unduh, verifikasi penuh, lalu ekstrak ke plugins/<slug>.
      */
-    public function postModulinstall($slug = null)
+    public function postTokoinstall($slug = null)
     {
         if ($this->core->getUserInfo('role') != 'admin') {
             $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
@@ -1236,26 +1404,26 @@ class Admin extends AdminModule
 
         if (!preg_match('/^[a-z0-9_]{2,50}$/', $slug)) {
             $this->notify('failure', 'Slug modul tidak valid.');
-            redirect(url([ADMIN, 'settings', 'modul']));
+            redirect(url([ADMIN, 'settings', 'toko']));
         }
 
         $license = License::payload();
 
         if ($license === null) {
             $this->notify('failure', 'Lisensi belum aktif. Isi token lisensi di Pengaturan -> Umum -> Status Aplikasi.');
-            redirect(url([ADMIN, 'settings', 'modul']));
+            redirect(url([ADMIN, 'settings', 'toko']));
         }
 
         if (!License::hasModule($license, $slug)) {
             $this->notify('failure', 'Modul %s tidak termasuk dalam lisensi Anda.', $slug);
-            redirect(url([ADMIN, 'settings', 'modul']));
+            redirect(url([ADMIN, 'settings', 'toko']));
         }
 
         $release = $this->_latestRelease($slug);
 
         if ($release === null) {
             $this->notify('failure', 'Versi modul %s belum tersedia. Coba muat ulang daftar modul.', $slug);
-            redirect(url([ADMIN, 'settings', 'modul']));
+            redirect(url([ADMIN, 'settings', 'toko']));
         }
 
         $version = (string) $release['version'];
@@ -1263,7 +1431,7 @@ class Admin extends AdminModule
 
         if ($installed !== '' && !version_compare($version, $installed, '>')) {
             $this->notify('success', 'Modul %s sudah versi terbaru (%s).', $slug, $installed);
-            redirect(url([ADMIN, 'settings', 'modul']));
+            redirect(url([ADMIN, 'settings', 'toko']));
         }
 
         $token = trim((string) $this->settings('settings', 'license'));
@@ -1273,7 +1441,7 @@ class Admin extends AdminModule
 
         if ($activationCode !== '' && !preg_match('/^[A-Za-z0-9-]{12,32}$/', $activationCode)) {
             $this->notify('failure', 'Format kode aktivasi tidak valid (contoh: XXXX-XXXX-XXXX-XXXX).');
-            redirect(url([ADMIN, 'settings', 'modul']));
+            redirect(url([ADMIN, 'settings', 'toko']));
         }
 
         $activation = json_encode([
@@ -1291,19 +1459,19 @@ class Admin extends AdminModule
         if ($code !== 200 || !is_array($response) || empty($response['ok']) || empty($response['download_url'])) {
             $message = is_array($response) && isset($response['error']) ? $response['error'] : 'HTTP ' . $code;
             $this->notify('failure', 'Aktivasi ditolak: %s', $message);
-            redirect(url([ADMIN, 'settings', 'modul']));
+            redirect(url([ADMIN, 'settings', 'toko']));
         }
 
         if (!hash_equals((string) $release['zip_sha256'], (string) $response['sha256'])) {
             $this->notify('failure', 'Berkas modul tidak sama dengan yang tercatat. Pemasangan dibatalkan.');
-            redirect(url([ADMIN, 'settings', 'modul']));
+            redirect(url([ADMIN, 'settings', 'toko']));
         }
 
         $publicKey = $this->_catalogPublicKey();
 
         if ($publicKey === false) {
             $this->notify('failure', 'Pemeriksaan berkas modul belum siap di server ini. Hubungi penyedia layanan mLITE.');
-            redirect(url([ADMIN, 'settings', 'modul']));
+            redirect(url([ADMIN, 'settings', 'toko']));
         }
 
         $tmp = tempnam(sys_get_temp_dir(), 'mlite-module-');
@@ -1318,7 +1486,14 @@ class Admin extends AdminModule
                 'manifest_sha256' => isset($response['manifest_sha256']) ? (string) $response['manifest_sha256'] : ''
             ], $publicKey);
 
-            $result = ModulePackage::install($package['files'], $slug, MODULES);
+            $isTheme = isset($package['root']) && $package['root'] === 'themes';
+
+            $result = ModulePackage::install(
+                $package['files'],
+                $slug,
+                $isTheme ? THEMES : MODULES,
+                $isTheme ? 'themes' : 'plugins'
+            );
 
             $this->notify(
                 'success',
@@ -1336,7 +1511,20 @@ class Admin extends AdminModule
             @unlink($tmp);
         }
 
-        redirect(url([ADMIN, 'settings', 'modul']));
+        redirect(url([ADMIN, 'settings', 'toko']));
+    }
+
+    private function _catalogEntry($slug)
+    {
+        $catalog = $this->_catalog(false);
+
+        foreach ($catalog['modules'] as $module) {
+            if (isset($module['slug']) && (string) $module['slug'] === $slug) {
+                return $module;
+            }
+        }
+
+        return null;
     }
 
     private function _latestRelease($slug)
@@ -1612,6 +1800,15 @@ class Admin extends AdminModule
     {
         if (!preg_match('/^[a-z0-9_]{2,50}$/', (string) $slug)) {
             return '';
+        }
+
+        // Tema layout admin menyimpan versinya di manifest.json.
+        $themeManifest = THEMES . '/' . $slug . '/manifest.json';
+
+        if (is_file($themeManifest)) {
+            $manifest = json_decode((string) @file_get_contents($themeManifest), true);
+
+            return is_array($manifest) && isset($manifest['version']) ? trim((string) $manifest['version']) : '';
         }
 
         if (!is_file(MODULES . '/' . $slug . '/Info.php')) {

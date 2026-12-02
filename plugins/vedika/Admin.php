@@ -3036,6 +3036,12 @@ class Admin extends AdminModule
     redirect(url([ADMIN, 'vedika', 'bridgingeklaim']));
   }
 
+  // Slug navigasi 'uservedika' dipetakan ke getUservedika(), datanya sama dengan getUsers().
+  public function getUservedika()
+  {
+    return $this->getUsers();
+  }
+
   public function getUsers()
   {
     $rows = $this->db('mlite_users_vedika')->toArray();

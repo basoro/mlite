@@ -1,14 +1,14 @@
-# Plugin CRUD Generator
+### Plugin CRUD Generator
 
 Dokumentasi singkat penggunaan modul **CRUD Generator** di mLITE untuk membuat modul/plugin baru berbasis tabel database (CRUD: Create, Read, Update, Delete).
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **CRUD Generator**.
 - Pilih submenu **Kelola**.
 
-## Panduan Pengguna (Admin)
+#### Panduan Pengguna (Admin)
 
 1. **Muat Template**
    - Klik tombol **Load Files** untuk memuat template generator.
@@ -29,7 +29,7 @@ Dokumentasi singkat penggunaan modul **CRUD Generator** di mLITE untuk membuat m
    - Klik tombol **Generate** untuk menulis file modul ke folder `MODULES/{nama_modul}` (folder plugin mLITE).
    - Setelah berhasil, refresh halaman admin dan modul baru akan muncul di menu sesuai kategori.
 
-## Struktur Output
+#### Struktur Output
 
 Generator akan membuat struktur modul standar mLITE, termasuk:
 
@@ -41,7 +41,7 @@ Generator akan membuat struktur modul standar mLITE, termasuk:
 - `js/admin/scripts.js`
 - `css/admin/styles.css`
 
-## Catatan
+#### Catatan
 
 - Pastikan folder plugin (direktori `MODULES/`) memiliki izin tulis oleh web server, karena generator membuat folder dan file secara otomatis.
 - Kolom field pertama yang dipilih pada dropdown **Fields** digunakan sebagai acuan utama untuk aksi detail/edit/hapus. Pastikan field tersebut cocok (mis. primary key atau unique key).

@@ -2,8 +2,8 @@
     <div class="col-md-12">
         <div class="panel panel-default">
             <div class="panel-heading">
-                <h3 class="panel-title">Modul Tambahan
-                    <span class="label label-default pull-right">{?=isset_or($total)?} modul</span>
+                <h3 class="panel-title">Toko Modul &amp; Tema
+                    <span class="label label-default pull-right">{?=isset_or($total)?} item</span>
                 </h3>
             </div>
             <div class="panel-body">
@@ -13,11 +13,11 @@
 
                 {if: $signature_ok}
                 <p class="text-muted">
-                    Daftar modul diperbarui {?=isset_or($fetched_at)?}.
+                    Katalog diperbarui {?=isset_or($fetched_at)?}.
                 </p>
                 {else}
                 <div class="alert alert-danger">
-                    Daftar modul belum bisa diperbarui. Yang tampil di bawah adalah
+                    Katalog belum bisa diperbarui. Yang tampil di bawah adalah
                     data terakhir yang berhasil dimuat. Coba lagi saat koneksi ke
                     server lisensi tersedia.
                 </div>
@@ -33,13 +33,13 @@
                 {else}
                 <p>
                     <span class="label label-danger">Lisensi belum aktif</span>
-                    Modul tambahan belum bisa dipasang. Isi token lisensi di
+                    Modul dan tema belum bisa dipasang. Isi token lisensi di
                     <a href="{?=isset_or($url_general)?}">Pengaturan &rarr; Umum &rarr; Status Aplikasi</a>.
                 </p>
                 {/if}
 
                 <form method="post" action="{?=isset_or($url_refresh)?}" style="margin-bottom:15px;">
-                    <button type="submit" class="btn btn-primary btn-sm">Muat ulang daftar modul</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Muat ulang katalog</button>
                 </form>
 
                 <div class="table-responsive">
@@ -47,6 +47,7 @@
                         <thead>
                             <tr>
                                 <th>Modul</th>
+                                <th>Tipe</th>
                                 <th>Terpasang</th>
                                 <th>Terbaru</th>
                                 <th>Status</th>
@@ -65,6 +66,7 @@
                                     <strong>{?=isset_or($value.name)?}</strong><br>
                                     <code>{?=isset_or($value.slug)?}</code>
                                 </td>
+                                <td><span class="label label-{if: $value.type == 'Tema'}info{else}default{/if}">{?=isset_or($value.type)?}</span></td>
                                 <td>{?=isset_or($value.installed)?}</td>
                                 <td>{?=isset_or($value.latest)?}</td>
                                 <td><span class="label label-{?=isset_or($value.status_class)?}">{?=isset_or($value.status)?}</span></td>
@@ -83,7 +85,7 @@
                                 <td>{?=isset_or($value.requires)?}</td>
                                 <td>
                                     {if: $value.url_install != ''}
-                                    <form method="post" action="{?=isset_or($value.url_install)?}" onsubmit="return confirm('Pasang modul ini sekarang? Pastikan sudah ada cadangan.');">
+                                    <form method="post" action="{?=isset_or($value.url_install)?}" onsubmit="return confirm('Pasang paket ini sekarang? Pastikan sudah ada cadangan.');">
                                         <input type="text" name="activation_code" class="form-control input-sm" style="margin-bottom:5px;max-width:180px;" placeholder="Kode aktivasi" autocomplete="off" spellcheck="false">
                                         <button type="submit" class="btn btn-primary btn-xs">{?=isset_or($value.install_label)?}</button>
                                     </form>
@@ -95,7 +97,7 @@
                             {/loop}
                             {if: $total == 0}
                             <tr>
-                                <td colspan="10" class="text-center text-muted">Belum ada modul yang bisa ditampilkan.</td>
+                                <td colspan="11" class="text-center text-muted">Belum ada modul atau tema yang bisa ditampilkan.</td>
                             </tr>
                             {/if}
                         </tbody>
@@ -103,7 +105,7 @@
                 </div>
 
                 <p class="help-block">
-                    Modul hanya bisa dipasang bila lisensi di instalasi ini sudah aktif.
+                    Modul dan tema hanya bisa dipasang bila lisensi di instalasi ini sudah aktif.
                     Isi kode aktivasi yang Anda terima (format
                     <code>XXXX-XXXX-XXXX-XXXX</code>) pada kolom di samping tombol
                     <strong>Pasang</strong>, lalu tekan tombolnya. Aplikasi akan mengaktifkan
