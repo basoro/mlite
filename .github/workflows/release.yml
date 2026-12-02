@@ -35,11 +35,13 @@ jobs:
             exit 0
           fi
 
-          # Versi di-bump tetapi tag-nya sudah ada? → human error, gagalkan CI.
+          # Versi sudah pernah dirilis → tidak ada yang perlu dilepas untuk commit
+          # ini. Ini keadaan normal di antara dua rilis, jadi bukan kegagalan CI:
+          # step "Ambil versi dari repo" yang menetapkan skip=true.
           if git rev-parse -q --verify "refs/tags/$repo_ver" >/dev/null; then
-            echo "::error::Tag v$repo_ver sudah ada, tetapi settings.version di mlite_db.sql masih $repo_ver."
-            echo "::error::Naikkan settings.version di mlite_db.sql (dan tambahkan case di systems/upgrade.php), lalu push ulang."
-            exit 1
+            echo "::notice::Tag $repo_ver sudah ada; commit ini tidak merilis versi baru."
+            echo "Naikkan settings.version di mlite_db.sql (dan tambahkan case di systems/upgrade.php) untuk merilis versi berikutnya."
+            exit 0
           fi
 
           echo "Versi $repo_ver belum dipakai tag mana pun. OK."
