@@ -214,7 +214,6 @@ class Site extends SiteModule
                 $assign['website'] = $this->settings('website');
                 $assign['setting'] = $this->settings('settings');
         
-                $this->tpl->set('page', ['title' => $assign['title'], 'desc' => $assign['desc']]);
                 $this->tpl->set('website', $assign);                
                 
             } else {
