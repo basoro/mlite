@@ -1,8 +1,8 @@
-# Plugin Bridging PCare
+### Plugin Bridging PCare
 
 Dokumentasi singkat penggunaan modul **Bridging PCare** di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Bridging PCare**.
@@ -26,7 +26,7 @@ Dokumentasi singkat penggunaan modul **Bridging PCare** di mLITE.
   - Spesialis
   - Settings
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Kelola**
    - Halaman utama menampilkan panduan penggunaan modul PCare.
@@ -49,7 +49,7 @@ Dokumentasi singkat penggunaan modul **Bridging PCare** di mLITE.
 5. **Peserta**
    - Cari data peserta BPJS berdasarkan nomor kartu atau NIK melalui API PCare.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Settings**
    - Buka submenu **Settings** dan isi seluruh parameter koneksi PCare:
@@ -71,9 +71,10 @@ Dokumentasi singkat penggunaan modul **Bridging PCare** di mLITE.
    - PCare API URL yang mengandung kata `dev` akan otomatis menggunakan endpoint Antrol dan iCare versi development.
    - Gunakan URL produksi untuk lingkungan live.
 
-## Catatan
+#### Catatan
 
 - Semua respons dari API PCare dienkripsi. Plugin mendekripsi dan mengurai data menggunakan `LZString` secara otomatis.
 - Plugin mendukung integrasi dengan iCare (validasi peserta IHS BPJS).
 - Pastikan server mLITE memiliki akses internet ke endpoint BPJS (`apijkn.bpjs-kesehatan.go.id`).
 - Saat instalasi, plugin membuat entri pengaturan kosong di tabel `mlite_settings`. Isi semua field sebelum menggunakan bridging.
+
