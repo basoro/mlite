@@ -3,6 +3,7 @@
 ## [6.4.5] - 2026-12-02
 
 ### Changed
+- Aset rilis: workflow Auto Release kini juga mengunggah `mlite-<tag>-full.zip` yang sudah memuat `vendor/` hasil `composer install --no-dev`, sehingga pengguna tanpa composer bisa langsung memakainya. Kedua paket memakai prefiks `mlite-<tag>/` yang sama.
 - Rilis 6.4.5: `settings.version` di `mlite_db.sql` dinaikkan ke `6.4.5`, `case '6.4.4'` di `systems/upgrade.php` mengembalikan `6.4.5` (fallback akhir juga `6.4.5`), sehingga workflow Auto Release membuat tag `6.4.5` beserta aset `mlite-6.4.5.zip` pada push ke `master`. Rilis ini tidak membawa perubahan skema; isinya guard CI `.env` dan langkah aset pada workflow rilis.
 
 ## [6.4.4] - 2026-11-29

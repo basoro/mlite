@@ -115,6 +115,48 @@ jobs:
 
           echo "Paket: $(du -h "$PAKET" | cut -f1), $(unzip -l "$PAKET" | tail -1 | awk '{print $2}') entri"
 
+      - name: Siapkan PHP untuk paket lengkap
+        if: steps.version.outputs.skip == 'false'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+
+      # Paket -full menyertakan vendor/ hasil composer install --no-dev supaya
+      # pengguna tanpa composer bisa langsung memakai berkasnya.
+      - name: Siapkan paket lengkap (dengan vendor)
+        if: steps.version.outputs.skip == 'false'
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.version.outputs.tag }}"
+          PAKET="${RUNNER_TEMP}/mlite-${TAG}.zip"
+          PENUH="${RUNNER_TEMP}/mlite-${TAG}-full.zip"
+          KERJA="$(mktemp -d)"
+          SUMBER="${KERJA}/mlite-${TAG}"
+
+          unzip -q "$PAKET" -d "$KERJA"
+
+          # composer.lock ikut di paket sumber, jadi versi dependensi sama
+          # dengan yang tercatat di repo.
+          composer install --no-dev --prefer-dist --no-interaction --no-progress \
+            --working-dir="$SUMBER"
+
+          if [ ! -f "${SUMBER}/vendor/autoload.php" ]; then
+            echo "::error::vendor/autoload.php tidak terbentuk, paket lengkap dibatalkan."
+            exit 1
+          fi
+
+          rm -f "$PENUH"
+          ( cd "$KERJA" && zip -qr "$PENUH" "mlite-${TAG}" )
+
+          if [ ! -s "$PENUH" ]; then
+            echo "::error::Paket $PENUH kosong atau gagal dibuat."
+            exit 1
+          fi
+
+          echo "Paket lengkap: $(du -h "$PENUH" | cut -f1), $(unzip -l "$PENUH" | tail -1 | awk '{print $2}') entri"
+
       # Aset rilis inilah satu-satunya berkas yang punya penghitung unduhan
       # (assets[].download_count). Arsip "Source code" bawaan GitHub tidak dihitung.
       - name: Buat release + aset
@@ -125,11 +167,13 @@ jobs:
           set -euo pipefail
           TAG="${{ steps.version.outputs.tag }}"
           PAKET="${RUNNER_TEMP}/mlite-${TAG}.zip"
+          PENUH="${RUNNER_TEMP}/mlite-${TAG}-full.zip"
 
           gh release create "$TAG" \
             --title "v${TAG}" \
             --generate-notes \
-            "$PAKET"
+            "$PAKET" \
+            "$PENUH"
 
           gh release view "$TAG" --json assets \
             --jq '.assets[] | "aset: \(.name) (\(.size / 1024 | floor) KB)"'
