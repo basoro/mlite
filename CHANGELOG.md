@@ -1,5 +1,24 @@
 # Changelog
 
+## [6.5.0] - 2026-12-02
+
+### Added
+- Paket portable Windows `mlite-built-in-server-V.<tag>.zip`: runtime PHP 8.3 NTS x64, `vendor/` hasil `composer install --no-dev`, `start.bat`, dan `systems/data/mlite.sdb` siap pakai.
+- `windows/php.ini` dan `windows/start.bat`: mengaktifkan `zip`, `fileinfo`, `intl`, `sodium`, dan `opcache`; `curl.cainfo`/`openssl.cafile` menunjuk CA bundle `windows/cacert.pem`; path runtime diberikan absolut lewat `-d`.
+- `systems/lib/SqliteImporter.php` dan `tools/build-sqlite.php`: impor `mlite_db.sql` ke SQLite yang dipakai bersama oleh installer dan pembuatan paket.
+- `systems/lib/Updater.php` dan `tools/test-updater.php`: validasi entri zip (anti path traversal dan symlink), deteksi folder root, serta penyalinan aman yang mempertahankan `.env`, `config.php`, `php/`, `start.bat`, `vendor/`, dan `systems/data`.
+- Workflow rilis: membangun paket built-in, menjalankan smoke test di `windows-latest`, lalu mempublikasikan tiga aset.
+
+### Changed
+- Pembaruan otomatis (`Pengaturan -> Pembaruan`) memakai `mlite-<tag>.zip` tanpa vendor, timeout 300 detik, memvalidasi paket, ikut menyalin `index.php`, `tools.php`, `workerman.php`, `.htaccess`, dan aset root, memberi pesan jelas bila ekstensi `zip` mati, serta membersihkan `tmp/update` di semua jalur.
+- Installer SQLite memakai kelas bersama; statement berkutip tunggal (modul keuangan) kini ikut terimpor — sebelumnya 5 INSERT gagal.
+- Router `tools.php` memblokir `/vendor/`, `/php/`, `/backup/`, `composer.*`, `start.bat`, `*.sql`, `*.log`, `*.ini`, dan `*.pem`.
+
+### Fixed
+- Ekstensi `zip` yang belum aktif membuat `ZipArchive` tidak tersedia sehingga pembaruan berhenti fatal.
+- Verifikasi HTTPS gagal karena CA bundle tidak dirujuk oleh cURL/OpenSSL.
+- `display_errors` aktif dan batas unggah 2 MB pada paket portable.
+
 ## [6.4.5] - 2026-12-02
 
 ### Changed

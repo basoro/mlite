@@ -24,6 +24,9 @@ Konfigurasi PHP harus memiliki ekstensi berikut:
 + pdo
 + zip
 + cURL
++ openssl
++ fileinfo
++ intl
 
 
 Instalasi
@@ -46,6 +49,14 @@ Beberapa server mungkin memerlukan izin tambahan `chmod 777` untuk direktori dan
 Buka browser Anda dan arahkan ke alamat tempat file mLITE berada. Tunggu beberapa saat sampai proses instalasi dibelakang layar (background) selesai.
 
 Untuk masuk ke panel administrasi, tambahkan `/admin/` di akhir URL. **Login dan kata sandi awal adalah *"admin"*.** Ini harus diubah segera setelah login untuk alasan keamanan. Kami juga merekomendasikan mengganti nama direktori dengan panel administrasi. *(Anda perlu mengubah nilai konstanta dalam file definisi di config.php)*.
+
+
+Pemasangan portable Windows
+---------------------------
+
+Paket `mlite-built-in-server-V.<versi>.zip` berisi PHP 8.3 untuk Windows, `vendor/`, dan database SQLite siap pakai. Ekstrak ke folder tanpa spasi (misalnya `C:\mlite`), jalankan `start.bat`, lalu buka `http://127.0.0.1:8000`. Port dapat diganti dengan `start.bat 8080`.
+
+Paket ini mengaktifkan `zip`, `openssl`, `curl`, `gd`, `mbstring`, `intl`, `fileinfo`, dan `opcache` serta membawa CA bundle sendiri. `php -S` berjalan satu proses sehingga cocok untuk 1-5 pengguna; untuk produksi gunakan Linux dengan nginx/Apache. Websocket Workerman tidak didukung di Windows.
 
 
 Konfigurasi
@@ -75,6 +86,8 @@ Pembaruan (Update)
 ------------------
 
 Jika Anda ingin tetap up to date dengan semua berita terbaru, perbaikan bug dan masalah keamanan, Anda harus secara teratur memeriksa pembaruan mLITE. Anda dapat melakukannya di tab `Pengaturan -> Pembaruan`. Sistem akan memeriksa versi baru skrip dan secara otomatis mengunduh paket baru dari server Github dan memperbarui file dan modul inti.
+
+Pembaruan mengunduh paket sumber (`mlite-<tag>.zip`) tanpa `vendor/`; folder `vendor/` yang sudah terpasang dipertahankan. Bila fitur PDF/email memerlukan dependensi baru, unduh paket built-in atau paket `-full` versi terbaru.
 
 Jika terjadi kesalahan atau kesulitan update otomatis, Anda dapat menggunakan mode update manual. Untuk melakukannya, unduh mLITE versi terbaru, unggah ke direktori aplikasi utama, lalu tambahkan parameter `&manual` di akhir URL bookmark pembaruan. CMS akan mendeteksi paket zip dan ketika Anda mengklik tombol update, proses mengekstrak dan menimpa file akan dilakukan.
 

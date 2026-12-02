@@ -31,7 +31,9 @@ plugins/lisensi
 plugins/rme_pro
 plugins/licenserver
 plugins/foo
-tools/
+tools/*
+!tools/build-sqlite.php
+!tools/test-updater.php
 deploy/
 assets/easyui
 plugins/desktop

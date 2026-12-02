@@ -3194,10 +3194,18 @@ switch ($version) {
         // instalasi 6.4.4 tetap bisa naik lewat menu Pembaruan.
         $return = '6.4.5';
         break;
+
+    case '6.4.5':
+        // Release v6.5.0: paket built-in server Windows dengan PHP 8.3,
+        // perbaikan php.ini (zip/openssl) dan updater, serta impor SQLite
+        // yang dipakai bersama oleh installer dan pembuatan paket.
+        // Tidak ada perubahan skema.
+        $return = '6.5.0';
+        break;
     }
 
     if (!isset($return) || !$return) {
-        $return = '6.4.5';
+        $return = '6.5.0';
     }
 
 return $return;

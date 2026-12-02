@@ -6,6 +6,7 @@ use Systems\AdminModule;
 use Systems\Lib\License;
 use Systems\Lib\HttpRequest;
 use Systems\Lib\ModulePackage;
+use Systems\Lib\Updater;
 
 use ZipArchive;
 use RecursiveIteratorIterator;
@@ -375,6 +376,7 @@ class Admin extends AdminModule
         } elseif (isset($_POST['update_nightly'])) {
             if (!class_exists("ZipArchive")) {
                 $this->tpl->set('error', "ZipArchive is required to update mLITE.");
+                return $this->draw('update.html');
             }
 
             $zipFile = BASE_DIR . '/tmp/latest.zip';
@@ -492,45 +494,67 @@ class Admin extends AdminModule
             redirect(url([ADMIN, 'settings', 'updates']));
 
         } elseif (isset($_POST['update'])) {
-            if (!class_exists("ZipArchive")) {
-                $this->tpl->set('error', "ZipArchive is required to update mLITE.");
+            if (!class_exists('ZipArchive')) {
+                $this->tpl->set(
+                    'error',
+                    'Ekstensi zip PHP tidak aktif, pembaruan otomatis tidak bisa dijalankan. '
+                    . 'Unduh paket terbaru dari https://github.com/basoro/mlite/releases lalu pasang manual.'
+                );
+                return $this->draw('update.html');
             }
 
-            $version = $this->settings->get('settings.update_version');
+            $tag = ltrim((string) $this->settings->get('settings.update_version'), 'vV');
+            if ($tag === '' || $tag === '0') {
+                $this->tpl->set('error', 'Versi pembaruan belum diketahui. Klik "Cek Update" terlebih dahulu.');
+                return $this->draw('update.html');
+            }
+
+            if (!is_dir(BASE_DIR . '/tmp')) {
+                mkdir(BASE_DIR . '/tmp', 0755, true);
+            }
             $zipFile = BASE_DIR . '/tmp/latest.zip';
 
             if (!isset($_GET['manual'])) {
+                $url = "https://github.com/basoro/mlite/archive/refs/tags/{$tag}.zip";
 
-                $url = "https://github.com/basoro/mlite/archive/refs/tags/{$version}.zip";
+                $fp = fopen($zipFile, 'w+');
+                if ($fp === false) {
+                    $this->tpl->set('error', "Gagal membuat file zip: $zipFile. Pastikan permissions folder benar.");
+                    return $this->draw('update.html');
+                }
 
                 $ch = curl_init($url);
-                $fp = fopen($zipFile, 'w+');
-
                 curl_setopt_array($ch, [
-                    CURLOPT_FILE            => $fp,
-                    CURLOPT_FOLLOWLOCATION  => true,
-                    CURLOPT_FAILONERROR     => true,
-                    CURLOPT_USERAGENT       => 'mlite-updater',
-                    CURLOPT_TIMEOUT         => 60,
+                    CURLOPT_FILE           => $fp,
+                    CURLOPT_FOLLOWLOCATION => true,
+                    CURLOPT_FAILONERROR    => true,
+                    CURLOPT_USERAGENT      => 'mlite-updater',
+                    CURLOPT_TIMEOUT        => 300,
                 ]);
 
-                $ok  = curl_exec($ch);
-                $err = curl_error($ch);
+                $ok        = curl_exec($ch);
+                $err       = curl_error($ch);
+                $http_code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
                 curl_close($ch);
                 fclose($fp);
 
-                if (!$ok || $err) {
-                    $this->tpl->set('error', "Download gagal: $err");
+                if (!$ok || $err || $http_code !== 200 || !is_file($zipFile) || filesize($zipFile) < 1) {
                     @unlink($zipFile);
+                    $this->tpl->set('error', "Download gagal: {$err} (HTTP {$http_code})");
+                    return $this->draw('update.html');
+                }
+            } else {
+                $package = glob(BASE_DIR . '/mlite-*.zip');
+                if (empty($package)) {
+                    $this->tpl->set('error', 'Paket mlite-*.zip tidak ditemukan di direktori aplikasi.');
                     return $this->draw('update.html');
                 }
 
-            } else {
-                $package = glob(BASE_DIR.'/mlite-*.zip');
-                if (!empty($package)) {
-                    $package = array_shift($package);
-                    $this->rcopy($package, BASE_DIR.'/tmp/latest.zip');
+                $package = array_shift($package);
+                if (!$this->rcopy($package, $zipFile)) {
+                    $this->tpl->set('error', 'Gagal menyalin paket manual: ' . basename($package));
+                    return $this->draw('update.html');
                 }
             }
 
@@ -538,70 +562,69 @@ class Admin extends AdminModule
 
             // Making backup
             $backup_date = date('YmdHis');
-            //$this->rcopy(BASE_DIR, BASE_DIR.'/backup/'.$backup_date.'/', 0755, [BASE_DIR.'/backup', BASE_DIR.'/tmp/latest.zip', (isset($package) ? BASE_DIR.'/'.basename($package) : '')]);
-            $this->rcopy(BASE_DIR.'/systems', BASE_DIR.'/backup/'.$backup_date.'/systems');
-            $this->rcopy(BASE_DIR.'/plugins', BASE_DIR.'/backup/'.$backup_date.'/plugins');
-            $this->rcopy(BASE_DIR.'/assets', BASE_DIR.'/backup/'.$backup_date.'/assets');
-            $this->rcopy(BASE_DIR.'/themes', BASE_DIR.'/backup/'.$backup_date.'/themes');
-            $this->rcopy(BASE_DIR.'/config.php', BASE_DIR.'/backup/'.$backup_date.'/config.php');
-            $this->rcopy(BASE_DIR.'/manifest.json', BASE_DIR.'/backup/'.$backup_date.'/manifest.json');
+            $this->rcopy(BASE_DIR . '/systems', BASE_DIR . '/backup/' . $backup_date . '/systems');
+            $this->rcopy(BASE_DIR . '/plugins', BASE_DIR . '/backup/' . $backup_date . '/plugins');
+            $this->rcopy(BASE_DIR . '/assets', BASE_DIR . '/backup/' . $backup_date . '/assets');
+            $this->rcopy(BASE_DIR . '/themes', BASE_DIR . '/backup/' . $backup_date . '/themes');
+            $this->rcopy(BASE_DIR . '/config.php', BASE_DIR . '/backup/' . $backup_date . '/config.php');
+            $this->rcopy(BASE_DIR . '/manifest.json', BASE_DIR . '/backup/' . $backup_date . '/manifest.json');
 
-            // Unzip latest update
-            $zip = new \ZipArchive;
-            $zip->open(BASE_DIR.'/tmp/latest.zip');
-            // Extract to base tmp/update
-            $zip->extractTo(BASE_DIR.'/tmp/update');
+            $updateBase  = BASE_DIR . '/tmp/update/' . bin2hex(random_bytes(6));
+            $new_version = $settings['version'];
 
-            // Detect extracted update root folder
-            $updateBase = BASE_DIR.'/tmp/update';
-            $extractedRoot = null;
-            $tag = $this->settings->get('settings.update_version');
-            if (!empty($tag) && is_dir($updateBase.'/mlite-'.$tag)) {
-                $extractedRoot = $updateBase.'/mlite-'.$tag;
-            } else {
-                $dirs = glob($updateBase.'/mlite-*', GLOB_ONLYDIR);
-                if (!empty($dirs)) {
-                    $extractedRoot = $dirs[0];
+            try {
+                if (!Updater::extract($zipFile, $updateBase)) {
+                    throw new \RuntimeException('Paket pembaruan tidak valid atau berisi path yang tidak aman.');
                 }
-            }
-            // Fallback: direct extraction without wrapper
-            if (!$extractedRoot && is_dir($updateBase.'/systems')) {
-                $extractedRoot = $updateBase;
-            }
-            if (!$extractedRoot) {
-                $this->tpl->set('error', "Update extraction failed: 'mlite-*' folder not found.");
-                $zip->close();
-                @unlink(BASE_DIR.'/tmp/latest.zip');
+
+                $extractedRoot = Updater::findRoot($updateBase);
+                if (!$extractedRoot) {
+                    throw new \RuntimeException("Update extraction failed: 'mlite-*' folder not found.");
+                }
+
+                Updater::apply($extractedRoot, BASE_DIR);
+
+                // Kembalikan konfigurasi milik instalasi ini.
+                $this->rcopy(BASE_DIR . '/backup/' . $backup_date . '/config.php', BASE_DIR . '/config.php');
+                $this->rcopy(BASE_DIR . '/backup/' . $backup_date . '/manifest.json', BASE_DIR . '/manifest.json');
+
+                // upgrade.php memakai $version sebagai versi yang sedang terpasang.
+                $version = $settings['version'];
+                $upgradeFile = $extractedRoot . '/systems/upgrade.php';
+                if (is_file($upgradeFile)) {
+                    $returned = include($upgradeFile);
+                    if (is_string($returned) && $returned !== '') {
+                        $new_version = $returned;
+                    }
+                }
+
+                if (!is_file(BASE_DIR . '/systems/Main.php')) {
+                    throw new \RuntimeException('Berkas inti tidak lengkap setelah pembaruan.');
+                }
+            } catch (\Throwable $e) {
+                $this->rrmdir($updateBase);
+                @unlink($zipFile);
+                $this->tpl->set(
+                    'error',
+                    'Pembaruan gagal: ' . $e->getMessage()
+                    . ' Cadangan sebelum pembaruan ada di backup/' . $backup_date . '.'
+                );
                 return $this->draw('update.html');
             }
 
-            // Copy files using detected root
-            $this->rcopy($extractedRoot.'/systems', BASE_DIR.'/systems');
-            $this->rcopy($extractedRoot.'/plugins', BASE_DIR.'/plugins');
-            $this->rcopy($extractedRoot.'/assets', BASE_DIR.'/assets');
-            $this->rcopy($extractedRoot.'/themes', BASE_DIR.'/themes');
-
-            // Restore defines
-            $this->rcopy(BASE_DIR.'/backup/'.$backup_date.'/config.php', BASE_DIR.'/config.php');
-            $this->rcopy(BASE_DIR.'/backup/'.$backup_date.'/manifest.json', BASE_DIR.'/manifest.json');
-
-            // Run upgrade script
-            $version = $settings['version'];
-            $upgradeFile = $extractedRoot.'/systems/upgrade.php';
-            $new_version = $version;
-            if (is_file($upgradeFile)) {
-                $new_version = include($upgradeFile);
-            }
-
-            // Close archive and delete all unnecessary files
-            $zip->close();
-            unlink(BASE_DIR.'/tmp/latest.zip');
-            $this->rrmdir(BASE_DIR.'/tmp/update');
+            $this->rrmdir($updateBase);
+            @unlink($zipFile);
 
             $this->settings('settings', 'version', $new_version);
             $this->settings('settings', 'update_version', 0);
             $this->settings('settings', 'update_changelog', '');
             $this->settings('settings', 'update_check', time());
+
+            if (!is_file(BASE_DIR . '/vendor/autoload.php')) {
+                $this->notify('success', 'Pembaruan ke versi ' . $new_version . ' berhasil. Catatan: vendor/ tidak ditemukan; jalankan composer install atau unduh paket built-in terbaru untuk fitur PDF/email.');
+            } else {
+                $this->notify('success', 'Pembaruan ke versi ' . $new_version . ' berhasil.');
+            }
 
             sleep(2);
             redirect(url([ADMIN, 'settings', 'updates']));

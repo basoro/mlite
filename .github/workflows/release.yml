@@ -8,9 +8,17 @@ on:
 permissions:
   contents: write
 
+env:
+  # Runtime Windows yang dibundel ke paket built-in (binary resmi php.net).
+  PHP_WIN_VERSION: '8.3.37'
+  PHP_WIN_SHA256: '38808a798485e1c0938dfcce7e942131415fc6c7834f83a5a85a4c4edb5539d6'
+
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      skip: ${{ steps.version.outputs.skip }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -67,12 +75,16 @@ jobs:
             exit 0
           fi
 
-          # Tag dengan versi ini sudah ada? → repo belum di-bump, dilewati
+          # Tag ada tetapi release belum (mis. smoke test sebelumnya gagal):
+          # lanjutkan agar release bisa dibuat ulang tanpa menaikkan versi.
           if git rev-parse "refs/tags/$repo_ver" >/dev/null 2>&1; then
-            echo "Tag $repo_ver sudah ada sedangkan mlite_db.sql masih $repo_ver."
-            echo "Naikkan settings.version di mlite_db.sql untuk merilis versi baru."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
+            if curl -fsSL -H 'Accept: application/vnd.github+json' \
+              "https://api.github.com/repos/basoro/mlite/releases/tags/$repo_ver" >/dev/null 2>&1; then
+              echo "Tag dan release $repo_ver sudah ada, release dilewati."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Tag $repo_ver sudah ada tetapi release belum dibuat; melanjutkan."
           fi
 
           echo "Versi repo: $repo_ver → release $repo_ver"
@@ -137,8 +149,6 @@ jobs:
 
           unzip -q "$PAKET" -d "$KERJA"
 
-          # composer.lock ikut di paket sumber, jadi versi dependensi sama
-          # dengan yang tercatat di repo.
           composer install --no-dev --prefer-dist --no-interaction --no-progress \
             --working-dir="$SUMBER"
 
@@ -157,23 +167,215 @@ jobs:
 
           echo "Paket lengkap: $(du -h "$PENUH" | cut -f1), $(unzip -l "$PENUH" | tail -1 | awk '{print $2}') entri"
 
-      # Aset rilis inilah satu-satunya berkas yang punya penghitung unduhan
-      # (assets[].download_count). Arsip "Source code" bawaan GitHub tidak dihitung.
-      - name: Buat release + aset
+      - name: Uji logika pembaruan
         if: steps.version.outputs.skip == 'false'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: php tools/test-updater.php
+
+      - name: Unduh runtime PHP Windows
+        if: steps.version.outputs.skip == 'false'
+        run: |
+          set -euo pipefail
+          PHP_ZIP="${RUNNER_TEMP}/php-win.zip"
+
+          curl -fsSL --retry 3 --retry-delay 5 -o "$PHP_ZIP" \
+            "https://downloads.php.net/~windows/releases/php-${PHP_WIN_VERSION}-nts-Win32-vs16-x64.zip"
+
+          echo "${PHP_WIN_SHA256}  ${PHP_ZIP}" | sha256sum -c -
+
+          echo "PHP_ZIP=${PHP_ZIP}" >> "$GITHUB_ENV"
+
+      # Paket portable: aplikasi + vendor + runtime PHP 8.3 + php.ini/CA bundle
+      # + start.bat + database SQLite siap pakai.
+      - name: Siapkan paket built-in server
+        if: steps.version.outputs.skip == 'false'
         run: |
           set -euo pipefail
           TAG="${{ steps.version.outputs.tag }}"
-          PAKET="${RUNNER_TEMP}/mlite-${TAG}.zip"
           PENUH="${RUNNER_TEMP}/mlite-${TAG}-full.zip"
+          BUILTIN="${RUNNER_TEMP}/mlite-built-in-server-V.${TAG}.zip"
+          KERJA="$(mktemp -d)"
 
-          gh release create "$TAG" \
-            --title "v${TAG}" \
-            --generate-notes \
-            "$PAKET" \
-            "$PENUH"
+          unzip -q "$PENUH" -d "$KERJA"
+          SUMBER="${KERJA}/mlite-${TAG}"
+
+          if [ ! -f "${SUMBER}/vendor/autoload.php" ]; then
+            echo "::error::Paket built-in harus memuat vendor/autoload.php."
+            exit 1
+          fi
+
+          unzip -q "$PHP_ZIP" -d "${SUMBER}/php"
+          rm -f "${SUMBER}/php/php.ini-development" \
+                "${SUMBER}/php/php.ini-production" \
+                "${SUMBER}/php/phpdbg.exe"
+
+          cp windows/php.ini "${SUMBER}/php/php.ini"
+          cp windows/cacert.pem "${SUMBER}/php/extras/ssl/cacert.pem"
+          cp windows/start.bat "${SUMBER}/start.bat"
+
+          # Instalasi siap pakai: SQLite + .env minimal (tanpa kredensial).
+          printf 'DBDRIVER=sqlite\n' > "${SUMBER}/.env"
+          mkdir -p "${SUMBER}/logs" "${SUMBER}/tmp"
+          php -d memory_limit=1G tools/build-sqlite.php \
+            "${SUMBER}/mlite_db.sql" "${SUMBER}/systems/data/mlite.sdb"
+
+          if [ ! -s "${SUMBER}/systems/data/mlite.sdb" ]; then
+            echo "::error::Database SQLite gagal dibuat."
+            exit 1
+          fi
+
+          # Jangan pernah membawa zip installer PHP di dalam paket.
+          find "${SUMBER}/php" -maxdepth 1 -name 'php-*.zip' -delete
+
+          rm -f "$BUILTIN"
+          ( cd "$KERJA" && zip -qr "$BUILTIN" "mlite-${TAG}" )
+
+          echo "Paket built-in: $(du -h "$BUILTIN" | cut -f1), $(unzip -l "$BUILTIN" | tail -1 | awk '{print $2}') entri"
+
+      - name: Unggah artefak paket
+        if: steps.version.outputs.skip == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: ${{ runner.temp }}/mlite-*.zip
+          if-no-files-found: error
+
+  smoke:
+    needs: build
+    if: needs.build.outputs.skip == 'false'
+    runs-on: windows-latest
+    steps:
+      - name: Unduh artefak paket
+        uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: pkgs
+
+      - name: Smoke test paket portable
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd pkgs
+          ls -l
+
+          unzip -q mlite-built-in-server-*.zip -d app
+          APP="$(ls -d app/mlite-*)"
+          cd "$APP"
+
+          echo "== Versi PHP =="
+          ./php/php.exe -v
+
+          echo "== Ekstensi wajib =="
+          ./php/php.exe -m | tr -d '\r' > mods.txt
+          for ext in zip openssl curl gd mbstring intl fileinfo pdo_sqlite; do
+            if ! grep -qi "^${ext}$" mods.txt; then
+              echo "::error::Ekstensi PHP tidak termuat: ${ext}"
+              exit 1
+            fi
+            echo "  ok ${ext}"
+          done
+
+          echo "== ZipArchive =="
+          ./php/php.exe -r "exit(class_exists('ZipArchive') ? 0 : 1);"
+
+          echo "== HTTPS (stream) =="
+          ./php/php.exe -r '
+            $ctx = stream_context_create(["http" => ["header" => "User-Agent: mlite-smoke\r\n", "timeout" => 20]]);
+            $body = @file_get_contents("https://api.github.com/repos/basoro/mlite/releases/latest", false, $ctx);
+            if (!is_string($body) || strpos($body, "tag_name") === false) {
+                fwrite(STDERR, "TLS stream gagal\n");
+                exit(1);
+            }
+            echo "TLS stream OK\n";
+          '
+
+          echo "== HTTPS (cURL) =="
+          ./php/php.exe -r '
+            $ch = curl_init("https://api.github.com/repos/basoro/mlite/releases/latest");
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => 20,
+                CURLOPT_USERAGENT => "mlite-smoke",
+            ]);
+            $body = curl_exec($ch);
+            if ($body === false) {
+                fwrite(STDERR, "TLS cURL gagal: " . curl_error($ch) . "\n");
+                exit(1);
+            }
+            echo "TLS cURL OK\n";
+          '
+
+          echo "== Berkas paket =="
+          test -f vendor/autoload.php
+          test -f systems/data/mlite.sdb
+          test -f .env
+          test -f start.bat
+          test -f php/php.ini
+          test -f php/extras/ssl/cacert.pem
+          ! find php -maxdepth 1 -name 'php-*.zip' | grep -q .
+
+          echo "== Logika pembaruan =="
+          ./php/php.exe -c php/php.ini tools/test-updater.php
+
+          echo "== Server lokal =="
+          ./php/php.exe -c php/php.ini -S 127.0.0.1:8123 tools.php > server.log 2>&1 &
+          SRV=$!
+          trap 'kill $SRV 2>/dev/null || true' EXIT
+
+          CODE=""
+          for i in $(seq 1 30); do
+            CODE="$(curl -s -o body.html -w '%{http_code}' http://127.0.0.1:8123/ || true)"
+            [ "$CODE" = "200" ] && break
+            sleep 1
+          done
+
+          if [ "$CODE" != "200" ]; then
+            echo "::error::Halaman utama tidak merespons 200 (dapat $CODE)."
+            cat server.log || true
+            exit 1
+          fi
+
+          if grep -qiE 'Fatal error|Uncaught|Warning:' body.html; then
+            echo "::error::Halaman utama memuat error PHP."
+            grep -iE 'Fatal error|Uncaught|Warning:' body.html | head -5
+            exit 1
+          fi
+
+          ADMIN_CODE="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8123/admin/ || true)"
+          echo "admin=${ADMIN_CODE}"
+          case "$ADMIN_CODE" in
+            200|302) ;;
+            *) echo "::error::Halaman admin tidak merespons (dapat $ADMIN_CODE)."; exit 1 ;;
+          esac
+
+          echo "Smoke test selesai."
+
+  publish:
+    needs: [build, smoke]
+    if: needs.build.outputs.skip == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Unduh artefak paket
+        uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: dist
+
+      - name: Buat release + aset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          set -euo pipefail
+          ls -lh dist
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.zip --clobber
+          else
+            gh release create "$TAG" \
+              --title "v${TAG}" \
+              --generate-notes \
+              dist/*.zip
+          fi
 
           gh release view "$TAG" --json assets \
             --jq '.assets[] | "aset: \(.name) (\(.size / 1024 | floor) KB)"'

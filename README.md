@@ -28,6 +28,9 @@ Konfigurasi PHP harus memiliki ekstensi berikut:
 - pdo
 - zip
 - cURL
+- openssl
+- fileinfo
+- intl
 
 ## Pemasangan
 
@@ -85,6 +88,23 @@ $ cd mlite/docker && docker-compose build && docker-compose up -d
 1. Buka browser Anda dan navigasikan ke alamat URL\_ADDRESS:8088.
 2. Silahkan login dengan Username: admin dan Password: admin
 
+### Pemasangan portable Windows (built-in server)
+
+Paket `mlite-built-in-server-V.<versi>.zip` sudah berisi runtime PHP 8.3 untuk Windows, `vendor/`, dan database SQLite siap pakai, sehingga tidak perlu composer atau web server terpisah.
+
+1. Unduh paket dari [halaman rilis](https://github.com/basoro/mlite/releases), lalu ekstrak ke folder tanpa spasi, misalnya `C:\mlite`.
+2. Jalankan `start.bat`. Server berjalan di `http://127.0.0.1:8000` dan browser terbuka otomatis.
+3. Login dengan `admin` / `admin`, lalu segera ganti kata sandi.
+
+Catatan:
+
+- Port dapat diganti, misalnya `start.bat 8080`.
+- `php\php.ini` sudah mengaktifkan `zip`, `openssl`, `curl`, `gd`, `mbstring`, `intl`, `fileinfo`, dan `opcache`, dengan CA bundle di `php\extras\ssl\cacert.pem`, sehingga cek/unduh pembaruan lewat HTTPS berjalan tanpa pengaturan tambahan.
+- `php -S` berjalan satu proses; paket ini cocok untuk 1-5 pengguna. Untuk produksi gunakan Linux dengan nginx/Apache.
+- Websocket Workerman tidak didukung di Windows karena membutuhkan `pcntl`.
+- Pembaruan lewat **Pengaturan -> Pembaruan** mengunduh paket sumber tanpa `vendor/`; `vendor/` yang sudah ada dipertahankan. Bila fitur PDF/email membutuhkan dependensi baru, unduh paket built-in versi terbaru.
+- Pengguna paket built-in 6.3.0: pembaruan otomatis lama belum bisa berjalan karena ekstensi `zip` belum aktif. Unduh paket 6.5.0 atau lebih baru, ganti folder `php/` dan `start.bat`, dan jangan menyentuh `.env` atau `systems/data/`.
+
 ## Menjalankan Websocket (workerman.php)
 
 mLITE mendukung update data secara realtime antar klien (misalnya daftar antrian/display di beberapa tab atau monitor sekaligus) dan notifikasi suara resep. Fitur ini berjalan di atas server websocket [Workerman](https://www.workerman.net/) yang disediakan dalam file `workerman.php` pada folder root, mendengarkan di port **3892**.
@@ -92,7 +112,7 @@ mLITE mendukung update data secara realtime antar klien (misalnya daftar antrian
 ### Prasyarat
 
 - Dependensi workerman sudah termasuk di `composer.json` (`workerman/workerman`). Jalankan `composer install` bila vendor belum ada.
-- Ekstensi PHP `pcntl` (dan `posix`) untuk mode daemon — tersedia bawaan pada Linux/macOS.
+- Ekstensi PHP `pcntl` (dan `posix`) untuk mode daemon — tersedia bawaan pada Linux/macOS. **Windows tidak didukung** karena `pcntl` tidak tersedia.
 - Port **3892** terbuka di firewall server Anda, karena diakses langsung oleh browser.
 
 ### Menjalankan server

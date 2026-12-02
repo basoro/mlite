@@ -34,6 +34,17 @@ if (preg_match('/\.(sdb|md|txt|env)$/i', $uri)) {
     exit;
 }
 
+// Direktori internal, runtime PHP, dan berkas konfigurasi tidak boleh disajikan.
+if (
+    preg_match('#^/(vendor|backup|php|windows|\.git)(/|$)#i', $uri)
+    || preg_match('#/(composer\.(json|lock)|start\.bat|\.htaccess|\.user\.ini|php\.ini)$#i', $uri)
+    || preg_match('/\.(sql|log|ini|pem)$/i', $uri)
+) {
+    http_response_code(403);
+    echo "Access Denied";
+    exit;
+}
+
 // 2. Handle /admin/ routes specific logic
 if (strpos($uri, '/admin/') === 0 || $uri === '/admin') {
     // If it's a file that exists, serve it
