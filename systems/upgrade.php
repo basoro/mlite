@@ -3186,10 +3186,18 @@ switch ($version) {
         }
         $return = '6.4.4';
         break;
+
+    case '6.4.4':
+        // Release v6.4.5: tidak ada perubahan skema. Rilis ini mengamankan
+        // berkas .env agar tidak tercommit (guard CI) dan menambahkan aset
+        // mlite-<tag>.zip pada setiap GitHub Release. Case ini ada agar
+        // instalasi 6.4.4 tetap bisa naik lewat menu Pembaruan.
+        $return = '6.4.5';
+        break;
     }
 
     if (!isset($return) || !$return) {
-        $return = '6.4.4';
+        $return = '6.4.5';
     }
 
 return $return;

@@ -1,5 +1,10 @@
 # Changelog
 
+## [6.4.5] - 2026-12-02
+
+### Changed
+- Rilis 6.4.5: `settings.version` di `mlite_db.sql` dinaikkan ke `6.4.5`, `case '6.4.4'` di `systems/upgrade.php` mengembalikan `6.4.5` (fallback akhir juga `6.4.5`), sehingga workflow Auto Release membuat tag `6.4.5` beserta aset `mlite-6.4.5.zip` pada push ke `master`. Rilis ini tidak membawa perubahan skema; isinya guard CI `.env` dan langkah aset pada workflow rilis.
+
 ## [6.4.4] - 2026-11-29
 
 ### Added
