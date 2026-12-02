@@ -133,7 +133,11 @@ check('ekstrak paket jahat ditolak', !Updater::extract($pkg . '/jahat.zip', $wor
 check('tidak ada berkas keluar dari tujuan', !is_file($work . '/evil.php'));
 
 echo "== Deteksi root ==\n";
-check('root berprefiks mlite-<tag> terdeteksi', Updater::findRoot($extractDir) === $extractDir . '/mlite-9.9.9');
+$foundRoot = Updater::findRoot($extractDir);
+check(
+    'root berprefiks mlite-<tag> terdeteksi',
+    $foundRoot !== null && basename(str_replace('\\', '/', $foundRoot)) === 'mlite-9.9.9'
+);
 
 echo "== Penyalinan ==\n";
 $root = Updater::findRoot($extractDir);

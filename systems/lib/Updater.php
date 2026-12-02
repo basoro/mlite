@@ -113,7 +113,7 @@ class Updater
 
         foreach ($candidates as $candidate) {
             if (is_file($candidate . '/systems/Main.php') || is_dir($candidate . '/systems')) {
-                return $candidate;
+                return str_replace('\\', '/', $candidate);
             }
         }
 
