@@ -1,15 +1,15 @@
-# Plugin Radiologi
+### Plugin Radiologi
 
 Modul pengelolaan pelayanan radiologi di mLITE, mencakup penerimaan permintaan, pencatatan pemeriksaan, dan penyimpanan hasil.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Radiologi**.
 - Pilih submenu sesuai kebutuhan:
   - Kelola
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Daftar Kunjungan Radiologi**
    - Buka menu **Radiologi → Kelola**.
@@ -37,7 +37,7 @@ Modul pengelolaan pelayanan radiologi di mLITE, mencakup penerimaan permintaan, 
    - Hapus detail pemeriksaan yang salah melalui tombol hapus pada baris tindakan.
    - Hapus hasil (hasil + gambar) dari form input hasil.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Master Jenis Perawatan Radiologi**
    - Kelola daftar jenis pemeriksaan radiologi di tabel `jns_perawatan_radiologi` (melalui modul Master).
@@ -54,7 +54,7 @@ Modul pengelolaan pelayanan radiologi di mLITE, mencakup penerimaan permintaan, 
 4. **Hak Akses**
    - Pastikan akun petugas radiologi memiliki izin `can_read`, `can_create`, `can_update`, dan `can_delete` pada modul `radiologi`.
 
-## Catatan
+#### Catatan
 
 - Plugin ini mendukung tiga alur pasien: rawat jalan (ralan), rawat inap (ranap), dan permintaan langsung dari unit lain.
 - Untuk pasien rawat inap, data dokter diambil dari tabel `dpjp_ranap`.

@@ -1,8 +1,8 @@
-# Plugin Orthanc
+### Plugin Orthanc
 
 Dokumentasi singkat penggunaan modul **Orthanc** di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Orthanc**.
@@ -10,7 +10,7 @@ Dokumentasi singkat penggunaan modul **Orthanc** di mLITE.
   - Settings
   - Studies
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Studies**
    - Lihat daftar studi DICOM yang tersimpan di server Orthanc.
@@ -30,7 +30,7 @@ Dokumentasi singkat penggunaan modul **Orthanc** di mLITE.
    - Radiolog dapat mengisi hasil pembacaan gambar melalui form hasil baca.
    - Hasil disimpan ke tabel `hasil_radiologi` untuk diakses dari modul klinis.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Settings**
    - Buka submenu **Settings** lalu isi konfigurasi koneksi Orthanc:
@@ -43,7 +43,7 @@ Dokumentasi singkat penggunaan modul **Orthanc** di mLITE.
    - Plugin memvalidasi semua URL yang digunakan untuk mengambil gambar dari Orthanc.
    - Hanya URL yang hostnya sesuai dengan server Orthanc yang dikonfigurasi yang diizinkan.
 
-## Catatan
+#### Catatan
 
 - Server Orthanc harus dapat diakses dari server mLITE. Pastikan firewall dan jaringan sudah dikonfigurasi dengan benar.
 - Gambar yang disimpan ke SIMRS disimpan di direktori `webapps/radiologi/pages/upload/`.

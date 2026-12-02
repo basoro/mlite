@@ -1,15 +1,15 @@
-# Plugin Laboratorium
+### Plugin Laboratorium
 
 Modul pengelolaan pelayanan laboratorium klinik pada mLITE, mencakup antrian pasien rawat jalan, rawat inap, permintaan lab, input hasil pemeriksaan, dan cetak hasil laboratorium.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Laboratorium**.
 - Pilih submenu sesuai kebutuhan:
   - Kelola
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Kelola Antrian Rawat Jalan (Ralan)**
    - Buka **Laboratorium → Kelola**, tab default menampilkan daftar pasien rawat jalan hari ini.
@@ -40,7 +40,7 @@ Modul pengelolaan pelayanan laboratorium klinik pada mLITE, mencakup antrian pas
 6. **Cetak Permintaan Lab**
    - Gunakan tombol **Cetak Permintaan** untuk mencetak surat permintaan pemeriksaan.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Konfigurasi Poliklinik Laboratorium**
    - Pastikan kode poli laboratorium sudah diatur di **Pengaturan → settings.laboratorium**.
@@ -62,7 +62,7 @@ Modul pengelolaan pelayanan laboratorium klinik pada mLITE, mencakup antrian pas
    - Plugin ini menyediakan endpoint API (`apiList`, `apiShow`, `apiSave`, `apiUpdate`, `apiDelete`, `apiSaveDetail`, `apiDeleteDetail`, `apiSaveValidasi`, `apiSaveNilai`, `apiSaveKeterangan`).
    - Atur izin `can_read`, `can_create`, `can_update`, `can_delete` untuk modul `laboratorium` melalui manajemen pengguna.
 
-## Catatan
+#### Catatan
 
 - Tab **Ralan**, **Ranap**, dan **Permintaan** pada halaman Kelola menampilkan data berbeda; pastikan memilih tab yang sesuai dengan jenis pasien.
 - Validasi permintaan lab otomatis mengisi tanggal dan jam sampel, serta membuat entri `periksa_lab` dari data `permintaan_lab`.

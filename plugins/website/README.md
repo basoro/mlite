@@ -1,8 +1,8 @@
-# Plugin Website
+### Plugin Website
 
 Dokumentasi singkat penggunaan modul **Website** di mLITE untuk pembuatan dan pengelolaan berita serta halaman website fasilitas kesehatan.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Website**.
@@ -13,7 +13,7 @@ Dokumentasi singkat penggunaan modul **Website** di mLITE untuk pembuatan dan pe
   - Pengaturan Berita
   - Pengaturan Website
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Tambah Berita**
    - Buka submenu **Tambah Berita**.
@@ -40,7 +40,7 @@ Dokumentasi singkat penggunaan modul **Website** di mLITE untuk pembuatan dan pe
    - Foto cover lama dapat dihapus melalui tombol **Hapus Cover**.
    - Slug diperbarui otomatis jika diubah, dengan penambahan angka urut jika slug sudah digunakan artikel lain.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Pengaturan Berita**
    - Buka submenu **Pengaturan Berita** untuk mengatur konfigurasi fitur berita:
@@ -59,7 +59,7 @@ Dokumentasi singkat penggunaan modul **Website** di mLITE untuk pembuatan dan pe
    - Jenis editor konten (teks biasa atau rich text) dapat dikonfigurasi melalui pengaturan global mLITE (`settings.editor`).
    - Plugin mendukung penulisan artikel dalam format **Markdown** (aktifkan opsi Markdown saat membuat/edit artikel).
 
-## Catatan
+#### Catatan
 
 - Halaman publik website dapat diakses di `/homepage` dan daftar berita di `/news`.
 - Slug artikel bersifat unik; jika judul sama, sistem menambahkan angka urut otomatis pada slug.

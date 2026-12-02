@@ -1,8 +1,8 @@
-# Plugin Jasa Medis
+### Plugin Jasa Medis
 
 Dokumentasi singkat penggunaan modul **Jasa Medis** di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Jasa Medis**.
@@ -11,7 +11,7 @@ Dokumentasi singkat penggunaan modul **Jasa Medis** di mLITE.
   - Jasa Medis Dokter
   - Jasa Medis Perawat
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Jasa Medis Dokter**
    - Buka submenu **Jasa Medis Dokter**.
@@ -28,7 +28,7 @@ Dokumentasi singkat penggunaan modul **Jasa Medis** di mLITE.
    - Laporan menampilkan rincian tindakan per perawat per tanggal perawatan beserta tarif tindakan paramedis.
    - Gunakan tombol **Print** atau **Excel** untuk mengekspor laporan.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Tarif Tindakan Dokter**
    - Data tarif jasa medis dokter (`tarif_tindakandr`) bersumber dari tabel `rawat_jl_dr` dan dikaitkan dengan tabel `jns_perawatan`.
@@ -42,7 +42,7 @@ Dokumentasi singkat penggunaan modul **Jasa Medis** di mLITE.
    - Plugin ini mengambil data billing dari tabel `mlite_billing`.
    - Pastikan proses billing rawat jalan sudah berjalan dengan benar agar laporan jasa medis menampilkan data yang lengkap.
 
-## Catatan
+#### Catatan
 
 - Laporan hanya memuat data rawat jalan (rawat_jl_dr dan rawat_jl_pr); rawat inap menggunakan modul terpisah.
 - Grand total remunerasi dihitung otomatis dari akumulasi semua tindakan dalam rentang tanggal yang dipilih.

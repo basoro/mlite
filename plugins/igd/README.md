@@ -1,15 +1,15 @@
-# Plugin IGD
+### Plugin IGD
 
 Modul pendaftaran dan pengelolaan kunjungan pasien di unit Instalasi Gawat Darurat (IGD).
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **IGD**.
 - Pilih submenu sesuai kebutuhan:
   - Kelola
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Petugas pendaftaran dan perawat IGD menggunakan modul ini untuk seluruh alur pelayanan pasien IGD:
 
@@ -81,7 +81,7 @@ Petugas pendaftaran dan perawat IGD menggunakan modul ini untuk seluruh alur pel
     - Cetak ringkasan kunjungan IGD dalam format cetak (`postCetak`).
     - Generate dokumen PDF kunjungan IGD (`getCetakPdf`).
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Kode Poli IGD**
    - Pastikan kode poliklinik IGD sudah dikonfigurasi di pengaturan sistem (`settings.igd`).
@@ -104,7 +104,7 @@ Petugas pendaftaran dan perawat IGD menggunakan modul ini untuk seluruh alur pel
      - `apiCreate`: buat kunjungan IGD baru dari sistem eksternal.
    - Semua endpoint memerlukan kredensial yang valid.
 
-## Catatan
+#### Catatan
 
 - Modul IGD adalah modul **pendaftaran** sekaligus **klinis**; berbeda dengan Dokter IGD yang fokus pada pencatatan medis oleh dokter.
 - Nomor rawat dan nomor antrian IGD di-generate otomatis oleh sistem saat pendaftaran.

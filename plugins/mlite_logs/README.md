@@ -1,15 +1,15 @@
-# Plugin mLITE Logs
+### Plugin mLITE Logs
 
 Modul pencatatan dan pemantauan query log database pada mLITE. Merekam semua query SQL yang dieksekusi oleh pengguna (INSERT, UPDATE, DELETE) beserta binding parameter, waktu eksekusi, pesan error, dan identitas pengguna.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **mLITE Logs**.
 - Pilih submenu sesuai kebutuhan:
   - Kelola
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Plugin ini bersifat read-only untuk sebagian besar pengguna; hanya admin yang perlu memantau log secara rutin.
 
@@ -26,7 +26,7 @@ Plugin ini bersifat read-only untuk sebagian besar pengguna; hanya admin yang pe
 3. **Melihat Detail Log**
    - Klik baris log untuk membuka halaman detail yang menampilkan SQL lengkap, binding, waktu, dan pesan error secara utuh.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Mengaktifkan Pencatatan Log**
    - Log query hanya dicatat jika opsi `log_query` bernilai `ya` di **Pengaturan → settings.log_query**.
@@ -44,7 +44,7 @@ Plugin ini bersifat read-only untuk sebagian besar pengguna; hanya admin yang pe
    - Plugin tidak menyediakan fitur hapus massal otomatis melalui UI.
    - Pembersihan log lama dapat dilakukan langsung melalui query SQL ke tabel `mlite_query_logs` oleh administrator database.
 
-## Catatan
+#### Catatan
 
 - Log hanya merekam query yang dieksekusi melalui mekanisme `QueryWrapper::logPdoQuery`; query yang dieksekusi secara langsung tanpa wrapper tidak tercatat.
 - Volume log dapat tumbuh cepat pada sistem dengan banyak transaksi; lakukan pembersihan berkala untuk menjaga performa database.

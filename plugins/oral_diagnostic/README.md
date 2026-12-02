@@ -1,15 +1,15 @@
-# Plugin Oral Diagnostic
+### Plugin Oral Diagnostic
 
 Dokumentasi singkat penggunaan modul **Oral Diagnostic** di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Oral Diagnostic**.
 - Pilih submenu sesuai kebutuhan:
   - Kelola
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Melihat Daftar Kunjungan**
    - Halaman utama menampilkan daftar kunjungan poli Oral Diagnostic hari ini.
@@ -44,7 +44,7 @@ Dokumentasi singkat penggunaan modul **Oral Diagnostic** di mLITE.
    - Setelah pelayanan selesai, ubah status poli melalui tombol selesai.
    - Data kunjungan akan ditandai sebagai "Sudah" pada kolom stts.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Integrasi VClaim (SEP)**
    - Jika modul VClaim aktif, nomor SEP BPJS dapat ditambahkan/dilihat dari halaman daftar kunjungan.
@@ -58,7 +58,7 @@ Dokumentasi singkat penggunaan modul **Oral Diagnostic** di mLITE.
 3. **Penjamin**
    - Daftar penjamin diambil dari master penjab. Pastikan penjamin yang digunakan pasien tersedia dan aktif.
 
-## Catatan
+#### Catatan
 
 - Kode poliklinik Oral Diagnostic yang digunakan adalah `OD`. Pastikan kode ini konsisten di seluruh master data.
 - Status daftar pasien (Baru/Lama) ditentukan otomatis berdasarkan riwayat kunjungan sebelumnya.

@@ -1,15 +1,15 @@
-# Plugin Pendaftaran Pasien
+### Plugin Pendaftaran Pasien
 
 Dokumentasi singkat penggunaan modul **Pendaftaran Pasien** di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Pendaftaran Pasien**.
 - Pilih submenu sesuai kebutuhan:
   - Kelola
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Mencari Data Pasien**
    - Di halaman Kelola, gunakan kolom pencarian untuk mencari pasien berdasarkan nama atau nomor rekam medis.
@@ -47,7 +47,7 @@ Dokumentasi singkat penggunaan modul **Pendaftaran Pasien** di mLITE.
 8. **Menghapus Data Pasien**
    - Hapus pasien melalui tombol hapus. Aksi ini memerlukan hak akses `can_delete`.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Hak Akses CRUD**
    - Kelola hak akses tambah, ubah, dan hapus pasien melalui konfigurasi `mlite_crud_permissions` untuk modul `pasien`.
@@ -63,7 +63,7 @@ Dokumentasi singkat penggunaan modul **Pendaftaran Pasien** di mLITE.
    - Pastikan modul VClaim atau PCare sudah terpasang dan dikonfigurasi jika ingin menggunakan fitur cek kepesertaan dari halaman pasien.
    - WhatsApp Gateway dapat dikonfigurasi untuk mengirim notifikasi ke nomor pasien.
 
-## Catatan
+#### Catatan
 
 - Data wilayah (provinsi, kabupaten, kecamatan, kelurahan) yang belum ada di master akan otomatis ditambahkan saat pendaftaran pasien.
 - Penghapusan pasien tidak menghapus data kunjungan terkait. Pastikan tidak ada transaksi aktif sebelum menghapus.

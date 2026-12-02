@@ -1,8 +1,8 @@
-# Plugin Satu Sehat
+### Plugin Satu Sehat
 
 Modul integrasi platform **Satu Sehat** Kementerian Kesehatan RI di mLITE, menggunakan standar FHIR R4 untuk pengiriman data kunjungan, diagnosa, tindakan, obat, laboratorium, dan radiologi ke platform nasional.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Satu Sehat**.
@@ -24,7 +24,7 @@ Modul integrasi platform **Satu Sehat** Kementerian Kesehatan RI di mLITE, mengg
   - Verifikasi KYC
   - Pengaturan
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Referensi Praktisi**
    - Cari ID IHS dokter/tenaga kesehatan dari Satu Sehat menggunakan NIK dokter.
@@ -42,7 +42,7 @@ Modul integrasi platform **Satu Sehat** Kementerian Kesehatan RI di mLITE, mengg
    - Lakukan verifikasi KYC (Know Your Customer) pasien melalui integrasi Satu Sehat.
    - Pastikan data NIK pasien sudah benar sebelum melakukan verifikasi.
 
-## Sub Modul ERM Rawat Jalan
+#### Sub Modul ERM Rawat Jalan
 
 Sub modul **ERM Rawat Jalan** (`services/`, `resources/`, `view/admin/erm.html`, `view/admin/erm.bundle.html`, `view/admin/erm.log.html`, `view/admin/erm.mapping.html`) menyiapkan Rekam Medis Elektronik kunjungan rawat jalan dalam bentuk resource FHIR R4 dan mengirimkannya ke SATUSEHAT sebagai **Bundle transaction**. Mengikuti konvensi plugin mLITE (`docs/index.md`): view admin berupa template `.html` di `view/admin/` yang digambar lewat `$this->draw('erm.html', ...)`, class `Plugins\Satu_Sehat\*` di `services/` & `resources/` dimuat otomatis oleh Autoloader PSR-4 milik mLITE (class `src/` dengan namespace `SatuSehat` dimuat lewat PSR-4 `composer.json` root), dan skema tabel ERM (`mlite_satu_sehat_erm_ralan`, `mlite_satu_sehat_erm_log`, `mlite_satu_sehat_mapping_tindakan`) didaftarkan pada closure `install` di `Info.php`.
 
@@ -57,7 +57,7 @@ Catatan:
 - Struktur isi ERM mengikuti CSV *Variabel Resource Rawat Jalan* Kemenkes (BAB 1–29).
 - Pastikan **Mapping Praktisi**, **Mapping Lokasi**, dan **Mapping Obat/Lab/Rad** sudah terisi sebelum mengirim; validasi akan menolak pengiriman bila Patient/Practitioner/Location belum terpetakan.
 
-## Sub Modul ERM Rawat Inap
+#### Sub Modul ERM Rawat Inap
 
 Sub modul **ERM Rawat Inap** (`services/SatuSehatErmRanapService.php`, `resources/*RanapBuilder.php` + builder pendukung) melengkapi ERM Rawat Jalan untuk kunjungan rawat inap, mengikuti template *Bundle Transaction Rawat Inap* Kemenkes:
 
@@ -72,7 +72,7 @@ Catatan rawat inap:
 - Encounter dibuat `finished` (dengan `hospitalization.dischargeDisposition` dari `stts_pulang`) bila pasien sudah pulang, selain itu `in-progress`.
 - Mapping lokasi memakai kamar/bangsal (`Mapping Lokasi` dengan kode kamar/bangsal), kelas kamar dipetakan ke ekstensi `ServiceClass`.
 
-## Sub Modul ERM IGD
+#### Sub Modul ERM IGD
 
 Sub modul **ERM IGD** (`services/SatuSehatErmIgdService.php`, `resources/*IgdBuilder.php` + builder pendukung) menangani kunjungan Instalasi Gawat Darurat, mengikuti template *Bundle Transaction IGD* Kemenkes:
 
@@ -87,7 +87,7 @@ Catatan IGD:
 - Encounter dibuat `finished` bila ada `stts_pulang` atau pasien pindah ke rawat inap (`dischargeDisposition` "oth" dengan teks pemindahan), selain itu `in-progress` dengan statusHistory `arrived → triaged → in-progress`.
 - Tanda vital mengikuti waktu triase; bila `pemeriksaan_ralan` sudah terisi, datanya yang diprioritaskan.
 
-## Catatan Validasi SATUSEHAT (aturan penting)
+#### Catatan Validasi SATUSEHAT (aturan penting)
 
 Hasil uji dengan data nyata (HTTP 400, rule 10xxx) yang kini dipatuhi seluruh builder:
 
@@ -109,7 +109,7 @@ Catatan pemetaan data:
 - Kode rute (`kode_route`) memakai kode ATC (`http://www.whocc.no/atc`) sesuai template Kemenkes.
 - Ekstensi custom (mis. penyimpan rank diagnosis) tidak lagi dikirim; rank mengikuti urutan `diagnosa_pasien.prioritas`.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Pengaturan (Wajib dikonfigurasi pertama kali)**
    - Buka **Satu Sehat → Pengaturan** dan isi:
@@ -153,7 +153,7 @@ Catatan pemetaan data:
    - Setelah semua mapping selesai, pengiriman Encounter dapat dilakukan dari modul Rawat Jalan/Rawat Inap.
    - Encounter mendukung tipe **ambulatory** (rawat jalan) dan **inpatient encounter** (rawat inap).
 
-## Catatan
+#### Catatan
 
 - Konfigurasi awal (Organization ID, Client ID, Secret Key, URL) **wajib** diisi sebelum fitur lain dapat digunakan.
 - Urutan setup: Pengaturan → Mapping Departemen → Mapping Lokasi → Mapping Praktisi → Mapping Obat/Lab/Rad.

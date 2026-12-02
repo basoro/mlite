@@ -1,8 +1,8 @@
-# Plugin Bridging HFIS
+### Plugin Bridging HFIS
 
 Dokumentasi singkat penggunaan modul **Bridging HFIS** di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Bridging HFIS**.
@@ -12,7 +12,7 @@ Dokumentasi singkat penggunaan modul **Bridging HFIS** di mLITE.
     - Bridging Lihat HFIS
     - Jadwal Dokter
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Petugas yang mengelola jadwal dokter menggunakan sub-modul berikut:
 
@@ -36,7 +36,7 @@ Petugas yang mengelola jadwal dokter menggunakan sub-modul berikut:
    - Klik **Tampilkan** untuk melihat jadwal dokter lokal SIMRS per bulan.
    - Data ini dapat dijadikan referensi sebelum melakukan update ke HFIS.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Konfigurasi Koneksi BPJS Antrian**
    - Plugin ini menggunakan kredensial dari modul **JKN Mobile** (pengaturan `jkn_mobile`).
@@ -47,7 +47,7 @@ Petugas yang mengelola jadwal dokter menggunakan sub-modul berikut:
    - Data poliklinik berasal dari tabel `maping_poli_bpjs`.
    - Pastikan pemetaan dokter dan poliklinik RS ke kode BPJS sudah lengkap sebelum menggunakan fitur bridging.
 
-## Catatan
+#### Catatan
 
 - Perubahan jadwal dokter di mLITE tidak otomatis terkirim ke BPJS HFIS; petugas harus secara manual melakukan **Update HFIS** setiap ada perubahan jadwal.
 - Kode poliklinik yang digunakan di HFIS adalah kode BPJS, bukan kode poli internal RS.

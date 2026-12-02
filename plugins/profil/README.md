@@ -1,8 +1,8 @@
-# Plugin Profil
+### Plugin Profil
 
 Modul pengelolaan profil dan kehadiran pegawai di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Profil**.
@@ -15,7 +15,7 @@ Modul pengelolaan profil dan kehadiran pegawai di mLITE.
   - Ganti Password
   - Passphrase TTE (hanya tampil bila plugin eSignature aktif)
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Kelola**
    - Halaman beranda profil menampilkan nama, NIK, tanggal hari ini, serta ringkasan kehadiran bulan berjalan (hadir dan absen).
@@ -53,7 +53,7 @@ Modul pengelolaan profil dan kehadiran pegawai di mLITE.
    - Setelah 5 kali passphrase lama salah, penggantian passphrase dikunci 15 menit (tabel `mlite_esignature_passphrase_attempt`).
    - Passphrase yang lupa dapat direset administrator melalui plugin eSignature (menu Passphrase).
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Kelola Biodata Pegawai**
    - Pastikan data pegawai di tabel `pegawai` sudah terisi (NIK, nama, departemen, bidang, jabatan, dll.) agar menu Biodata berfungsi.
@@ -68,7 +68,7 @@ Modul pengelolaan profil dan kehadiran pegawai di mLITE.
    - Jadwal dikelola dari modul **Presensi** (tabel `jadwal_pegawai`).
    - Plugin Profil hanya menampilkan jadwal yang sudah diinput di modul tersebut.
 
-## Catatan
+#### Catatan
 
 - NIK pegawai harus sama dengan username akun mLITE agar data profil terhubung dengan benar.
 - Foto profil disimpan di direktori `webapps/penggajian/pages/pegawai/photo/`.

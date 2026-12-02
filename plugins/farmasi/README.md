@@ -1,8 +1,8 @@
-# Plugin Farmasi
+### Plugin Farmasi
 
 Pengelolaan data gudang farmasi: stok obat, BMHP, pengajuan, pemesanan, penerimaan, dan laporan pergerakan barang.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Farmasi**.
@@ -19,7 +19,7 @@ Pengelolaan data gudang farmasi: stok obat, BMHP, pengajuan, pemesanan, penerima
   - Riwayat Barang Medis
   - Pengaturan
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Petugas farmasi menggunakan modul ini untuk operasional harian gudang:
 
@@ -74,7 +74,7 @@ Petugas farmasi menggunakan modul ini untuk operasional harian gudang:
    - Lacak seluruh pergerakan (masuk/keluar) barang medis per kode barang.
    - Filter berdasarkan periode dan jenis transaksi.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Pengaturan Depo Farmasi**
    - Buka submenu **Pengaturan**.
@@ -98,7 +98,7 @@ Petugas farmasi menggunakan modul ini untuk operasional harian gudang:
    - Modul Farmasi memiliki sistem izin CRUD (`_crudPermissionsFarmasi`).
    - Pastikan akun petugas farmasi memiliki hak baca minimal agar dapat mengakses semua submenu.
 
-## API Farmasi
+#### API Farmasi
 
 Endpoint API farmasi diakses di **`/admin/api/farmasi/{action}`** dan mengikuti dispatcher API mLITE (`admin/index.php`). Autentikasi sama dengan modul lain:
 
@@ -163,7 +163,7 @@ Contoh respons `pengajuanSimpan`:
 
 Kesalahan izin/aplikasi mengembalikan `{"status": "error", "message": "..."}` (dispatcher bisa juga memberi HTTP 401/403/404 dari token/akses).
 
-## Catatan
+#### Catatan
 
 - Penerimaan dapat mencatat **Nomor Batch** dan **Kedaluwarsa**; bila **Pengaturan › Terapkan Nomor Batch** aktif (`Iya`), stok dan billing mengikuti alokasi FEFO per batch.
 - Alur kerja farmasi: **Pengajuan → Pemesanan → Penerimaan → Mutasi Stok**.

@@ -1,8 +1,8 @@
-# Plugin Pengaturan
+### Plugin Pengaturan
 
 Modul konfigurasi sistem mLITE, mencakup pengaturan umum instansi, manajemen tema tampilan, pembaruan sistem, serta backup dan restore database.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Pengaturan**.
@@ -14,11 +14,11 @@ Modul konfigurasi sistem mLITE, mencakup pengaturan umum instansi, manajemen tem
   - Backup & Restore
   - Modul Tambahan
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Plugin ini hanya diakses oleh Administrator sistem. Tidak ada operasional harian untuk petugas biasa.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Umum**
    - Isi identitas instansi: nama, alamat, kota, propinsi, nomor telepon, email, website.
@@ -59,7 +59,7 @@ Plugin ini hanya diakses oleh Administrator sistem. Tidak ada operasional harian
    - Sistem mengaktifkan lisensi, mengunduh modul, memeriksa berkasnya, lalu memasangnya. Versi lama dicadangkan lebih dulu.
    - Muat ulang halaman admin setelah pemasangan agar menu modul baru muncul.
 
-## Catatan
+#### Catatan
 
 - Hanya administrator sistem yang boleh mengakses menu Pengaturan.
 - Saat update sistem, backup dilakukan otomatis, namun sangat disarankan untuk melakukan backup manual database terlebih dahulu melalui **Backup & Restore**.

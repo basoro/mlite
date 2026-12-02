@@ -1,8 +1,8 @@
-# Plugin Laporan
+### Plugin Laporan
 
 Plugin untuk mengelola berbagai laporan rekam medis pada mLITE, mencakup laporan TB, SEP BPJS, antrian online, serta 10 besar penyakit rawat jalan dan rawat inap.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Laporan**.
@@ -16,7 +16,7 @@ Plugin untuk mengelola berbagai laporan rekam medis pada mLITE, mencakup laporan
   - Audit dan Review Rekam Medis
   - Penilaian Efektifitas ERM
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Laporan TB (Tuberkulosis)**
    - Buka **Laporan → Laporan TB**.
@@ -65,7 +65,7 @@ Plugin untuk mengelola berbagai laporan rekam medis pada mLITE, mencakup laporan
    - Resume medis hanya dinilai pada kunjungan rawat inap (ditandai N/A untuk rawat jalan).
    - Gunakan **Export Excel** atau **Cetak PDF** untuk dokumentasi.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Pastikan Data Sumber Tersedia**
    - Laporan TB bergantung pada tabel `data_tb` yang diisi oleh modul terkait TB.
@@ -76,7 +76,7 @@ Plugin untuk mengelola berbagai laporan rekam medis pada mLITE, mencakup laporan
    - Plugin Laporan tidak memiliki halaman pengaturan tersendiri; semua parameter diambil saat menampilkan laporan.
    - Pastikan modul vclaim aktif agar data SEP BPJS tersedia.
 
-## Catatan
+#### Catatan
 
 - Audit dan Review Rekam Medis serta Penilaian Efektifitas ERM disusun dari tabel yang sudah ada (`reg_periksa`, `pemeriksaan_ralan`/`pemeriksaan_ranap`, `diagnosa_pasien`, `resep_obat`, `berkas_digital_perawatan`, `resume_pasien`/`resume_pasien_ranap`); tidak ada tabel atau proses tambahan yang dibuat.
 - Semua laporan mendukung filter rentang tanggal; jika tidak diisi, rentang default digunakan (awal tahun s.d. akhir tahun, atau awal bulan s.d. hari ini tergantung jenis laporan).

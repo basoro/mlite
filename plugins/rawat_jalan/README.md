@@ -1,8 +1,8 @@
-# Plugin Rawat Jalan
+### Plugin Rawat Jalan
 
 Modul pendaftaran dan pengelolaan layanan rawat jalan di mLITE, mencakup registrasi pasien, booking, jadwal dokter, input tindakan dan obat, hingga integrasi BPJS.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Rawat Jalan**.
@@ -13,7 +13,7 @@ Modul pendaftaran dan pengelolaan layanan rawat jalan di mLITE, mencakup registr
   - Booking Periksa
   - Jadwal Dokter
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Kelola (Dashboard)**
    - Halaman utama Rawat Jalan sebagai titik masuk modul.
@@ -49,7 +49,7 @@ Modul pendaftaran dan pengelolaan layanan rawat jalan di mLITE, mencakup registr
    - Lihat dan kelola jadwal praktik dokter per poliklinik.
    - Jadwal bersumber dari tabel `jadwal` yang dikelola di modul Master.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Pengaturan Poliklinik dan Dokter**
    - Kelola data poliklinik (termasuk biaya registrasi) dan dokter di modul **Master**.
@@ -72,7 +72,7 @@ Modul pendaftaran dan pengelolaan layanan rawat jalan di mLITE, mencakup registr
 6. **Berkas Digital**
    - Berkas digital pasien (persetujuan, form, dll.) diunggah ke `webapps/berkasrawat/pages/upload/`.
 
-## Catatan
+#### Catatan
 
 - Registrasi untuk tanggal yang akan datang otomatis masuk ke `booking_registrasi`; registrasi hari ini langsung ke `reg_periksa`.
 - No rawat dihasilkan otomatis dengan format `YYYY/MM/DD/XXXXX`.

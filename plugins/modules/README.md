@@ -1,8 +1,8 @@
-# Plugin Modul-Modul
+### Plugin Modul-Modul
 
 Modul pengelolaan plugin/modul mLITE. Memungkinkan admin mengaktifkan, menonaktifkan, mengunggah, dan menghapus modul yang terpasang di sistem mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Modul-Modul**.
@@ -10,11 +10,11 @@ Modul pengelolaan plugin/modul mLITE. Memungkinkan admin mengaktifkan, menonakti
   - Kelola
   - Unggah
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Plugin ini hanya digunakan oleh administrator sistem. Petugas biasa tidak memerlukan akses ke menu ini.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Melihat Daftar Modul Aktif**
    - Buka **Modul-Modul → Kelola**, tab **Aktif**.
@@ -51,7 +51,7 @@ Plugin ini hanya digunakan oleh administrator sistem. Petugas biasa tidak memerl
    - Jika modul sudah ada, versi baru harus lebih tinggi dari versi yang terpasang.
    - Setelah unggah berhasil, buka tab **Nonaktif** dan aktifkan modul.
 
-## Catatan
+#### Catatan
 
 - Kompatibilitas modul diperiksa berdasarkan field `compatibility` di `Info.php` modul (format: `6.*.*`); modul yang tidak kompatibel tidak dapat diaktifkan.
 - Urutan modul di tabel `mlite_modules` menggunakan field `sequence` yang diisi otomatis saat aktivasi.

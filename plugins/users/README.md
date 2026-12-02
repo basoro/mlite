@@ -1,8 +1,8 @@
-# Plugin Pengguna
+### Plugin Pengguna
 
 Dokumentasi singkat penggunaan modul **Pengguna** di mLITE untuk pengelolaan akun, hak akses, dan peran pengguna sistem.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Pengguna**.
@@ -11,7 +11,7 @@ Dokumentasi singkat penggunaan modul **Pengguna** di mLITE untuk pengelolaan aku
   - Data Pengguna
   - Tambah Baru
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Modul ini umumnya hanya diakses oleh admin. Petugas dengan hak akses terbatas dapat:
 
@@ -23,7 +23,7 @@ Modul ini umumnya hanya diakses oleh admin. Petugas dengan hak akses terbatas da
    - Pengguna dapat mengubah data pribadi melalui menu edit akun masing-masing.
    - Password minimal 8 karakter dan wajib mengandung kombinasi huruf besar, huruf kecil, serta angka. Form edit menyediakan indikator kekuatan password dan kolom konfirmasi.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Tambah Pengguna Baru**
    - Buka submenu **Tambah Baru**.
@@ -49,7 +49,7 @@ Modul ini umumnya hanya diakses oleh admin. Petugas dengan hak akses terbatas da
    - Akun admin (ID=1) dan akun yang sedang login tidak dapat dihapus.
    - Avatar pengguna akan ikut dihapus dari server secara otomatis.
 
-## Catatan
+#### Catatan
 
 - Username bersifat unik; sistem menolak pendaftaran dengan username yang sudah ada.
 - Pengguna dengan akses `all` dapat mengakses seluruh modul yang terpasang.

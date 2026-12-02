@@ -1,8 +1,8 @@
-# Plugin Manajemen
+### Plugin Manajemen
 
 Modul dashboard manajemen mLITE yang menampilkan statistik kunjungan, grafik poli, tren rawat inap dan rujukan, data cara bayar pasien, serta informasi presensi pegawai harian.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Manajemen**.
@@ -10,7 +10,7 @@ Modul dashboard manajemen mLITE yang menampilkan statistik kunjungan, grafik pol
   - Kelola
   - Pengaturan
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Dashboard Statistik Kunjungan**
    - Buka **Manajemen → Kelola** untuk melihat ringkasan statistik hari ini secara default.
@@ -39,7 +39,7 @@ Modul dashboard manajemen mLITE yang menampilkan statistik kunjungan, grafik pol
    - Dashboard menampilkan jumlah pegawai yang sudah absen hari ini (dari `temporary_presensi` dan `rekap_presensi`).
    - Jumlah pegawai yang belum absen dihitung dari jadwal jaga dikurangi yang sudah absen.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Pengaturan Kode Penanggung Jawab**
    - Buka **Manajemen → Pengaturan**.
@@ -52,7 +52,7 @@ Modul dashboard manajemen mLITE yang menampilkan statistik kunjungan, grafik pol
    - Dashboard menampilkan dokter bertugas berdasarkan `jadwal.hari_kerja` yang sesuai dengan nama hari saat ini (format: SENIN, SELASA, dll.).
    - Pastikan data jadwal dokter diisi lengkap di master data agar tampilan akurat.
 
-## Catatan
+#### Catatan
 
 - Dashboard menggunakan data real-time dari database; tidak ada cache; refresh halaman untuk memperbarui data.
 - Persentase perbandingan kunjungan hanya tersedia pada mode default (tanpa filter tanggal kustom).

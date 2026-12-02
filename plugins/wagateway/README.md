@@ -1,10 +1,10 @@
-# Plugin WA Gateway
+### Plugin WA Gateway
 
 Dokumentasi singkat penggunaan modul **WA Gateway** di mLITE untuk integrasi pengiriman pesan, gambar, dan file melalui WhatsApp Gateway.
 
 Spesifikasi endpoint mengikuti [API Docs](https://wa.mlite.id/api-docs.json) (OpenAPI 3) — mencakup endpoint `kirimpesan`, `kirimgambar`, `kirimfile`, `kirimbutton`, `kirimtemplate`, `uploadimage`, dan `uploadfile`.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **WA Gateway**.
@@ -19,7 +19,7 @@ Spesifikasi endpoint mengikuti [API Docs](https://wa.mlite.id/api-docs.json) (Op
   - Upload File
   - Settings
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Send Message (Kirim Pesan Teks)**
    - Buka submenu **Send Message**.
@@ -60,7 +60,7 @@ Spesifikasi endpoint mengikuti [API Docs](https://wa.mlite.id/api-docs.json) (Op
    - Isi nomor tujuan dan pilih file (PDF atau gambar, maksimal 50MB).
    - Klik **Kirim**; file gambar otomatis terkirim sebagai media gambar, selain itu sebagai dokumen (endpoint `uploadfile`).
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Settings (Pengaturan WA Gateway)**
    - Buka submenu **Settings**.
@@ -74,7 +74,7 @@ Spesifikasi endpoint mengikuti [API Docs](https://wa.mlite.id/api-docs.json) (Op
    - Setelah menyimpan pengaturan, halaman **Manage** menampilkan status koneksi server WA Gateway dan nomor pengirim yang aktif.
    - Lakukan uji coba pengiriman melalui **Send Message** untuk memastikan konfigurasi berjalan dengan benar.
 
-## Catatan
+#### Catatan
 
 - URL server WA Gateway wajib menggunakan protokol **HTTPS**; koneksi HTTP atau ke IP lokal/private tidak diizinkan demi keamanan (SSRF protection).
 - Endpoint kirim bersifat blocking sampai pesan terkirim (bisa beberapa detik); endpoint upload memberi batas waktu lebih longgar karena file dibaca dari memori (maksimal 50MB, response timeout 30 detik di sisi server).

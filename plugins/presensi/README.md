@@ -1,8 +1,8 @@
-# Plugin Presensi
+### Plugin Presensi
 
 Dokumentasi singkat penggunaan modul **Presensi** di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Presensi**.
@@ -14,7 +14,7 @@ Dokumentasi singkat penggunaan modul **Presensi** di mLITE.
   - Jadwal Tambahan
   - *(Khusus admin)* Barcode Presensi, Jam Masuk, Jam Jaga, Pengaturan
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Presensi Masuk**
    - Halaman ini digunakan untuk mencatat atau memantau kehadiran pegawai.
@@ -40,7 +40,7 @@ Dokumentasi singkat penggunaan modul **Presensi** di mLITE.
    - Kelola jadwal shift tambahan di luar jadwal rutin pegawai.
    - Sama seperti Jadwal Pegawai, tersedia fitur tambah dan edit dengan filter bulan dan tahun.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Barcode Presensi**
    - Generate dan kelola barcode untuk setiap pegawai.
@@ -63,7 +63,7 @@ Dokumentasi singkat penggunaan modul **Presensi** di mLITE.
    - Atur pesan motivasi harian (`helloworld`) yang ditampilkan kepada pegawai, pisahkan setiap pesan dengan titik koma (`;`).
    - Simpan pengaturan setelah melakukan perubahan.
 
-## Catatan
+#### Catatan
 
 - Pengguna dengan role `admin` dapat melihat seluruh data pegawai lintas departemen. Pengguna non-admin hanya dapat melihat dan mengelola data di departemen dan bidangnya sendiri.
 - Jadwal pegawai menggunakan field `h1` hingga `h31` untuk mewakili setiap tanggal dalam sebulan.

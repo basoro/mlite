@@ -1,8 +1,8 @@
-# Plugin E-Signature
+### Plugin E-Signature
 
 Modul Tanda Tangan Elektronik (TTE) Tersertifikasi untuk penandatanganan berkas digital di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **E-Signature**.
@@ -10,7 +10,7 @@ Modul Tanda Tangan Elektronik (TTE) Tersertifikasi untuk penandatanganan berkas 
   - Kelola
   - Pengaturan
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Petugas/dokter menggunakan modul ini untuk menandatangani berkas digital pasien secara elektronik:
 
@@ -43,7 +43,7 @@ Petugas/dokter menggunakan modul ini untuk menandatangani berkas digital pasien 
    - Setelah tanda tangan tersimpan, sistem dapat menghasilkan dokumen PDF berkas digital yang sudah ditandatangani.
    - PDF memuat blok tanda tangan elektronik (nama, jabatan, waktu, keterangan "Ditandatangani dengan passphrase") beserta QR verifikasi.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Pengaturan Kode Berkas Digital**
    - Buka submenu **Pengaturan**.
@@ -61,7 +61,7 @@ Petugas/dokter menggunakan modul ini untuk menandatangani berkas digital pasien 
 4. **Hak Akses**
    - Berikan akses modul E-Signature kepada dokter dan petugas yang berwenang menandatangani dokumen.
 
-## Catatan
+#### Catatan
 
 - Tanda tangan tidak lagi memakai signature pad/gambar; keabsahan dibuktikan dengan passphrase pribadi penandatangan.
 - Modul ini terintegrasi dengan berkas digital pasien dari modul IGD dan Rawat Jalan/Ranap melalui parameter `ref_type` dan `ref_id`.
@@ -69,26 +69,26 @@ Petugas/dokter menggunakan modul ini untuk menandatangani berkas digital pasien 
 - Riwayat tanda tangan hanya menampilkan 50 entri terakhir; untuk audit lengkap gunakan query langsung ke tabel `mlite_esignatures`.
 
 
-# Panduan integrasi Modul E-Signature dengan modul lain
+### Panduan integrasi Modul E-Signature dengan modul lain
 
 Modul ini menyediakan fitur Tanda Tangan Elektronik (TTE) yang mematuhi UU ITE, terintegrasi dengan Resume Medis dan modul lainnya serta mendukung audit trail.
 
-## Fitur Utama
+#### Fitur Utama
 1.  **Tanda Tangan Digital**: Menggunakan passphrase pribadi per pengguna (tanpa signature pad).
 2.  **Audit Trail**: Mencatat IP, Waktu, User Agent, dan Hash Dokumen.
 3.  **Integritas Data**: Menggunakan SHA-256 hash untuk setiap tanda tangan.
 4.  **PDF Generation**: Menghasilkan PDF dengan tanda tangan tertanam (menggunakan mPDF).
 5.  **Verifikasi Publik**: Halaman verifikasi untuk mengecek keaslian dokumen via Hash.
 
-## Instalasi
+#### Instalasi
 1.  Copy folder `esignature` ke dalam folder `plugins/` di instalasi mLITE Anda.
 2.  Login sebagai Administrator.
 3.  Masuk ke menu **Modul**, cari **E-Signature**, lalu klik **Install/Aktifkan**.
 4.  Tabel `mlite_esignatures` akan otomatis dibuat di database.
 
-## Cara Penggunaan
+#### Cara Penggunaan
 
-### Integrasi dengan Resume Medis (Atau Modul Lain)
+##### Integrasi dengan Resume Medis (Atau Modul Lain)
 Untuk menambahkan tombol tanda tangan pada modul lain (misal: Resume Medis), tambahkan kode berikut pada file view modul tersebut (misal: `plugins/resume_medis/view/display.html`):
 
 ```html
@@ -101,13 +101,13 @@ Untuk menambahkan tombol tanda tangan pada modul lain (misal: Resume Medis), tam
 
 Ganti `'resume_medis'` dengan `ref_type` yang sesuai, dan `$value.no_rawat` dengan ID referensi unik.
 
-### Verifikasi Dokumen
+##### Verifikasi Dokumen
 Setiap tanda tangan menghasilkan **Hash**. Hash ini dapat diverifikasi melalui URL publik:
 `http://url-mlite-anda/esignature/verify/{HASH_STRING}`
 
 Atau scan QR Code yang ada di dokumen PDF (jika diimplementasikan di template PDF).
 
-## Legal Notice
+#### Legal Notice
 Modul ini dirancang untuk memenuhi aspek:
 1.  **Identitas**: Mencatat siapa yang menandatangani (User Login).
 2.  **Integritas**: Hash SHA-256 menjamin dokumen tidak berubah.
@@ -115,5 +115,5 @@ Modul ini dirancang untuk memenuhi aspek:
 
 Sesuai UU No 11 Tahun 2008 tentang ITE.
 
-## Konfigurasi
+#### Konfigurasi
 Masuk ke menu **E-Signature > Pengaturan** untuk memilih mode (Internal, BSrE, atau PSrE). Saat ini mode default adalah **Internal** (Self-managed).

@@ -1,10 +1,10 @@
-# Plugin Clinical Pathway
+### Plugin Clinical Pathway
 
 Modul **Clinical Pathway** untuk mLITE yang digunakan untuk membangun master CP, memetakan ICD-10, membuat template aktivitas harian, melakukan generate CP pasien otomatis, memonitor realisasi aktivitas, menghitung compliance, mendeteksi variance, serta mencetak lembar Clinical Pathway pasien.
 
 Plugin ini dirancang mengikuti pola plugin mLITE dan memanfaatkan data historis 3 tahun terakhir sebagai dasar pembentukan template evidence.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Clinical Pathway**.
@@ -18,7 +18,7 @@ Plugin ini dirancang mengikuti pola plugin mLITE dan memanfaatkan data historis 
   - Monitoring
   - Variance
 
-## Fitur Utama
+#### Fitur Utama
 
 - Master Clinical Pathway per diagnosis dan jenis layanan.
 - Mapping ICD-10 ke master CP.
@@ -32,7 +32,7 @@ Plugin ini dirancang mengikuti pola plugin mLITE dan memanfaatkan data historis 
 - Cetak HTML dan export PDF lembar Clinical Pathway pasien.
 - Import seeder dummy untuk pengujian.
 
-## Struktur Data Plugin
+#### Struktur Data Plugin
 
 Saat plugin di-install, sistem akan membuat tabel berikut secara otomatis:
 
@@ -46,9 +46,9 @@ Saat plugin di-install, sistem akan membuat tabel berikut secara otomatis:
 - `mlite_clinical_pathway_compliance`
 - `mlite_clinical_pathway_audit`
 
-## Panduan Pengguna
+#### Panduan Pengguna
 
-### 1. Membuat Master CP
+##### 1. Membuat Master CP
 
 - Buka menu **Clinical Pathway -> Master CP**.
 - Tambahkan data master seperti:
@@ -66,7 +66,7 @@ Contoh:
 - `Clinical Pathway Demam Tifoid Ranap`
 - `jenis_layanan = Ranap`
 
-### 2. Membuat Template Harian
+##### 2. Membuat Template Harian
 
 - Buka menu **Clinical Pathway -> Template Harian**.
 - Pilih master CP.
@@ -98,7 +98,7 @@ Contoh:
 - Obat: `resep_dokter` dengan `kode_brng`
 - Tindakan: `prosedur_pasien` atau tindakan rawat inap dengan `kd_jenis_prw` / nama tindakan
 
-### 3. Mapping ICD
+##### 3. Mapping ICD
 
 - Buka menu **Clinical Pathway -> Mapping ICD**.
 - Pilih master CP.
@@ -110,7 +110,7 @@ Catatan:
 - Mapping utama digunakan untuk proses auto-pick CP pasien.
 - Prioritas diagnosis menentukan urutan pemilihan bila ada lebih dari satu mapping.
 
-### 4. Evidence Engine
+##### 4. Evidence Engine
 
 - Buka menu **Clinical Pathway -> Evidence Engine**.
 - Pilih ICD-10 yang ingin dianalisis.
@@ -125,7 +125,7 @@ Catatan:
 
 Evidence ini dipakai sebagai dasar pembentukan template otomatis.
 
-### 5. Generate Template Otomatis
+##### 5. Generate Template Otomatis
 
 - Buka menu **Clinical Pathway -> Generator CP**.
 - Pada panel **Generator Template Otomatis**, pilih:
@@ -141,7 +141,7 @@ Sistem akan:
 - mengisi aktivitas template
 - menyimpan confidence score dan catatan evidence pada master CP
 
-### 6. Generate CP Pasien Otomatis
+##### 6. Generate CP Pasien Otomatis
 
 - Masih di menu **Clinical Pathway -> Generator CP**.
 - Masukkan `no_rawat`.
@@ -157,7 +157,7 @@ Sistem akan:
 - menghitung compliance
 - membuat variance awal
 
-### 7. Monitoring Pasien
+##### 7. Monitoring Pasien
 
 - Buka menu **Clinical Pathway -> Monitoring**.
 - Tabel monitoring menampilkan:
@@ -183,7 +183,7 @@ Fungsi tombol:
 - `Cetak` untuk membuka lembar CP versi HTML.
 - `PDF` untuk export lembar CP pasien ke PDF formal.
 
-### 8. Variance
+##### 8. Variance
 
 - Buka menu **Clinical Pathway -> Variance**.
 - Halaman ini menampilkan daftar variance yang ditemukan sistem.
@@ -201,45 +201,45 @@ Kategori variance yang saat ini didukung:
 - `Outcome`
 - `Administrasi`
 
-## Sumber Realisasi Otomatis
+#### Sumber Realisasi Otomatis
 
 Realisasi aktivitas pada monitoring dibaca dari data operasional mLITE. Saat proses generate pasien atau saat tombol **Refresh Realisasi** dijalankan, plugin akan mencocokkan aktivitas CP dengan data aktual berikut:
 
-### Assessment
+##### Assessment
 
 - `pemeriksaan_ranap`
 - `pemeriksaan_ralan`
 
-### Monitoring
+##### Monitoring
 
 - `rawat_inap_pr`
 - `rawat_inap_drpr`
 - fallback ke `pemeriksaan_ranap` atau `pemeriksaan_ralan`
 
-### Edukasi
+##### Edukasi
 
 - `pemeriksaan_ranap`
 - `pemeriksaan_ralan`
 
-### Nutrisi
+##### Nutrisi
 
 - `catatan_adime_gizi`
 - fallback ke `pemeriksaan_ranap` atau `pemeriksaan_ralan`
 
-### Laboratorium
+##### Laboratorium
 
 - `periksa_lab`
 
-### Radiologi
+##### Radiologi
 
 - `periksa_radiologi`
 
-### Obat
+##### Obat
 
 - `resep_obat`
 - `resep_dokter`
 
-### Tindakan
+##### Tindakan
 
 - `prosedur_pasien`
 - `rawat_inap_pr`
@@ -250,9 +250,9 @@ Catatan penting:
 - Untuk pasien **Ranap**, kategori `Tindakan` sudah dapat membaca tindakan keperawatan seperti `Pasang Infus` dari `rawat_inap_pr` atau `rawat_inap_drpr`, walaupun tidak tercatat di `prosedur_pasien`.
 - Pencocokan tindakan rawat inap dapat menggunakan `kd_jenis_prw` maupun `nama tindakan`.
 
-## Compliance dan Variance
+#### Compliance dan Variance
 
-### Compliance
+##### Compliance
 
 Rumus yang digunakan:
 
@@ -265,7 +265,7 @@ Kategori kepatuhan:
 - `Kurang Patuh` jika >= 50%
 - `Tidak Patuh` jika < 50%
 
-### Variance
+##### Variance
 
 Variance dibuat otomatis bila:
 
@@ -275,7 +275,7 @@ Variance dibuat otomatis bila:
 
 Saat tombol **Refresh Realisasi** dijalankan, variance lama pasien akan dibangun ulang agar hasil tetap bersih dan tidak dobel.
 
-## Cetak dan PDF
+#### Cetak dan PDF
 
 Plugin menyediakan hasil cetak formal Clinical Pathway pasien:
 
@@ -294,7 +294,7 @@ Sumber tanda tangan otomatis:
 - dokter dari `reg_periksa` / master dokter
 - perawat dari tindakan terakhir pada `rawat_inap_pr` atau `rawat_inap_drpr`
 
-## Seeder Dummy
+#### Seeder Dummy
 
 Folder seeder berada di:
 
@@ -327,7 +327,7 @@ Untuk menghapus data dummy, jalankan file:
 
 - `plugins/clinical_pathway/seeders/rollback_dummy_seeders.sql`
 
-## Panduan Operasional Harian
+#### Panduan Operasional Harian
 
 Berikut alur operasional yang direkomendasikan:
 
@@ -340,15 +340,15 @@ Berikut alur operasional yang direkomendasikan:
 7. Bila ada data pelayanan baru, klik **Refresh Realisasi** agar status CP menyesuaikan data aktual terbaru.
 8. Saat dibutuhkan audit atau visit, gunakan **Cetak** atau **PDF** untuk menghasilkan lembar CP pasien.
 
-## Panduan Admin
+#### Panduan Admin
 
-### 1. Aktivasi Plugin
+##### 1. Aktivasi Plugin
 
 - Pastikan plugin `clinical_pathway` sudah terpasang di folder `plugins/clinical_pathway/`.
 - Install plugin melalui mekanisme plugin mLITE.
 - Saat install, struktur tabel plugin akan dibuat otomatis dari `Info.php`.
 
-### 2. Kualitas Data
+##### 2. Kualitas Data
 
 Pastikan data berikut tersedia dengan baik agar auto-actualization berjalan optimal:
 
@@ -365,14 +365,14 @@ Pastikan data berikut tersedia dengan baik agar auto-actualization berjalan opti
 - `rawat_inap_drpr`
 - `catatan_adime_gizi`
 
-### 3. Penamaan Tindakan
+##### 3. Penamaan Tindakan
 
 Untuk hasil pencocokan tindakan yang baik:
 
 - gunakan `item_kode` bila kode tindakan sudah diketahui
 - gunakan `item_nama` yang konsisten dengan `jns_perawatan_inap.nm_perawatan`
 
-### 4. Audit Trail
+##### 4. Audit Trail
 
 Setiap proses penting akan tercatat pada `mlite_clinical_pathway_audit`, termasuk:
 
@@ -380,7 +380,7 @@ Setiap proses penting akan tercatat pada `mlite_clinical_pathway_audit`, termasu
 - generate pasien
 - refresh realisasi
 
-## Catatan
+#### Catatan
 
 - Plugin ini paling optimal digunakan pada kasus **Ranap**, karena monitoring realisasi paling lengkap tersedia dari tindakan rawat inap, CPPT, gizi, laboratorium, radiologi, dan resep.
 - Untuk **Ralan**, CP tetap dapat dibuat selama diagnosis dan template tersedia, namun sumber realisasi otomatis bergantung pada kelengkapan input SOAP, resep, dan penunjang.

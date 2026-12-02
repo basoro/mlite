@@ -1,8 +1,8 @@
-# Plugin JKN Mobile
+### Plugin JKN Mobile
 
 Dokumentasi singkat penggunaan modul **JKN Mobile** di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **JKN Mobile**.
@@ -20,7 +20,7 @@ Dokumentasi singkat penggunaan modul **JKN Mobile** di mLITE.
   - Dashboard Antrol BPJS
   - Pengaturan
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Dashboard Antrol BPJS**
    - Buka submenu **Dashboard Antrol BPJS** untuk melihat daftar antrian online pasien BPJS yang masuk dari aplikasi Mobile JKN.
@@ -43,7 +43,7 @@ Dokumentasi singkat penggunaan modul **JKN Mobile** di mLITE.
 5. **Jadwal Dokter HFIS**
    - Buka submenu **Jadwal Dokter HFIS** untuk sinkronisasi jadwal dokter dari sistem HFIS BPJS.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Pengaturan**
    - Buka submenu **Pengaturan**.
@@ -65,7 +65,7 @@ Dokumentasi singkat penggunaan modul **JKN Mobile** di mLITE.
    - Gunakan submenu **WS BPJS** untuk menguji koneksi web service ke server BPJS.
    - Gunakan submenu **WS RS** untuk memverifikasi respons web service dari sisi RS.
 
-## Catatan
+#### Catatan
 
 - Konfigurasi **BpjsConsID**, **BpjsSecretKey**, dan **BpjsUserKey** wajib diisi sebelum plugin dapat berkomunikasi dengan API BPJS.
 - Gunakan URL dev (`apijkn-dev.bpjs-kesehatan.go.id`) saat testing; ganti ke URL produksi sebelum go-live.

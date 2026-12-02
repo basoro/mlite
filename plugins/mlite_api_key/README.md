@@ -1,8 +1,8 @@
-# Plugin mLITE API Key
+### Plugin mLITE API Key
 
 Modul pengelolaan API key untuk mLITE, memungkinkan admin membuat, mengatur, dan menguji kunci akses API yang digunakan oleh aplikasi eksternal untuk berinteraksi dengan sistem mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **mLITE API Key**.
@@ -10,7 +10,7 @@ Modul pengelolaan API key untuk mLITE, memungkinkan admin membuat, mengatur, dan
   - Manage API
   - Alat Pengujian
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Plugin ini dikelola oleh admin. Petugas teknis dapat menggunakan **Alat Pengujian** untuk mengeksplorasi endpoint API yang tersedia.
 
@@ -20,7 +20,7 @@ Plugin ini dikelola oleh admin. Petugas teknis dapat menggunakan **Alat Pengujia
    - Daftar semua tabel database yang dapat diakses melalui endpoint **Master** ditampilkan secara otomatis.
    - Gunakan antarmuka Swagger untuk mencoba request API langsung dari browser.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Membuat API Key Baru**
    - Buka **mLITE API Key → Manage API**.
@@ -51,7 +51,7 @@ Plugin ini dikelola oleh admin. Petugas teknis dapat menggunakan **Alat Pengujia
 6. **Visualisasi Grafik**
    - Tersedia tampilan grafik distribusi API key berdasarkan kolom tertentu (default: per method).
 
-## Catatan
+#### Catatan
 
 - API key dikirim melalui header HTTP `X-Api-Key` pada setiap request ke endpoint API mLITE.
 - Autentikasi juga mendukung **Bearer Token** (`Authorization: Bearer <token>`).

@@ -1,15 +1,15 @@
-# Plugin Rawat Inap
+### Plugin Rawat Inap
 
 Modul pengelolaan pasien rawat inap di mLITE, mencakup pendaftaran masuk kamar, pencatatan tindakan dan obat, manajemen DPJP, hingga proses kepulangan pasien.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Rawat Inap**.
 - Pilih submenu sesuai kebutuhan:
   - Kelola
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Daftar Pasien Rawat Inap**
    - Buka menu **Rawat Inap → Kelola**.
@@ -50,7 +50,7 @@ Modul pengelolaan pasien rawat inap di mLITE, mencakup pendaftaran masuk kamar, 
 8. **Cetak Antrian**
    - Gunakan fitur **Antrian** untuk mencetak nomor antrian atau label rawat inap pasien.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Master Kamar dan Bangsal**
    - Kelola data kamar dan bangsal di modul **Master** (tabel `kamar` dan `bangsal`).
@@ -73,7 +73,7 @@ Modul pengelolaan pasien rawat inap di mLITE, mencakup pendaftaran masuk kamar, 
    - Master berkas digital (`master_berkas_digital`) mengatur dokumen apa saja yang dapat diunggah per pasien rawat inap.
    - File disimpan di direktori `webapps/berkasrawat/pages/upload/`.
 
-## Catatan
+#### Catatan
 
 - Pasien hanya dapat didaftarkan masuk kamar jika sudah memiliki data `reg_periksa` dengan `status_lanjut = Ranap`.
 - Satu nomor rawat hanya dapat menempati satu kamar pada satu waktu.
