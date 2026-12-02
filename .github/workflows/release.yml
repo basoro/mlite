@@ -257,7 +257,8 @@ jobs:
           cd pkgs
           ls -l
 
-          unzip -q mlite-built-in-server-*.zip -d app
+          # -o: filesystem Windows case-insensitive (mis. pcare/ReadMe.md).
+          unzip -qo mlite-built-in-server-*.zip -d app
           APP="$(ls -d app/mlite-*)"
           cd "$APP"
 
