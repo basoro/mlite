@@ -3,6 +3,7 @@
 namespace Plugins\Modules;
 
 use Systems\AdminModule;
+use Systems\Lib\License;
 
 class Admin extends AdminModule
 {
@@ -128,7 +129,9 @@ class Admin extends AdminModule
         if ((file_exists($files['info']) && file_exists($files['admin'])) || (file_exists($files['info']) && file_exists($files['site']))) {
             $core = $this->core;
             $info = include($files['info']);
-            if (!$this->checkCompatibility(isset_or($info['compatibility']))) {
+            if (!empty($info['requires']) && !License::can($dir)) {
+                $this->notify('failure', 'Tidak dapat mengaktifkan modul %s karena belum termasuk dalam lisensi Anda.', $dir);
+            } elseif (!$this->checkCompatibility(isset_or($info['compatibility']))) {
                 $this->notify('failure', 'Tidak dapat memasang modul %s karena sudah lawas. Silahkan update modul dan coba lagi.', $dir);
             } elseif ($this->db('mlite_modules')->save(['dir' => $dir, 'sequence' => $this->db('mlite_modules')->count()])) {
                 try {

@@ -1743,6 +1743,7 @@ class Admin extends AdminModule
       $this->tpl->set('settings', $this->tpl->noParse_array(htmlspecialchars_array($settings)));
       $pasien = $this->db('pasien')->where('no_rkm_medis', $no_rkm_medis)->oneArray();
       echo $this->draw('persetujuan.umum.html', ['pasien' => htmlspecialchars_array($pasien)]);
+      echo \Systems\Lib\Event::render('rawat_jalan.persetujuan_umum_link', [$no_rkm_medis]);
       exit();
     }
 
@@ -2617,64 +2618,35 @@ class Admin extends AdminModule
 
     public function getOdontogram($no_rkm_medis)
     {
-
-      $odt['18'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_18')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['17'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_17')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['16'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_16')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['15'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_15')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['14'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_14')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['13'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_13')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['12'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_12')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['11'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_11')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['21'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_21')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['22'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_22')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['23'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_23')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['24'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_24')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['25'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_25')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['26'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_26')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['27'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_27')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['28'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_28')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['38'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_38')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['37'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_37')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['36'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_36')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['35'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_35')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['34'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_34')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['33'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_33')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['32'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_32')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['31'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_31')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['41'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_41')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['42'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_42')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['43'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_43')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['44'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_44')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['45'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_45')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['46'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_46')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['47'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_47')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['48'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_48')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['55'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_55')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['54'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_54')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['53'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_53')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['52'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_52')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['51'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_51')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['61'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_61')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['62'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_62')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['63'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_63')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['64'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_64')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['65'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_65')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['75'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_75')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['74'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_74')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['73'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_73')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['72'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_72')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['71'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_71')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['81'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_81')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['82'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_82')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['83'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_83')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['84'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_84')->desc('tgl_input')->limit(1)->oneArray();
-      $odt['85'] = $this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->where('pemeriksaan', 'gg_85')->desc('tgl_input')->limit(1)->oneArray();
-
+      $no_rawat = isset($_GET['no_rawat']) ? $_GET['no_rawat'] : '';
+      if (!empty($no_rawat) && strpos($no_rawat, '/') === false && strlen($no_rawat) == 14) {
+        $no_rawat = revertNorawat($no_rawat);
+      }
+      $peta_mukosa_gambar = '';
+      if (!empty($no_rawat)) {
+        $peta_mukosa = $this->db('mlite_peta_mukosa_rongga_mulut')->where('no_rawat', $no_rawat)->oneArray();
+        if ($peta_mukosa && !empty($peta_mukosa['gambar'])) {
+          $peta_mukosa_gambar = $peta_mukosa['gambar'];
+        }
+      }
+      if (empty($peta_mukosa_gambar)) {
+        $peta_mukosa_terakhir = $this->db('mlite_peta_mukosa_rongga_mulut')
+          ->join('reg_periksa', 'reg_periksa.no_rawat=mlite_peta_mukosa_rongga_mulut.no_rawat')
+          ->where('reg_periksa.no_rkm_medis', $no_rkm_medis)
+          ->where('mlite_peta_mukosa_rongga_mulut.gambar', '!=', '')
+          ->where('mlite_peta_mukosa_rongga_mulut.gambar', '!=', '{}')
+          ->desc('mlite_peta_mukosa_rongga_mulut.tanggal')
+          ->oneArray();
+        if ($peta_mukosa_terakhir && !empty($peta_mukosa_terakhir['gambar'])) {
+          $peta_mukosa_gambar = $peta_mukosa_terakhir['gambar'];
+        }
+      }
       echo $this->draw('odontogram.html', [
-        'odontogram' => htmlspecialchars_array($this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->toArray()), 
-        'ohis' => htmlspecialchars_array($this->db('mlite_ohis')->where('no_rkm_medis', $no_rkm_medis)->toArray()), 
-        'odt' => htmlspecialchars_array($odt)
+        'no_rkm_medis' => $no_rkm_medis,
+        'no_rawat' => $no_rawat,
+        'odontogram' => htmlspecialchars_array($this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->asc('tgl_input')->toArray()),
+        'ohis' => htmlspecialchars_array($this->db('mlite_ohis')->where('no_rkm_medis', $no_rkm_medis)->toArray()),
+        'peta_mukosa_gambar' => $peta_mukosa_gambar
       ]);
       exit();
     }
@@ -2685,25 +2657,268 @@ class Admin extends AdminModule
       exit();
     }
 
+    private function resolveDentalInputNoRawat($no_rkm_medis)
+    {
+      if (!empty($_POST['no_rawat'])) {
+        return $_POST['no_rawat'];
+      }
+      $v = $this->db('reg_periksa')
+        ->where('no_rkm_medis', $no_rkm_medis)
+        ->where('stts', '!=', 'Batal')
+        ->where('tgl_registrasi', '=', date('Y-m-d'))
+        ->desc('jam_reg')
+        ->limit(1)
+        ->oneArray();
+      return $v ? $v['no_rawat'] : '';
+    }
+
     public function postOdontogramSave()
     {
       $_POST['id_user']	= $this->core->getUserInfo('id');
       $_POST['tgl_input'] = date('Y-m-d');
+      $nr = $this->resolveDentalInputNoRawat($_POST['no_rkm_medis']);
+      if ($nr !== '') {
+        $_POST['no_rawat'] = $nr;
+      }
       $query = $this->db('mlite_odontogram')->save($_POST);
+      exit();
+    }
+
+    public function postOdontogramUpdateCatatan()
+    {
+      $data = ['catatan' => isset($_POST['catatan']) ? $_POST['catatan'] : ''];
+      if (!empty($_POST['kondisi_baru'])) {
+        $data['kondisi'] = $_POST['kondisi_baru'];
+      }
+      $query = $this->db('mlite_odontogram')
+      ->where('no_rkm_medis', $_POST['no_rkm_medis'])
+      ->where('pemeriksaan', $_POST['pemeriksaan'])
+      ->where('kondisi', $_POST['kondisi'])
+      ->where('tgl_input', $_POST['tgl_input'])
+      ->save($data);
       exit();
     }
 
     public function postOdontogramDelete()
     {
-      $_POST['id_user']	= $this->core->getUserInfo('id');
-      $query = $this->db('mlite_odontogram')
-      ->where('no_rkm_medis', $_POST['no_rkm_medis'])
-      ->where('pemeriksaan', $_POST['pemeriksaan'])
-      ->where('kondisi', $_POST['kondisi'])
-      ->where('catatan', $_POST['catatan'])
-      ->where('tgl_input', $_POST['tgl_input'])
-      ->where('id_user', $_POST['id_user'])
-      ->delete();
+      $query = $this->db('mlite_odontogram')->where('no_rkm_medis', $_POST['no_rkm_medis']);
+
+      if(!empty($_POST['id'])) {
+        $query = $query->where('id', $_POST['id']);
+      } else {
+        $_POST['id_user']	= $this->core->getUserInfo('id');
+        if(!empty($_POST['pemeriksaan'])) {
+          $query = $query->where('pemeriksaan', $_POST['pemeriksaan']);
+        }
+        if(!empty($_POST['kondisi'])) {
+          $query = $query->where('kondisi', $_POST['kondisi']);
+        }
+        if(!empty($_POST['catatan'])) {
+          $query = $query->where('catatan', $_POST['catatan']);
+        }
+        if(!empty($_POST['tgl_input'])) {
+          $query = $query->where('tgl_input', $_POST['tgl_input']);
+        }
+        $query = $query->where('id_user', $_POST['id_user']);
+      }
+
+      $query->delete();
+      exit();
+    }
+
+    public function postPetaMukosaSave()
+    {
+      $username = $this->core->getUserInfo('username', null, true);
+      $no_rawat = htmlspecialchars($_POST['no_rawat'] ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+      if (!empty($no_rawat) && strpos($no_rawat, '/') === false && strlen($no_rawat) == 14) {
+        $no_rawat = revertNorawat($no_rawat);
+      }
+      if (empty($no_rawat) && !empty($_POST['no_rkm_medis'])) {
+        $no_rawat = $this->resolveDentalInputNoRawat($_POST['no_rkm_medis']);
+      }
+      if (empty($no_rawat)) {
+        echo json_encode(['status' => 'error', 'message' => 'No rawat tidak boleh kosong']);
+        exit();
+      }
+
+      $nip = '';
+      $petugas = $this->db('petugas')->where('nip', $username)->oneArray();
+      if ($petugas && !empty($petugas['nip'])) {
+        $nip = $petugas['nip'];
+      } else {
+        $dokter = $this->db('dokter')->where('kd_dokter', $username)->oneArray();
+        if ($dokter && !empty($dokter['kd_dokter'])) {
+          $nip = $dokter['kd_dokter'];
+        } else {
+          $pegawai = $this->db('pegawai')->where('nik', $username)->oneArray();
+          if ($pegawai && !empty($pegawai['nik'])) {
+            $nip = $pegawai['nik'];
+          } else {
+            $reg = $this->db('reg_periksa')->where('no_rawat', $no_rawat)->oneArray();
+            if ($reg && !empty($reg['kd_dokter'])) {
+              $nip = $reg['kd_dokter'];
+            } else {
+              $nip = $username ?: '-';
+            }
+          }
+        }
+      }
+
+      $regio_names = [];
+      if (!empty($_POST['gambar']) && $_POST['gambar'] !== '{}') {
+        $decoded = json_decode($_POST['gambar'], true);
+        if (is_array($decoded)) {
+          $mukosa_names = [
+            '1' => 'Sudut mulut dextra',
+            '2' => 'Mukosa bukal dextra',
+            '3' => 'Sudut mulut sinistra',
+            '4' => 'Mukosa bukal sinistra',
+            '5' => 'Bibir atas',
+            '6' => 'Bibir bawah',
+            '7' => 'Gingiva labial / bukal RA',
+            '8' => 'Gingiva labial / bukal RB',
+            '9' => 'Gingiva palatinal RA',
+            '10' => 'Gingiva lingual RB',
+            '11' => 'Palatum durum',
+            '12' => 'Palatum mole',
+            '13' => 'Dorsum lidah',
+            '14' => 'Dasar mulut',
+            '15' => 'Frenulum labii superior',
+            '16' => 'Frenulum labii inferior',
+            '17' => 'Frenulum linguae',
+            '18' => 'Trigonum retromolar dextra',
+            '19' => 'Trigonum retromolar sinistra',
+            '20' => 'Lateral lidah dextra',
+            '21' => 'Lateral lidah sinistra',
+            '22' => 'Ventral lidah',
+            '23' => 'Uvula',
+            '24' => 'Orofaring / Arkus faring'
+          ];
+          foreach (array_keys($decoded) as $regId) {
+            if (isset($mukosa_names[$regId])) {
+              $regio_names[] = $mukosa_names[$regId];
+            }
+          }
+        }
+      }
+      $regio_str = !empty($regio_names) ? implode(', ', $regio_names) : '';
+
+      $existing = $this->db('mlite_peta_mukosa_rongga_mulut')->where('no_rawat', $no_rawat)->oneArray();
+      $data = [
+        'no_rawat' => $no_rawat,
+        'tanggal' => date('Y-m-d H:i:s'),
+        'kelainan' => isset($_POST['kelainan']) ? $_POST['kelainan'] : '',
+        'gambar' => isset($_POST['gambar']) ? $_POST['gambar'] : '{}',
+        'regio' => $regio_str,
+        'nip' => $nip
+      ];
+      if (isset($_POST['catatan'])) {
+        $data['catatan'] = $_POST['catatan'];
+      } elseif ($existing && isset($existing['catatan'])) {
+        $data['catatan'] = $existing['catatan'];
+      }
+
+      try {
+        if ($existing && !empty($existing['no_rawat'])) {
+          $query = $this->db('mlite_peta_mukosa_rongga_mulut')->where('no_rawat', $no_rawat)->save($data);
+        } else {
+          $query = $this->db('mlite_peta_mukosa_rongga_mulut')->save($data);
+        }
+        echo json_encode(['status' => $query ? 'success' : 'error']);
+      } catch (\Exception $e) {
+        echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
+      }
+      exit();
+    }
+
+    public function postPetaMukosaReset()
+    {
+      $no_rawat = isset($_POST['no_rawat']) ? $_POST['no_rawat'] : '';
+      if (!empty($no_rawat) && strpos($no_rawat, '/') === false && strlen($no_rawat) == 14) {
+        $no_rawat = revertNorawat($no_rawat);
+      }
+      if (empty($no_rawat) && !empty($_POST['no_rkm_medis'])) {
+        $no_rawat = $this->resolveDentalInputNoRawat($_POST['no_rkm_medis']);
+      }
+      if (empty($no_rawat)) {
+        echo json_encode(['status' => 'error', 'message' => 'No rawat tidak boleh kosong']);
+        exit();
+      }
+      $this->db('mlite_peta_mukosa_rongga_mulut')->where('no_rawat', $no_rawat)->delete();
+      echo json_encode(['status' => 'success']);
+      exit();
+    }
+
+    public function postPetaMukosaUpdateCatatan()
+    {
+      $no_rawat = isset($_POST['no_rawat']) ? $_POST['no_rawat'] : '';
+      if (!empty($no_rawat) && strpos($no_rawat, '/') === false && strlen($no_rawat) == 14) {
+        $no_rawat = revertNorawat($no_rawat);
+      }
+      if (empty($no_rawat)) {
+        echo json_encode(['status' => 'error', 'message' => 'No rawat tidak boleh kosong']);
+        exit();
+      }
+      $catatan = isset($_POST['catatan']) ? $_POST['catatan'] : '';
+
+      $existing = $this->db('mlite_peta_mukosa_rongga_mulut')->where('no_rawat', $no_rawat)->oneArray();
+      if ($existing && !empty($existing['no_rawat'])) {
+        $query = $this->db('mlite_peta_mukosa_rongga_mulut')
+          ->where('no_rawat', $no_rawat)
+          ->save(['catatan' => $catatan]);
+      } else {
+        $username = $this->core->getUserInfo('username', null, true);
+        $nip = $username ?: '-';
+        $query = $this->db('mlite_peta_mukosa_rongga_mulut')->save([
+          'no_rawat' => $no_rawat,
+          'tanggal' => date('Y-m-d H:i:s'),
+          'kelainan' => 'Dalam Batas Normal (DBN)',
+          'catatan' => $catatan,
+          'gambar' => '{}',
+          'regio' => '',
+          'nip' => $nip
+        ]);
+      }
+      echo json_encode(['status' => $query ? 'success' : 'error']);
+      exit();
+    }
+
+    public function getPetaMukosaTampil($no_rkm_medis)
+    {
+      $riwayat = $this->db('mlite_peta_mukosa_rongga_mulut')
+        ->select([
+          'tgl_registrasi' => 'reg_periksa.tgl_registrasi',
+          'no_rawat' => 'mlite_peta_mukosa_rongga_mulut.no_rawat',
+          'tanggal' => 'mlite_peta_mukosa_rongga_mulut.tanggal',
+          'kelainan' => 'mlite_peta_mukosa_rongga_mulut.kelainan',
+          'catatan' => 'mlite_peta_mukosa_rongga_mulut.catatan',
+          'gambar' => 'mlite_peta_mukosa_rongga_mulut.gambar',
+          'regio' => 'mlite_peta_mukosa_rongga_mulut.regio',
+          'nip' => 'mlite_peta_mukosa_rongga_mulut.nip',
+          'nm_dokter' => 'dokter.nm_dokter'
+        ])
+        ->join('reg_periksa', 'reg_periksa.no_rawat=mlite_peta_mukosa_rongga_mulut.no_rawat')
+        ->leftJoin('dokter', 'dokter.kd_dokter=reg_periksa.kd_dokter')
+        ->where('reg_periksa.no_rkm_medis', $no_rkm_medis)
+        ->desc('mlite_peta_mukosa_rongga_mulut.tanggal')
+        ->toArray();
+
+      foreach ($riwayat as &$r) {
+        if (empty($r['nm_dokter']) && !empty($r['nip'])) {
+          $dok = $this->db('dokter')->where('kd_dokter', $r['nip'])->oneArray();
+          if ($dok) {
+            $r['nm_dokter'] = $dok['nm_dokter'];
+          } else {
+            $pet = $this->db('petugas')->where('nip', $r['nip'])->oneArray();
+            if ($pet) {
+              $r['nm_dokter'] = $pet['nama'];
+            }
+          }
+        }
+      }
+      unset($r);
+
+      echo $this->draw('petamukosa.tampil.html', ['riwayat' => htmlspecialchars_array($riwayat)]);
       exit();
     }
 

@@ -31,4 +31,17 @@ class Event
         }
         return $return;
     }
+
+
+    /**
+     * Jalankan event dan kembalikan seluruh keluarannya sebagai string.
+     * Dipakai template untuk menampilkan bagian UI yang disediakan modul
+     * (mis. tombol aksi klinis) tanpa menuliskan nama modul di inti.
+     */
+    public static function render(string $name, array $params = []): string
+    {
+        ob_start();
+        static::call($name, $params);
+        return (string) ob_get_clean();
+    }
 }

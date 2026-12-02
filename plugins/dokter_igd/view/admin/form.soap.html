@@ -1,4 +1,5 @@
 <div id="form_soap">
+  {? \Systems\Lib\Event::call('dokter_igd.form_script') ?}
   {* FAB kirim RME Nasional SATUSEHAT (tampil saat form SOAP IGD aktif) *}
   <a href="#" id="satusehat-fab" class="satusehat-fab" title="Buka RME Nasional SATUSEHAT">
     <img src="{?=url('assets/img/satusehat-button-dark-color.png')?}" alt="SATUSEHAT">
@@ -142,6 +143,7 @@
           <span class="pull-right">
             <a href="#" class="btn btn-warning resume"><i class="fa fa-file-text"></i><span class="hidden-xs"> Resume</span></a>
             <a href="#" class="btn btn-warning assesment" id="buka_assessment"><i class="fa fa-file-text"></i><span class="hidden-xs"> Assesment</span></a>
+            <a href="#" class="btn btn-warning" data-form-hook="dokter_igd.asesmen_gigi"><i class="fa fa-file-text"></i><span class="hidden-xs"> Asesmen Gigi RME</span></a>
           </span>
         </div>
       </div>
@@ -289,6 +291,21 @@
 </div>
 
 <script type="text/javascript">
+  // Aksi form klinis tambahan disediakan modul lewat hook event (window.mliteFormHooks)
+  function openFormHook(hook, no_rawat) {
+    var template = (window.mliteFormHooks || {})[hook];
+    if (!template || !no_rawat) {
+      return false;
+    }
+    window.open(template.replace('__NO_RAWAT__', encodeURIComponent(no_rawat)), '_blank');
+    return false;
+  }
+
+  $("#form_soap").on("click", "[data-form-hook]", function (event) {
+    event.preventDefault();
+    return openFormHook($(this).attr('data-form-hook'), $('input:text[name=no_rawat]').val());
+  });
+
   // Handler untuk tombol Assessment
   $("#form_soap").on("click","#buka_assessment", function(event){
     var baseURL = mlite.url + '/' + mlite.admin;

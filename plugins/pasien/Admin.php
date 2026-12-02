@@ -1326,6 +1326,10 @@ class Admin extends AdminModule
       return ['status' => 'error', 'message' => 'No rawat not found'];
     }
 
+    // Modul lain (mis. Form RME) dapat melengkapi respons lewat hook, sehingga
+    // plugin ini tidak bergantung pada modul berbayar mana pun.
+    \Systems\Lib\Event::call('pasien.riwayat_perawatan_api', [$data['pasien'], &$data, $detail]);
+
     return ['status' => 'success', 'data' => $data];
   }
 

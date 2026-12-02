@@ -17,6 +17,8 @@ function rrmdir($dir)
     return rmdir($dir);
 }
 
+require_once __DIR__ . '/lib/MigrationRunner.php';
+
 switch ($version) {
     case '4.0.0':
         $return = '4.0.1';
@@ -641,6 +643,8 @@ switch ($version) {
             `tanggal` datetime NOT NULL,
             `kelainan` text,
             `gambar` text,
+            `catatan` text,
+            `regio` text,
             `nip` varchar(20) NOT NULL,
             PRIMARY KEY (`no_rawat`),
             KEY `nip` (`nip`),
@@ -3132,10 +3136,128 @@ switch ($version) {
 
         $return = '6.4.3';
         break;
+
+    case '6.4.3':
+        // Release v6.4.4: skema modul Form RME (rme_pro 1.1). Tabel katalog form dibuat
+        // lebih dulu karena migrasi rme_pro mengisinya. Seluruh langkah
+        // idempoten: CREATE TABLE IF NOT EXISTS, kolom dicek sebelum ALTER,
+        // indeks dan data katalog dilewati bila sudah ada.
+        $pdoRme = $this->core->db()->pdo();
+        $isSqliteRme = defined('DBDRIVER') && DBDRIVER == 'sqlite';
+
+        if ($isSqliteRme) {
+            $pdoRme->exec("CREATE TABLE IF NOT EXISTS `mlite_rme_form` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT,
+                `kode_form` TEXT NOT NULL,
+                `nama_form` TEXT NOT NULL,
+                `kategori` TEXT NOT NULL DEFAULT 'Bedah',
+                `target_aktor` TEXT NOT NULL DEFAULT 'medis,paramedis',
+                `route_manage` TEXT NOT NULL,
+                `route_form` TEXT NOT NULL,
+                `route_cetak` TEXT DEFAULT NULL,
+                `nama_tabel` TEXT DEFAULT NULL,
+                `deskripsi` TEXT,
+                `catatan` TEXT,
+                `status` TEXT DEFAULT '1',
+                `urutan` INTEGER DEFAULT '0'
+            )");
+            $pdoRme->exec("CREATE UNIQUE INDEX IF NOT EXISTS `idx_mlite_rme_form_kode_form` ON `mlite_rme_form` (`kode_form`)");
+            $pdoRme->exec("CREATE TABLE IF NOT EXISTS `mlite_rme_unit_form` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT,
+                `kd_poli` TEXT NOT NULL,
+                `form_id` INTEGER NOT NULL,
+                `status` TEXT DEFAULT '1'
+            )");
+            $pdoRme->exec("CREATE UNIQUE INDEX IF NOT EXISTS `idx_mlite_rme_unit_form_poli_form` ON `mlite_rme_unit_form` (`kd_poli`,`form_id`)");
+            $pdoRme->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_rme_unit_form_kd_poli` ON `mlite_rme_unit_form` (`kd_poli`)");
+            $pdoRme->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_rme_unit_form_form_id` ON `mlite_rme_unit_form` (`form_id`)");
+        } else {
+            $pdoRme->exec("CREATE TABLE IF NOT EXISTS `mlite_rme_form` (
+                `id` int(11) NOT NULL AUTO_INCREMENT,
+                `kode_form` varchar(50) NOT NULL,
+                `nama_form` varchar(150) NOT NULL,
+                `kategori` varchar(30) NOT NULL DEFAULT 'Bedah',
+                `target_aktor` varchar(100) NOT NULL DEFAULT 'medis,paramedis',
+                `route_manage` varchar(100) NOT NULL,
+                `route_form` varchar(100) NOT NULL,
+                `route_cetak` varchar(100) DEFAULT NULL,
+                `nama_tabel` varchar(100) DEFAULT NULL,
+                `deskripsi` text DEFAULT NULL,
+                `catatan` text DEFAULT NULL,
+                `status` varchar(10) DEFAULT '1',
+                `urutan` int(11) DEFAULT '0',
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `kode_form` (`kode_form`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC");
+            $pdoRme->exec("CREATE TABLE IF NOT EXISTS `mlite_rme_unit_form` (
+                `id` int(11) NOT NULL AUTO_INCREMENT,
+                `kd_poli` varchar(20) NOT NULL,
+                `form_id` int(11) NOT NULL,
+                `status` varchar(10) DEFAULT '1',
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `poli_form` (`kd_poli`,`form_id`),
+                KEY `form_id` (`form_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC");
+        }
+
+        foreach ([BASE_DIR . '/plugins/rme_pro/migration.sql'] as $fileRme) {
+            if (is_file($fileRme)) {
+                \Systems\Lib\MigrationRunner::run($pdoRme, $fileRme, $isSqliteRme);
+            }
+        }
+
+        $return = '6.4.4';
+        break;
+    case '6.4.4':
+        // Release v6.4.5: katalog Form RME dilengkapi menjadi 84 formulir,
+        // pemetaan unit diisi untuk 25 unit, dan 15 tabel formulir yang belum
+        // ikut migrasi awal ditambahkan. Migrasi modul idempoten, jadi aman
+        // dijalankan ulang pada instalasi yang sudah punya katalog.
+        $pdoKatalog = $this->core->db()->pdo();
+        $fileKatalog = BASE_DIR . '/plugins/rme_pro/migration.sql';
+        if (is_file($fileKatalog)) {
+            \Systems\Lib\MigrationRunner::run($pdoKatalog, $fileKatalog, defined('DBDRIVER') && DBDRIVER == 'sqlite');
+        }
+
+        $return = '6.4.5';
+        break;
+    case '6.4.5':
+        // Release v6.4.6: lisensi modul berbayar bertanda tangan (Ed25519)
+        // dan penyempurnaan odontogram (no_rawat per kunjungan, catatan /
+        // regio peta mukosa). Token lisensi disimpan di mlite_settings
+        // (module = settings, field = license) saat dipasang, dan tabel
+        // server lisensi dibuat oleh modul licenserver.
+        $pdoOdo = $this->core->db()->pdo();
+        $isSqliteOdo = defined('DBDRIVER') && DBDRIVER == 'sqlite';
+        try {
+            $pdoOdo->exec("CREATE TABLE IF NOT EXISTS `mlite_peta_mukosa_rongga_mulut` (
+            `no_rawat` varchar(17) NOT NULL,
+            `tanggal` datetime NOT NULL,
+            `kelainan` text,
+            `gambar` text,
+            `catatan` text,
+            `regio` text,
+            `nip` varchar(20) NOT NULL,
+            PRIMARY KEY (`no_rawat`),
+            KEY `nip` (`nip`),
+            CONSTRAINT `mlite_peta_mukosa_rongga_mulut_ibfk_1` FOREIGN KEY (`no_rawat`) REFERENCES `reg_periksa` (`no_rawat`) ON DELETE CASCADE ON UPDATE CASCADE,
+            CONSTRAINT `mlite_peta_mukosa_rongga_mulut_ibfk_2` FOREIGN KEY (`nip`) REFERENCES `petugas` (`nip`) ON DELETE CASCADE ON UPDATE CASCADE
+          ) ENGINE=InnoDB DEFAULT CHARSET=latin1;");
+        } catch (\Throwable $e) {}
+        try { $pdoOdo->exec("ALTER TABLE `mlite_odontogram` ADD COLUMN `no_rawat` varchar(17) NULL DEFAULT NULL"); } catch (\Throwable $e) {}
+        try { $pdoOdo->exec("ALTER TABLE `mlite_peta_mukosa_rongga_mulut` ADD COLUMN `catatan` text NULL"); } catch (\Throwable $e) {}
+        try { $pdoOdo->exec("ALTER TABLE `mlite_peta_mukosa_rongga_mulut` ADD COLUMN `regio` text NULL"); } catch (\Throwable $e) {}
+        if ($isSqliteOdo) {
+            try { $pdoOdo->exec("CREATE INDEX IF NOT EXISTS `mlite_odontogram_no_rawat` ON `mlite_odontogram` (`no_rawat`)"); } catch (\Throwable $e) {}
+        } else {
+            try { $pdoOdo->exec("ALTER TABLE `mlite_odontogram` ADD KEY `no_rawat` (`no_rawat`)"); } catch (\Throwable $e) {}
+        }
+        $return = '6.4.6';
+        break;
     }
 
     if (!isset($return) || !$return) {
-        $return = '6.4.3';
+        $return = '6.4.6';
     }
 
 return $return;

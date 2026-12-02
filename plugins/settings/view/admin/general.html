@@ -367,7 +367,7 @@
         </div>
 
         <div class="col-md-6">
-            <div class="panel panel-default">
+            <div class="panel panel-default" id="status-aplikasi">
                 <div class="panel-heading">
                     <h3 class="panel-title">Status Aplikasi</h3>
                 </div>
@@ -389,8 +389,9 @@
                         </h1>
                         <small class="clearfix">{?=domain()?}</small>
                         {if: $settings.license.type == \Systems\Lib\License::UNREGISTERED}
-                        <a href="#license-modal" data-toggle="modal" class="btn btn-primary">Upgrade</a>
+                        <a href="#license-modal" data-toggle="modal" class="btn btn-primary">Masukkan token lisensi</a>
                         {else}
+                        <a href="#license-modal" data-toggle="modal" class="btn btn-default">Ganti token lisensi</a>
                         <a href="{?=url([ADMIN, 'settings', 'license?downgrade'])?}" data-confirm="Apakah anda ingin menurunkan status menjadi Tidak Terdaftar?" class="btn btn-default">Downgrade</a>
                         {/if}
                         <br><br>
@@ -430,19 +431,17 @@
         <div class="modal-content">
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal" aria-hidden="true">&times;</button>
-                <h4 class="modal-title">Status</h4>
+                <h4 class="modal-title">Token lisensi</h4>
             </div>
             <form method="post" action="{?=url([ADMIN,'settings','license'])?}">
                 <div class="modal-body">
-                    <p>Sebagai pengembang, saya ingin mengetahui jumlah pengguna mLITE. Untuk itu, jika tidak berkeberatan, anda bisa mengaktifkan kode validasi penggunaan.</p>
-                    <p>Anda belum terdaftar dan belum tervalidasi dalam Daftar Pengguna Aplikasi mLITE. Apabila anda ingin mendapatkan layakan teknis dan bantuan saat ada perubahan (update), mintalah <a href="{?=url([ADMIN,'settings','cekdaftar'])?}" ><b>kode validasi Pendaftaran</b></a>.</p>
-                    <p>Untuk mengaktifkan kode validasi pendaftaran, silahkan ketik kode validasi pendaftaran dalam isian dibawah. Anda bisa melihat kode validasi pendaftaran pada email konfirmasi <a href="{?=url([ADMIN,'settings','cekdaftar'])?}" ><b>permintaan kode validasi</b></a>.</p>
-                    <p>Kode validasi pendataan ini juga bisa digunakan sebagai API KEY untuk mengakses layanan Whatsapp Gateway.</p>
-                    <input type="text" name="license-key" class="form-control" placeholder="Kode validasi..." />
+                    <p>Tempel <strong>token lisensi</strong> dari server lisensi mLITE (diawali <code>MLITE1.</code>) pada isian di bawah untuk mengaktifkan modul berbayar di instalasi ini. Token diverifikasi offline memakai <code>LICENSE_PUBLIC_KEY</code> di <code>.env</code>.</p>
+                    <p>Kode validasi pendaftaran lama juga masih diterima. Kode validasi pendaftaran bisa dilihat pada email konfirmasi <a href="{?=url([ADMIN,'settings','cekdaftar'])?}"><b>permintaan kode validasi</b></a>, dan juga bisa dipakai sebagai API KEY Whatsapp Gateway.</p>
+                    <textarea name="license-key" class="form-control" rows="3" style="font-family:monospace;font-size:12px;" placeholder="MLITE1...."></textarea>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-primary">Upgrade</button>
+                    <button type="submit" class="btn btn-primary">Simpan token</button>
                 </div>
             </form>
         </div>

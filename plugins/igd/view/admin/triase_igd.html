@@ -285,6 +285,7 @@
             <button type="submit" class="btn btn-primary" id="btn_simpan_triase">Simpan Triase</button>
             {if: $triase_igd.id_triase != ''}
             <button type="button" class="btn btn-info" id="btn_view_triase" data-no_rawat="{$triase_igd.no_rawat}" data-id_triase="{$triase_igd.id_triase}">View Triase</button>
+            {?= \Systems\Lib\Event::render('igd.triase_actions', [$triase_igd]) ?}
             {/if}
           </div>
         </div>

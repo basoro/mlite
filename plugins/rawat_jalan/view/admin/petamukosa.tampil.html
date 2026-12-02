@@ -1,0 +1,49 @@
+<div class="rsgm-rincian-card" style="margin-top: 14px;">
+  <div class="rsgm-rincian-card-head">
+    <div class="rsgm-rincian-card-title">
+      <span class="rsgm-rincian-icon rsgm-rincian-icon-rose"><i class="fa fa-heartbeat"></i></span>
+      <div>
+        <h5>History Peta Mukosa</h5>
+        <small>Riwayat temuan kelainan mukosa rongga mulut</small>
+      </div>
+    </div>
+    <span class="rsgm-rincian-total">Total: <strong>{?=count($riwayat)?}</strong></span>
+  </div>
+  <div class="rsgm-rincian-card-body" style="padding: 0;">
+    <div class="table-responsive">
+      <table class="table table-bordered table-hover rsgm-rincian-table display nowrap" width="100%">
+        <thead>
+          <tr>
+            <th style="white-space: nowrap;">Tgl. Kunjungan</th>
+            <th style="white-space: nowrap;">No. Rawat</th>
+            <th style="white-space: nowrap;">Tgl. Input</th>
+            <th>Kelainan</th>
+            <th>Catatan <small class="text-muted" style="font-weight: normal;">(Klik 2x)</small></th>
+            <th>Diperiksa Oleh</th>
+          </tr>
+        </thead>
+        <tbody>
+          {if: !empty($riwayat)}
+            {loop: $riwayat}
+              <tr>
+                <td style="white-space: nowrap;">{?=isset_or($value.tgl_registrasi)?}</td>
+                <td style="white-space: nowrap;"><strong>{?=isset_or($value.no_rawat)?}</strong></td>
+                <td style="white-space: nowrap;">{?=isset_or($value.tanggal)?}</td>
+                <td style="white-space: normal; min-width: 180px;">{if: empty($value.kelainan)}-{/if}{?=isset_or($value.kelainan)?}</td>
+                <td class="edit-catatan-mukosa" data-no_rawat="{?=isset_or($value.no_rawat)?}" style="cursor: pointer;" title="Klik 2 kali untuk membuat/mengubah catatan">
+                  <span class="catatan-mukosa-text">{if: empty($value.catatan)}<span class="text-muted" style="font-style: italic;">(Klik 2x untuk catatan)</span>{else}{?=isset_or($value.catatan)?}{/if}</span>
+                  <input type="text" class="form-control input-sm input-catatan-mukosa" value="{?=isset_or($value.catatan)?}" placeholder="Tulis catatan..." style="display:none; width: 100%; min-width: 140px;" />
+                </td>
+                <td>{?=isset_or($value.nm_dokter)?}</td>
+              </tr>
+            {/loop}
+          {else}
+            <tr class="rsgm-empty-row">
+              <td colspan="6" class="text-center text-muted" style="padding: 16px !important;"><i class="fa fa-info-circle"></i> Belum ada riwayat peta mukosa.</td>
+            </tr>
+          {/if}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

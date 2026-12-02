@@ -254,6 +254,122 @@
                     "response": []
                 },
                 {
+                    "name": "Riwayat Perawatan (Form RME)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Api-Key",
+                                "value": "{{apiKey}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "X-Username-Permission",
+                                "value": "{{username_permission}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "X-Password-Permission",
+                                "value": "{{password_permission}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/admin/api/pasien/riwayatperawatan/{{no_rkm_medis}}?no_rawat={{no_rawat}}&detail=true",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "admin",
+                                "api",
+                                "pasien",
+                                "riwayatperawatan",
+                                "{{no_rkm_medis}}"
+                            ],
+                            "query": [
+                                {
+                                    "key": "no_rawat",
+                                    "value": "{{no_rawat}}"
+                                },
+                                {
+                                    "key": "detail",
+                                    "value": "true"
+                                }
+                            ]
+                        },
+                        "description": "Riwayat perawatan lengkap dengan data Form RME per kunjungan.\n\nGunakan `detail=true` (default) agar modul Form RME — bila aktif dan berlisensi — melengkapi respons lewat hook `pasien.riwayat_perawatan_api`:\n- `data.summary.total_rme_terisi`: jumlah formulir RME terisi seluruh kunjungan.\n- `rme_count`, `rme_forms[]`, `url_lembar_kerja` pada setiap elemen `data.reg_periksa[]`.\n\nField tiap `rme_forms[]`: `id`, `kode`, `nama`, `kategori`, `fill_count`, `is_voided`, `void_title`, `revision_count`, `revision_title`, `has_tte`, `is_tte_outdated`, `url_form`, `url_cetak`, `url_cetak_pdf`.\n\nDengan `detail=false`, kunci-kunci tersebut tidak dikirim sehingga bentuk respons lama tetap sama. Contoh respons pada tab Example memakai data kunjungan yang dipersingkat (field registrasi lain tidak ditampilkan)."
+                    },
+                    "response": [
+                        {
+                            "name": "200 - Riwayat perawatan + data Form RME",
+                            "originalRequest": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "X-Api-Key",
+                                        "value": "{{apiKey}}",
+                                        "type": "text"
+                                    },
+                                    {
+                                        "key": "Authorization",
+                                        "value": "Bearer {{token}}",
+                                        "type": "text"
+                                    },
+                                    {
+                                        "key": "X-Username-Permission",
+                                        "value": "{{username_permission}}",
+                                        "type": "text"
+                                    },
+                                    {
+                                        "key": "X-Password-Permission",
+                                        "value": "{{password_permission}}",
+                                        "type": "text"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/admin/api/pasien/riwayatperawatan/{{no_rkm_medis}}?no_rawat={{no_rawat}}&detail=true",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "admin",
+                                        "api",
+                                        "pasien",
+                                        "riwayatperawatan",
+                                        "{{no_rkm_medis}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "no_rawat",
+                                            "value": "{{no_rawat}}"
+                                        },
+                                        {
+                                            "key": "detail",
+                                            "value": "true"
+                                        }
+                                    ]
+                                }
+                            },
+                            "status": "OK",
+                            "code": 200,
+                            "_postman_previewlanguage": "json",
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json; charset=utf-8"
+                                }
+                            ],
+                            "cookie": [],
+                            "body": "{\n    \"status\": \"success\",\n    \"data\": {\n        \"settings\": {\n            \"nama_instansi\": \"mLITE Indonesia\",\n            \"kota\": \"Barabai\",\n            \"propinsi\": \"Kalimantan Selatan\"\n        },\n        \"pasien\": {\n            \"no_rkm_medis\": \"000001\",\n            \"nm_pasien\": \"Pasien Uji\",\n            \"jk\": \"L\",\n            \"tgl_lahir\": \"1990-01-01\",\n            \"umur\": \"35\"\n        },\n        \"summary\": {\n            \"total_rme_terisi\": 2\n        },\n        \"reg_periksa\": [\n            {\n                \"no_rawat\": \"2026/11/29/000001\",\n                \"tgl_registrasi\": \"2026-11-29\",\n                \"jam_reg\": \"09:15:00\",\n                \"nm_poli\": \"Gigi dan Mulut\",\n                \"nm_dokter\": \"drg. Contoh\",\n                \"status_lanjut\": \"Ralan\",\n                \"rme_count\": 2,\n                \"rme_forms\": [\n                    {\n                        \"id\": 12,\n                        \"kode\": \"RJ03\",\n                        \"nama\": \"RM.RJ 03 - Asesmen Keperawatan / Asuhan Kesehatan Gigi dan Mulut Rawat Jalan\",\n                        \"kategori\": \"Rajal\",\n                        \"fill_count\": 1,\n                        \"is_voided\": false,\n                        \"void_title\": \"\",\n                        \"revision_count\": 1,\n                        \"revision_title\": \"Sudah dikoreksi 1x - terakhir 29-11-2026 10:05 oleh Perawat Uji\",\n                        \"has_tte\": true,\n                        \"is_tte_outdated\": false,\n                        \"url_form\": \"https://mlite.contoh.id/admin/rme_pro/rj03form?t={{token}}&id=12&no_rawat=2026%2F11%2F29%2F000001\",\n                        \"url_cetak\": \"https://mlite.contoh.id/admin/rme_pro/rj03cetak?t={{token}}&id=12&no_rawat=2026%2F11%2F29%2F000001\",\n                        \"url_cetak_pdf\": \"https://mlite.contoh.id/admin/rme_pro/rj03cetak?t={{token}}&id=12&no_rawat=2026%2F11%2F29%2F000001&pdf=1\"\n                    },\n                    {\n                        \"id\": 27,\n                        \"kode\": \"RJ04\",\n                        \"nama\": \"RM.RJ 04 - Asesmen Medis Gigi Rawat Jalan\",\n                        \"kategori\": \"Rajal\",\n                        \"fill_count\": 2,\n                        \"is_voided\": true,\n                        \"void_title\": \"Dibatalkan: salah pilih kunjungan\",\n                        \"revision_count\": 0,\n                        \"revision_title\": \"\",\n                        \"has_tte\": false,\n                        \"is_tte_outdated\": false,\n                        \"url_form\": \"https://mlite.contoh.id/admin/rme_pro/rj04form?t={{token}}&id=27&no_rawat=2026%2F11%2F29%2F000001\",\n                        \"url_cetak\": \"https://mlite.contoh.id/admin/rme_pro/rj04cetak?t={{token}}&id=27&no_rawat=2026%2F11%2F29%2F000001\",\n                        \"url_cetak_pdf\": \"https://mlite.contoh.id/admin/rme_pro/rj04cetak?t={{token}}&id=27&no_rawat=2026%2F11%2F29%2F000001&pdf=1\"\n                    }\n                ],\n                \"url_lembar_kerja\": \"https://mlite.contoh.id/admin/rme_pro/pasien?t={{token}}&no_rawat=2026%2F11%2F29%2F000001\"\n            }\n        ]\n    }\n}"
+                        }
+                    ]
+                },
+                {
                     "name": "Create Pasien",
                     "request": {
                         "method": "POST",

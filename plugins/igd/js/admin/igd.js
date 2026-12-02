@@ -760,6 +760,21 @@ $("#form_soap").on("click",".assesment", function(event){
   return false;
 });
 
+// Aksi form klinis tambahan disediakan modul lewat hook event (window.mliteFormHooks)
+function openFormHook(hook, no_rawat) {
+  var template = (window.mliteFormHooks || {})[hook];
+  if (!template || !no_rawat) {
+    return false;
+  }
+  window.open(template.replace('__NO_RAWAT__', encodeURIComponent(no_rawat)), '_blank');
+  return false;
+}
+
+$("#form_soap").on("click", "[data-form-hook]", function (event) {
+  event.preventDefault();
+  return openFormHook($(this).attr('data-form-hook'), $('input:text[name=no_rawat]').val());
+});
+
 // Handler untuk assessment di display juga
 $("#display").on("click",".assesment", function(event){
   var baseURL = mlite.url + '/' + mlite.admin;

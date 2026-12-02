@@ -2621,12 +2621,29 @@ CREATE TABLE `mlite_notifications` (
 CREATE TABLE `mlite_odontogram` (
   `id` int NOT NULL AUTO_INCREMENT,
   `no_rkm_medis` text NOT NULL,
+  `no_rawat` varchar(17) DEFAULT NULL,
   `pemeriksaan` text,
   `kondisi` text,
   `catatan` text,
   `id_user` text NOT NULL,
   `tgl_input` text NOT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `no_rawat` (`no_rawat`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;
+
+
+CREATE TABLE `mlite_peta_mukosa_rongga_mulut` (
+  `no_rawat` varchar(17) NOT NULL,
+  `tanggal` datetime NOT NULL,
+  `kelainan` text,
+  `gambar` text,
+  `catatan` text,
+  `regio` text,
+  `nip` varchar(20) NOT NULL,
+  PRIMARY KEY (`no_rawat`),
+  KEY `nip` (`nip`),
+  CONSTRAINT `mlite_peta_mukosa_rongga_mulut_ibfk_1` FOREIGN KEY (`no_rawat`) REFERENCES `reg_periksa` (`no_rawat`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `mlite_peta_mukosa_rongga_mulut_ibfk_2` FOREIGN KEY (`nip`) REFERENCES `petugas` (`nip`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;
 
 
@@ -3149,7 +3166,7 @@ INSERT INTO `mlite_settings` VALUES ("1","settings","logo","uploads/settings/log
 ("31","settings","admin_mode","complex"),
 ("32","settings","input_kasir","tidak"),
 ("33","settings","editor","wysiwyg"),
-("34","settings","version","6.4.3"),
+("34","settings","version","6.4.6"),
 ("35","settings","update_check",""),
 ("36","settings","update_changelog",""),
 ("37","settings","update_version","0"),
@@ -5564,6 +5581,636 @@ CREATE TABLE `utd_stok_darah` (
   KEY `kode_komponen` (`kode_komponen`),
   CONSTRAINT `utd_stok_darah_ibfk_1` FOREIGN KEY (`kode_komponen`) REFERENCES `utd_komponen_darah` (`kode`) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;
+
+
+-- ============================================================
+-- MODUL REKAM MEDIS PRO (rme_pro 2.0)
+-- Sumber: plugins/rme_pro/migration.sql
+-- Katalog form RME (mlite_rme_form / mlite_rme_unit_form).
+-- Tabel formulir mlite_rme_* dibuat oleh plugins/rme_pro/migration.sql
+-- saat modul diaktifkan.
+-- ============================================================
+-- --------------------------------------------------------
+-- Katalog form RME
+-- --------------------------------------------------------
+CREATE TABLE `mlite_rme_form` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `kode_form` varchar(50) NOT NULL,
+  `nama_form` varchar(150) NOT NULL,
+  `kategori` varchar(30) NOT NULL DEFAULT 'Bedah',
+  `target_aktor` varchar(100) NOT NULL DEFAULT 'medis,paramedis',
+  `route_manage` varchar(100) NOT NULL,
+  `route_form` varchar(100) NOT NULL,
+  `route_cetak` varchar(100) DEFAULT NULL,
+  `nama_tabel` varchar(100) DEFAULT NULL,
+  `deskripsi` text DEFAULT NULL,
+  `catatan` text DEFAULT NULL,
+  `status` varchar(10) DEFAULT '1',
+  `urutan` int(11) DEFAULT '0',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `kode_form` (`kode_form`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+
+
+CREATE TABLE `mlite_rme_unit_form` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `kd_poli` varchar(20) NOT NULL,
+  `form_id` int(11) NOT NULL,
+  `status` varchar(10) DEFAULT '1',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `poli_form` (`kd_poli`,`form_id`),
+  KEY `form_id` (`form_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `status`, `urutan`)
+SELECT "RJ02", "RM.RJ 02 - Formulir Persetujuan Umum (General Consent)", "Rajal", "pasien,medis,paramedis,rekammedis", "persetujuanumummanage", "persetujuanumumform", "persetujuanumumcetak", "mlite_rme_persetujuan_umum", "Formulir Persetujuan Umum (General Consent) 3 halaman sesuai RM.RJ - 02", "1", 28 FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RJ02");
+
+UPDATE `mlite_rme_form`
+SET `nama_form` = 'Lampiran - Early Warning System (EWS) Dewasa',
+    `deskripsi` = 'Formulir Pemantauan EWS Pasien Dewasa (RM RI 08)'
+WHERE `kode_form` = 'L_EWS';
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `status`, `urutan`)
+SELECT "L_EWS_ANAK", "Lampiran - Early Warning System (EWS) Anak", "Ranap", "paramedis", "ewsanakmanage", "ewsanakform", "ewsanakcetak", "mlite_rme_lampiran_ews_anak", "Formulir Pemantauan EWS Pasien Anak (RM RI 08A)", "1", 60 FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_EWS_ANAK");
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "RANAP", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form = "L_EWS_ANAK"
+  AND NOT EXISTS (
+    SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "RANAP" AND u.form_id = f.id
+  );
+
+
+
+-- ------------------------------------------------------------
+-- Tabel formulir RME yang belum ada di migrasi awal
+-- ------------------------------------------------------------
+
+-- ============================================================
+-- Katalog lengkap Form RME (84 formulir) + pemetaan unit
+-- Semua perintah idempoten: baris yang sudah ada dilewati.
+-- ============================================================
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "ANS1", "ANS1 - Informasi Tindakan Pembiusan", "Bedah", "medis,paramedis,radiologi", "ans1manage", "ans1form", "ans1cetak", "mlite_rme_ans1_tindakan_pembiusan", NULL, NULL, "1", "1" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "ANS1");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "ANS2", "ANS2 - Persetujuan Tindakan Pembiusan", "Bedah", "pasien,medis", "ans2manage", "ans2form", "ans2cetak", "mlite_rme_ans2_persetujuan_pembiusan", NULL, NULL, "1", "2" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "ANS2");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "ANS3", "ANS3 - Assesmen Prasedasi / Anestesi", "Bedah", "medis,paramedis", "ans3manage", "ans3form", "ans3cetak", "mlite_rme_ans3_assesmen_prasedasi_anestesi", NULL, NULL, "1", "3" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "ANS3");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "ANS4", "ANS4 - Rencana Anestesi", "Bedah", "medis", "ans4manage", "ans4form", "ans4cetak", "mlite_rme_ans4_rencana_anestesi", NULL, NULL, "1", "4" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "ANS4");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "ANS6", "ANS6 - Status Post Anestesi", "Bedah", "medis", "ans6manage", "ans6form", "ans6cetak", "mlite_rme_ans6_status_post_anestesi", NULL, NULL, "1", "5" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "ANS6");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "ANS7", "ANS7 - Serah Terima Pasien Pasca Operasi", "Bedah", "paramedis", "ans7manage", "ans7form", "ans7cetak", "mlite_rme_ans7_serah_terima", NULL, NULL, "1", "6" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "ANS7");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "BM1", "BM1 - Informasi Tindakan Medik Pembedahan", "Bedah", "pasien,medis", "bm1manage", "bm1form", "bm1cetak", "mlite_rme_bm1_informasi_tindakan", NULL, NULL, "1", "7" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "BM1");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "BM2", "BM2 - Persetujuan / Penolakan Tindakan", "Bedah", "pasien,medis", "bm2manage", "bm2form", "bm2cetak", "mlite_rme_bm2_persetujuan_tindakan", NULL, NULL, "1", "8" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "BM2");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "BM4", "BM4 - Laporan Pembedahan Anestesi", "Bedah", "medis", "bm4manage", "bm4form", "bm4cetak", "mlite_rme_bm4_laporan_pembedahan", NULL, NULL, "1", "9" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "BM4");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "BMI1", "BMI1 - Persetujuan Tindakan Kedokteran (Anestesi Lokal)", "Bedah", "pasien,medis", "bmi1manage", "bmi1form", "bmi1cetak", "mlite_rme_bmi1_persetujuan_anestesi_lokal", NULL, NULL, "1", "10" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "BMI1");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "BMI4", "BMI4 - Formulir Pemeriksaan Pra Anestesi Lokal", "Bedah", "medis", "bmi4manage", "bmi4form", "bmi4cetak", "mlite_rme_bmi4_pra_anestesi_lokal", NULL, NULL, "1", "11" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "BMI4");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "BMI5", "BMI5 - Laporan Bedah Minor", "Bedah", "medis", "bmi5manage", "bmi5form", "bmi5cetak", "mlite_rme_bmi5_bedah_minor", NULL, NULL, "1", "12" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "BMI5");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "APS", "Lampiran - Surat Pernyataan Pulang APS", "Ranap,Bedah", "pasien,medis", "pulangapsmanage", "pulangapsform", "pulangapscetak", "mlite_rme_surat_pulang_aps", NULL, NULL, "1", "13" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "APS");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RI01B", "RM.RI 01B - Hak dan Kewajiban Pasien", "UGD,Rajal,Ranap,Bedah", "pasien,medis", "ri01bmanage", "ri01bform", "ri01bcetak", "mlite_rme_ri01b_hak_kewajiban_pasien", NULL, NULL, "1", "14" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RI01B");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RI02", "RM.RI 02 - Ringkasan Masuk dan Keluar", "Ranap", "medis,paramedis", "ri02manage", "ri02form", "ri02cetak", "mlite_rme_ri02_ringkasan", NULL, NULL, "1", "15" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RI02");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RI03", "RM.RI 03 - Serah Terima Pasien Antar Ruangan", "Ranap", "paramedis", "ri03manage", "ri03form", "ri03cetak", "mlite_rme_ri03_serah_terima", NULL, NULL, "1", "16" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RI03");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RI04", "RM.RI 04 - Transfer Pasien Internal", "Ranap", "paramedis", "ri04manage", "ri04form", "ri04cetak", "mlite_rme_ri04_transfer_internal", NULL, NULL, "1", "17" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RI04");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RI09", "RM.RI 09 - Form Asesmen Status Fungsional", "Ranap", "paramedis", "ri09manage", "ri09form", "ri09cetak", "mlite_rme_ri09_status_fungsional", NULL, NULL, "1", "18" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RI09");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RI11B", "RM.RI 11B - Formulir Pemberian Makan Pasien", "Ranap", "paramedis", "ri11bmanage", "ri11bform", "ri11bcetak", "mlite_rme_ri11b_pemberian_makan", NULL, NULL, "1", "19" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RI11B");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RI14", "RM.RI 14 - Rekonsiliasi Obat", "Ranap", "apoteker,paramedis,medis", "ri14manage", "ri14form", "ri14cetak", "mlite_rme_ri14_rekonsiliasi_obat", NULL, NULL, "1", "20" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RI14");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RI15", "RM.RI 15 - Formulir Instruksi Medis", "Ranap", "medis", "ri15manage", "ri15form", "ri15cetak", "mlite_rme_ri15_instruksi_medis", NULL, NULL, "1", "21" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RI15");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RI15A", "RM.RI 15A - Daftar Instruksi Medis Farmakologi", "Ranap", "medis,apoteker,paramedis", "ri15amanage", "ri15aform", "ri15acetak", "mlite_rme_ri15a_instruksi_medis_farmakologi", NULL, NULL, "1", "22" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RI15A");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RI15B", "RM.RI 15B - Jadwal Pemberian Obat (R)", "Ranap", "paramedis,apoteker", "ri15bmanage", "ri15bform", "ri15bcetak", "mlite_rme_ri15b_jadwal_obat", NULL, NULL, "1", "23" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RI15B");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RI18", "RM.RI 18 - Lembar Edukasi Pasien", "Ranap", "medis,paramedis,apoteker,pasien", "ri18manage", "ri18form", "ri18cetak", "mlite_rme_ri18_edukasi_pasien", NULL, NULL, "1", "24" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RI18");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RI19", "RM.RI 19 - Perencanaan Pulang Pasien (Discharge Planning)", "Ranap", "paramedis", "ri19manage", "ri19form", "ri19cetak", "mlite_rme_ri19_discharge_planning", NULL, NULL, "1", "25" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RI19");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RI20", "RM.RI 20 - Resume Pasien Pulang (RI) (R)", "Ranap", "medis", "ri20manage", "ri20form", "ri20cetak", "mlite_rme_ri20_resume_pulang", NULL, NULL, "1", "26" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RI20");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "AMU", "Lampiran - Asesmen Medis Umum IRNA", "Ranap", "medis", "amumanage", "amuform", "amucetak", "mlite_rme_asesmen_medis_umum_irna", NULL, NULL, "1", "27" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "AMU");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RJ02", "RM.RJ 02 - Formulir Persetujuan Umum (General Consent)", "Rajal", "pasien,medis,paramedis,rekammedis", "persetujuanumummanage", "persetujuanumumform", "persetujuanumumcetak", "mlite_rme_persetujuan_umum", "Formulir Persetujuan Umum (General Consent) 3 halaman sesuai RM.RJ - 02", NULL, "1", "28" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RJ02");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "AKGMU", "RM.GD 4 - Asesmen Keperawatan Gigi & Mulut UGD", "UGD", "paramedis", "akgmumanage", "akgmuform", "akgmucetak", "mlite_rme_asesmen_keperawatan_gigi_ugd", NULL, NULL, "1", "28" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "AKGMU");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RJ02A", "RM.RJ 02A - Hak dan Kewajiban Pasien", "UGD,Rajal,Ranap,Bedah", "pasien,medis", "rj02amanage", "rj02aform", "rj02acetak", "mlite_rme_rj02a_hak_kewajiban", NULL, NULL, "1", "29" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RJ02A");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RJ03", "RM.RJ 03 - Asesmen Keperawatan / Asuhan Kesehatan Gigi dan Mulut Rawat Jalan", "Rajal", "paramedis,medis", "rj03manage", "rj03form", "rj03cetak", "mlite_rme_rj03_asesmen_keperawatan_gigi", "Formulir Asesmen Keperawatan / Asuhan Kesehatan Gigi dan Mulut Rawat Jalan (RSGM/Ed-Rev/02/2023)", "Form resmi RSGM RM.RJ - 03 dengan TTE DPJP, Perawat/Terapis Oral Diagnosa, dan Perawat/Terapis Gigi dan Mulut", "1", "30" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RJ03");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RJ04", "RM.RJ 04 - Asesmen Medis Gigi Rawat Jalan", "Rajal", "medis", "rj04manage", "rj04form", "rj04cetak", "mlite_rme_rj04_asesmen_medis_gigi", "Formulir Asesmen Medis Gigi Rawat Jalan (RSGM/Ed-Rev/02/2023)", "Form resmi RSGM RM.RJ - 04 dilengkapi diagram ekstraoral bernomor 1-10, intraoral K-File No.10, diagnosis sementara/poli tujuan Oral Diagnosa, serta TTE Dokter Poliklinik Oral Diagnosa & DPJP", "1", "31" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RJ04");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RJ07", "RM.RJ 07 - Asesmen Ulang Nyeri", "Rajal", "paramedis", "rj07manage", "rj07form", "rj07cetak", "mlite_rme_rj07_asesmen_ulang_nyeri", NULL, NULL, "1", "32" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RJ07");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RJ10", "RM.RJ 10 - Lembar Edukasi Pasien", "Rajal", "medis,paramedis,apoteker,pasien", "rj10manage", "rj10form", "rj10cetak", "mlite_rme_rj10_edukasi_terintegrasi", NULL, NULL, "1", "33" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RJ10");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "EDUKASI", "RM.RJ-10 - Edukasi Pasien & Keluarga Terintegrasi", "Rajal", "medis,paramedis,apoteker,laboratorium,radiologi,pasien", "edukasimanage", "edukasipasienterform", "edukasipasientercetak", "mlite_rme_edukasi_pasien_terintegrasi", NULL, NULL, "1", "34" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "EDUKASI");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_INFUS", "Lampiran - Pemantauan Cairan Infus", "Ranap", "paramedis", "cairaninfusmanage", "cairaninfusform", "cairaninfuscetak", "mlite_rme_lampiran_cairan_infus", NULL, NULL, "1", "34" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_INFUS");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RJ11", "RM.RJ 11 - Pemberian Informasi", "Rajal", "medis,paramedis", "rj11manage", "rj11form", "rj11cetak", "mlite_rme_rj11_pemberian_informasi", NULL, NULL, "1", "35" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RJ11");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_MPPA", "Lampiran - Form A Manajer Pelayanan Pasien (MPP)", "Ranap", "paramedis", "formamppmanage", "formamppform", "formamppcetak", "mlite_rme_lampiran_form_a_mpp", NULL, NULL, "1", "35" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_MPPA");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_MPPB", "Lampiran - Form B Catatan Implementasi MPP", "Ranap", "paramedis", "formbmppmanage", "formbmppform", "formbmppcetak", "mlite_rme_lampiran_form_b_mpp", NULL, NULL, "1", "36" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_MPPB");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_FUNGSI", "Lampiran - Form Asesmen Ulang Status Fungsional", "Ranap", "paramedis", "statusfungsionalulangmanage", "statusfungsionalulangform", "statusfungsionalulangcetak", "mlite_rme_lampiran_asesmen_ulang_status_fungsional", NULL, NULL, "1", "37" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_FUNGSI");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_NYERI", "Lampiran - Intervensi & Pengkajian Ulang Nyeri", "Ranap", "paramedis", "intervensinyerimanage", "intervensinyeriform", "intervensinyericetak", "mlite_rme_lampiran_intervensi_pengkajian_nyeri", NULL, NULL, "1", "38" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_NYERI");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_PRIVASI", "Lampiran - Identifikasi Kebutuhan Privasi Pasien", "Ranap", "pasien,medis", "kebutuhanprivasimanage", "kebutuhanprivasiform", "kebutuhanprivasicetak", "mlite_rme_lampiran_kebutuhan_privasi_pasien", NULL, NULL, "1", "39" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_PRIVASI");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_TINGGAL", "Lampiran - Meninggalkan RS Periode Tertentu", "Ranap", "pasien,medis", "meninggalkanrsmanage", "meninggalkanrsform", "meninggalkanrscetak", "mlite_rme_lampiran_meninggalkan_rs_tertentu", NULL, NULL, "1", "40" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_TINGGAL");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_HENTI", "Lampiran - Formulir Penghentian Pengobatan", "Ranap", "pasien,medis", "penghentianpengobatanmanage", "penghentianpengobatanform", "penghentianpengobatancetak", "mlite_rme_lampiran_penghentian_pengobatan", NULL, NULL, "1", "41" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_HENTI");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_PRMRJ", "Lampiran - Profil Ringkas Medis Rawat Jalan (PRMRJ)", "Rajal", "medis", "prmrjmanage", "prmrjform", "prmrjcetak", "mlite_rme_lampiran_profil_ringkas_medis_rajal", NULL, NULL, "1", "42" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_PRMRJ");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_SKRINING", "Lampiran - Formulir Skrining dari Luar RS", "Ranap", "paramedis", "skriningluarrsmanage", "skriningluarrsform", "skriningluarrscetak", "mlite_rme_lampiran_skrining_luar_rs", NULL, NULL, "1", "43" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_SKRINING");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_STABIL", "Lampiran - Stabilisasi Pasien Sebelum Transfer", "Ranap", "paramedis", "stabilisasipasienmanage", "stabilisasipasienform", "stabilisasipasiencetak", "mlite_rme_lampiran_stabilisasi_pasien", NULL, NULL, "1", "44" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_STABIL");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_2OPINION", "Lampiran - Surat Permintaan Second Opinion", "Ranap", "pasien,medis", "secondopinionmanage", "secondopinionform", "secondopinioncetak", "mlite_rme_lampiran_permintaan_second_opinion", NULL, NULL, "1", "45" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_2OPINION");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_PHLEBITIS", "Lampiran - Penilaian Kejadian Phlebitis", "Ranap", "paramedis", "penilaianphlebitismanage", "penilaianphlebitisform", "penilaianphlebitiscetak", "mlite_rme_lampiran_penilaian_kejadian_phlebitis", NULL, NULL, "1", "46" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_PHLEBITIS");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_ROHANI", "Lampiran - Permintaan Pelayanan Kerohanian", "Ranap", "pasien,medis", "pelayanankerohanianmanage", "pelayanankerohanianform", "pelayanankerohanicetak", "mlite_rme_lampiran_permintaan_pelayanan_kerohanian", NULL, NULL, "1", "47" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_ROHANI");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_KATETER", "Lampiran - Monitoring Pasien Kateter Urine", "Ranap", "paramedis", "monitoringkateterurinmanage", "monitoringkateterurinform", "monitoringkateterurincetak", "mlite_rme_lampiran_monitoring_pasien_kateter_urin", NULL, NULL, "1", "48" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_KATETER");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_KONSUL", "Lampiran - Konsultasi Internal", "Ranap", "medis", "konsultasiinternalmanage", "konsultasiinternalform", "konsultasiinternalcetak", "mlite_rme_lampiran_konsultasi_internal", NULL, NULL, "1", "49" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_KONSUL");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_TRANSFER", "Lampiran - Monitoring Pasien Selama Transfer", "Ranap", "paramedis", "monitoringpasienselamatransfermanage", "monitoringpasienselamatransferform", "monitoringpasienselamatransfercetak", "mlite_rme_lampiran_monitoring_pasien_selama_transfer", NULL, NULL, "1", "50" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_TRANSFER");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_DEKUBITUS", "Lampiran - Penilaian Dekubitus", "Ranap", "paramedis", "penilaiandekubitusmanage", "penilaiandekubitusform", "penilaiandekubituscetak", "mlite_rme_lampiran_penilaian_dekubitus", NULL, NULL, "1", "51" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_DEKUBITUS");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_ILO", "Lampiran - Penilaian Kejadian Infeksi Luka Operasi (ILO)", "Ranap", "paramedis", "penilaianilomanage", "penilaianiloform", "penilaianilocetak", "mlite_rme_lampiran_penilaian_kejadian_ilo", NULL, NULL, "1", "52" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_ILO");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_ISK", "Lampiran - Penilaian Kejadian Infeksi Saluran Kemih (ISK)", "Ranap", "paramedis", "penilaianiskmanage", "penilaianiskform", "penilaianiskcetak", "mlite_rme_lampiran_penilaian_kejadian_isk", NULL, NULL, "1", "53" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_ISK");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_MENUNGGU", "Lampiran - Surat Pernyataan Bersedia Menunggu", "Ranap", "pasien,medis", "bersediamenunggumanage", "bersediamenungguform", "bersediamenunggucetak", "mlite_rme_lampiran_surat_pernyataan_bersedia_menunggu", NULL, NULL, "1", "54" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_MENUNGGU");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_TUNDA", "Lampiran - Informasi Penundaan dan Kelambatan Pelayanan", "Ranap", "pasien,medis", "penundaankelambatanmanage", "penundaankelambatanform", "penundaankelambatancetak", "mlite_rme_lampiran_penundaan_kelambatan_pelayanan", NULL, NULL, "1", "55" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_TUNDA");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_SEJUHIV", "Lampiran - Persetujuan Untuk Testing HIV", "Ranap", "laboratorium,medis,paramedis,pasien", "persetujuantestinghivmanage", "persetujuantestinghivform", "persetujuantestinghivcetak", "mlite_rme_lampiran_persetujuan_testing_hiv", NULL, NULL, "1", "56" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_SEJUHIV");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_VCT", "Lampiran - VCT Pra Testing HIV", "Ranap", "laboratorium,medis,paramedis,pasien", "vctpratestinghivmanage", "vctpratestinghivform", "vctpratestinghivcetak", "mlite_rme_lampiran_vct_pra_testing_hiv", NULL, NULL, "1", "57" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_VCT");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_RAD", "Lampiran - Persetujuan Prosedur Tindakan Radiologi", "Rajal", "radiologi,medis,pasien", "persetujuanradiologimanage", "persetujuanradiologiform", "persetujuanradiologicetak", "mlite_rme_lampiran_persetujuan_tindakan_radiologi", NULL, NULL, "1", "58" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_RAD");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_EWS", "Lampiran - Early Warning System (EWS) Dewasa", "Ranap", "paramedis", "ewsmanage", "ewsform", "ewscetak", "mlite_rme_lampiran_ews", "Formulir Pemantauan EWS Pasien Dewasa (RM RI 08)", "", "1", "59" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_EWS");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "L_EWS_ANAK", "Lampiran - Early Warning System (EWS) Anak", "Ranap", "paramedis", "ewsanakmanage", "ewsanakform", "ewsanakcetak", "mlite_rme_lampiran_ews_anak", "Formulir Pemantauan EWS Pasien Anak (RM RI 08A)", NULL, "1", "60" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "L_EWS_ANAK");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "ANS5", "ANS5 - Status Anestesi", "Bedah", "medis", "ans5manage", "ans5form", "ans5cetak", "mlite_rme_ans5_status_anestesi", "Status Rekam Anestesi dan Pemantauan Fisiologis Operasi", NULL, "1", "60" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "ANS5");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "BMI3", "BMI3 - Asesmen Bedah Minor", "Bedah", "medis", "bmi3manage", "bmi3form", "bmi3cetak", "mlite_rme_bmi3_asesmen_bedah_minor", "Asesmen Pra dan Pasca Tindakan Bedah Minor Gigi dan Mulut", NULL, "1", "61" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "BMI3");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "BM3", "BM3 - Asesmen Pra Bedah Mayor", "Bedah", "medis", "bm3manage", "bm3form", "bm3cetak", "mlite_rme_bm3_asesmen_pra_bedah_mayor", "Pengkajian Klinis Pra Bedah Mayor Dokter Spesialis", NULL, "1", "62" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "BM3");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "PENANDAAN", "Penandaan Tepat Lokasi Bedah Mulut", "Bedah", "medis", "penandaanlokasibedahmanage", "penandaanlokasibedahform", "penandaanlokasibedahcetak", "mlite_rme_penandaan_lokasi_bedah_mulut", "Checklist dan Verifikasi Penandaan Tepat Lokasi Gigi & Maksilofasial", NULL, "1", "63" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "PENANDAAN");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "BM5", "BM5 - Checklist Keselamatan Pasien Operasi", "Bedah", "medis,paramedis", "bm5manage", "bm5form", "bm5cetak", "mlite_rme_bm5_checklist_keselamatan_operasi", "Surgical Safety Checklist (Sign In, Time Out, Sign Out)", NULL, "1", "64" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "BM5");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RM.GD 3", "RM.GD 3 - Lembar Triase UGD", "UGD", "paramedis", "rmgd3manage", "rmgd3form", "rmgd3cetak", "mlite_triase_igd", "Lembar Penilaian Triase Unit Gawat Darurat (ATS/ESI)", NULL, "1", "65" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RM.GD 3");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RM.GD 5", "RM.GD 5 - Asesmen Medis Gigi UGD", "UGD", "medis", "rmgd5manage", "rmgd5form", "rmgd5cetak", "mlite_rme_asesmen_medis_gigi_ugd", "Pengkajian Awal Medis Kegawatdaruratan Gigi dan Mulut", NULL, "1", "66" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RM.GD 5");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RM.GD 6", "RM.GD 6 - Asesmen Medis Umum UGD", "UGD", "medis", "rmgd6manage", "rmgd6form", "rmgd6cetak", "mlite_rme_asesmen_medis_umum_ugd", "Pengkajian Awal Medis Kegawatdaruratan Umum Dokter UGD", NULL, "1", "67" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RM.GD 6");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "CPPT", "RM.GD 11 / RM.RI 05 - Catatan Perkembangan Pasien Terintegrasi (CPPT)", "Ranap", "medis,paramedis", "cpptmanage", "cpptform", "cpptcetak", "pemeriksaan_ranap", NULL, NULL, "1", "68" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "CPPT");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RUJUKAN", "Lampiran - Formulir Rujukan Komunikasi Antar RS", "Ranap", "medis,paramedis", "formulirrujukanmanage", "formulirrujukanform", "formulirrujukancetak", "mlite_rme_formulir_rujukan_rs", NULL, NULL, "1", "69" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RUJUKAN");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "GC_RANAP", "RM.RJ 02 - General Consent & Rincian Biaya Rawat Inap", "Ranap", "pasien,medis,paramedis", "generalconsentmanage", "generalconsentform", "generalconsentcetak", "mlite_rme_general_consent_ranap", NULL, NULL, "1", "70" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "GC_RANAP");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "KRITERIA_ICU", "Lampiran - Kriteria Masuk & Keluar Ruang Rawat Intensif (ICU)", "Ranap", "medis", "kriteriaicumanage", "kriteriaicuform", "kriteriaicucetak", "mlite_rme_kriteria_masuk_keluar_icu", NULL, NULL, "1", "71" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "KRITERIA_ICU");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RI04_KEP", "RM.RI 04 - Asesmen Keperawatan Rawat Inap", "Ranap", "paramedis", "rikeperawatanmanage", "rikeperawatanform", "rikeperawatancetak", "mlite_rme_ri04_asesmen_keperawatan_ranap", NULL, NULL, "1", "72" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RI04_KEP");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RI05A", "RM.RI 05A - Asesmen Awal Medis Rawat Inap Gigi & Mulut", "Ranap", "medis", "rimedisgigimanage", "rimedisgigiform", "rimedisgigicetak", "mlite_rme_ri05a_asesmen_medis_ranap_gigi", NULL, NULL, "1", "73" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RI05A");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RI05C", "RM.RI 05C - Lembar Form Konsul / Alih Rawat DPJP", "Ranap", "medis", "ri05cmanage", "ri05cform", "ri05ccetak", "mlite_rme_ri05c_dokter_penanggung_jawab", NULL, NULL, "1", "74" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RI05C");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RI06A", "RM.RI 06A - Asesmen Risiko Jatuh Pasien Dewasa & Geriatri", "Ranap", "paramedis", "jatuhdewasamanage", "jatuhdewasaform", "jatuhdewasacetak", "mlite_rme_ri06a_asesmen_jatuh_dewasa_geriatri", NULL, NULL, "1", "75" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RI06A");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RI07_OBS", "RM.RI 07 - Lembar Observasi Pasien Rawat Inap", "Ranap", "paramedis", "riobservasimanage", "riobservasiform", "riobservasicetak", "mlite_rme_ri07_observasi_pasien", NULL, NULL, "1", "76" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RI07_OBS");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RINGKASAN_KLINIK", "Lampiran - Ringkasan Riwayat Klinik (Evaluasi APS / FKTP)", "Rajal", "medis", "ringkasanriwayatklinikmanage", "ringkasanriwayatklinikform", "ringkasanriwayatklinikcetak", "mlite_rme_ringkasan_riwayat_klinik", NULL, NULL, "1", "77" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RINGKASAN_KLINIK");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "RJ_JATUH_ANAK", "Lampiran - Asesmen Risiko Jatuh & Nyeri Anak", "Rajal", "paramedis", "jatuhanakmanage", "jatuhanakform", "jatuhanakcetak", "mlite_rme_rj_asesmen_jatuh_nyeri_anak", NULL, NULL, "1", "78" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "RJ_JATUH_ANAK");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "PENGANTAR_RANAP", "Lampiran - Surat Pengantar Rawat Inap (Admisi)", "Ranap", "medis", "pengantarranapmanage", "pengantarranapform", "pengantarranapcetak", "mlite_rme_surat_pengantar_ranap", NULL, NULL, "1", "79" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "PENGANTAR_RANAP");
+
+INSERT INTO `mlite_rme_form` (`kode_form`, `nama_form`, `kategori`, `target_aktor`, `route_manage`, `route_form`, `route_cetak`, `nama_tabel`, `deskripsi`, `catatan`, `status`, `urutan`)
+SELECT "JAMINAN_BIAYA", "Lampiran - Surat Pernyataan Jaminan Pembiayaan", "Ranap", "pasien,medis", "jaminanbiayamanage", "jaminanbiayaform", "jaminanbiayacetak", "mlite_rme_surat_pernyataan_jaminan_biaya", NULL, NULL, "1", "80" FROM (SELECT 1) AS `dual_placeholder`
+WHERE NOT EXISTS (SELECT 1 FROM `mlite_rme_form` WHERE `kode_form` = "JAMINAN_BIAYA");
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "GER", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AKGMU", "EDUKASI", "RJ02", "RJ02A", "RJ03", "RJ04", "RJ07", "RJ10", "RJ11")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "GER" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "HCU", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AMU", "CPPT", "RI01B", "RI02", "RI03", "RI04", "RI09", "RI11B", "RI14", "RI15", "RI15A", "RI15B", "RI18", "RI19", "RI20", "RJ02")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "HCU" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "IBM", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("ANS1", "ANS2", "ANS3", "ANS4", "ANS6", "ANS7", "APS", "BM1", "BM2", "BM4", "BMI1", "BMI4", "BMI5", "RJ02", "RJ03", "RJ04")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "IBM" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "IKG", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AKGMU", "EDUKASI", "RJ02", "RJ02A", "RJ03", "RJ04", "RJ07", "RJ10", "RJ11")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "IKG" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "IKGA", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AKGMU", "EDUKASI", "RJ02", "RJ02A", "RJ03", "RJ04", "RJ07", "RJ10", "RJ11")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "IKGA" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "IOM", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AKGMU", "EDUKASI", "RJ02", "RJ02A", "RJ03", "RJ04", "RJ07", "RJ10", "RJ11")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "IOM" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "IORT", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AKGMU", "EDUKASI", "RJ02", "RJ02A", "RJ03", "RJ04", "RJ07", "RJ10", "RJ11")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "IORT" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "IP", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AKGMU", "EDUKASI", "RJ02", "RJ02A", "RJ03", "RJ04", "RJ07", "RJ10", "RJ11")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "IP" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "IPROS", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AKGMU", "EDUKASI", "RJ02", "RJ02A", "RJ03", "RJ04", "RJ07", "RJ10", "RJ11")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "IPROS" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "OD", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AKGMU", "EDUKASI", "RJ02", "RJ02A", "RJ03", "RJ04", "RJ07", "RJ10", "RJ11")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "OD" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "PGU", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AKGMU", "BMI3", "EDUKASI", "PENANDAAN", "RJ02", "RJ02A", "RJ03", "RJ04", "RJ07", "RJ10", "RJ11", "RM.GD 3", "RM.GD 5", "RM.GD 6")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "PGU" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "PSR", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("L_RAD")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "PSR" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "PU", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AKGMU", "EDUKASI", "RJ02", "RJ02A", "RJ03", "RJ04", "RJ07", "RJ10", "RJ11", "RM.GD 3", "RM.GD 5", "RM.GD 6")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "PU" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "RANAP", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AMU", "ANS5", "BM3", "BM5", "BMI3", "CPPT", "L_EWS", "L_EWS_ANAK", "PENANDAAN", "RI01B", "RI02", "RI03", "RI04", "RI09", "RI11B", "RI14", "RI15", "RI15A", "RI15B", "RI18", "RI19", "RI20", "RJ02", "RM.GD 6")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "RANAP" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "SPBM", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("ANS1", "ANS2", "ANS3", "ANS4", "ANS5", "ANS6", "ANS7", "APS", "BM1", "BM2", "BM3", "BM4", "BM5", "BMI1", "BMI3", "BMI4", "BMI5", "PENANDAAN", "RJ02", "RJ03", "RJ04", "RM.GD 5")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "SPBM" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "SPKG", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AKGMU", "EDUKASI", "RJ02", "RJ02A", "RJ03", "RJ04", "RJ07", "RJ10", "RJ11")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "SPKG" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "SPKGA", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AKGMU", "EDUKASI", "RJ02", "RJ02A", "RJ03", "RJ04", "RJ07", "RJ10", "RJ11")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "SPKGA" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "SPOM", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AKGMU", "EDUKASI", "RJ02", "RJ02A", "RJ03", "RJ04", "RJ07", "RJ10", "RJ11")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "SPOM" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "SPORT", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AKGMU", "EDUKASI", "RJ02", "RJ02A", "RJ03", "RJ04", "RJ07", "RJ10", "RJ11")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "SPORT" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "SPPD", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AKGMU", "EDUKASI", "RJ02", "RJ02A", "RJ03", "RJ04", "RJ07", "RJ10", "RJ11")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "SPPD" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "SPPER", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AKGMU", "EDUKASI", "RJ02", "RJ02A", "RJ03", "RJ04", "RJ07", "RJ10", "RJ11")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "SPPER" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "SPPRO", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AKGMU", "EDUKASI", "RJ02", "RJ02A", "RJ03", "RJ04", "RJ07", "RJ10", "RJ11")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "SPPRO" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "UBM", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("ANS1", "ANS2", "ANS3", "ANS4", "ANS5", "ANS6", "ANS7", "APS", "BM1", "BM2", "BM3", "BM4", "BM5", "BMI1", "BMI3", "BMI4", "BMI5", "PENANDAAN", "RJ02")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "UBM" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "UBS", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("ANS1", "ANS2", "ANS3", "ANS4", "ANS5", "ANS6", "ANS7", "APS", "BM1", "BM2", "BM3", "BM4", "BM5", "BMI1", "BMI3", "BMI4", "BMI5", "PENANDAAN", "RJ02")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "UBS" AND u.form_id = f.id);
+
+INSERT INTO `mlite_rme_unit_form` (`kd_poli`, `form_id`, `status`)
+SELECT "UGD", f.id, 1
+FROM `mlite_rme_form` f
+WHERE f.kode_form IN ("AKGMU", "RJ02A", "RJ11", "RM.GD 3", "RM.GD 5", "RM.GD 6")
+  AND NOT EXISTS (SELECT 1 FROM `mlite_rme_unit_form` u WHERE u.kd_poli = "UGD" AND u.form_id = f.id);
+
 
 
 SET foreign_key_checks = 1;

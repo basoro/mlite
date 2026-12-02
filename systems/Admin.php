@@ -91,6 +91,18 @@ class Admin extends Main
         $userAccessList = array_filter(explode(',', $userAccess));
 
         if ($row && ($details = $this->getModuleInfo($name))) {
+            // Modul berbayar hanya berjalan bila tercantum di lisensi.
+            if (!empty($details['requires']) && !\Systems\Lib\License::can($name)) {
+                http_response_code(403);
+                $this->setNotify('failure', "Modul '%s' belum termasuk dalam lisensi Anda.", $name);
+                $this->tpl->set('module', [
+                    'name' => 'Lisensi Diperlukan',
+                    'dir' => $name,
+                    'content' => '<div class="alert alert-danger">Modul <b>' . htmlspecialchars($name) . '</b> memerlukan lisensi aktif. Buka <b>Pengaturan &rarr; Umum &rarr; Status Aplikasi</b> untuk memasukkan token lisensi.</div>',
+                ]);
+                return;
+            }
+
             if (($userAccess === 'all') || in_array($name, $userAccessList, true)) {
                 $anyMethod = 'any'.ucfirst($method);
                 $method = strtolower($_SERVER['REQUEST_METHOD']).ucfirst($method);

@@ -1451,6 +1451,7 @@ class Admin extends AdminModule
       $this->tpl->set('settings', $this->tpl->noParse_array(htmlspecialchars_array($settings)));
       $pasien = $this->db('pasien')->where('no_rkm_medis', $no_rkm_medis)->oneArray();
       echo $this->draw('persetujuan.umum.html', ['pasien' => htmlspecialchars_array($pasien)]);
+      echo \Systems\Lib\Event::render('rawat_inap.persetujuan_umum_link', [$no_rkm_medis]);
       exit();
     }
 

@@ -119,6 +119,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Turn off foreign key checks for import
             $pdo->exec("SET foreign_key_checks = 0;");
 
+            // Tabel formulir RME punya ratusan kolom TEXT sehingga MySQL 5.7 dengan
+            // innodb_strict_mode aktif menolak CREATE TABLE (Row size too large).
+            // Mode longgar dipakai saat impor, sama seperti database pengembangan.
+            try {
+                $pdo->exec("SET SESSION innodb_strict_mode = 0");
+            } catch (Exception $e) {
+                // MariaDB / server tanpa variabel ini: abaikan.
+            }
+
             // Clean up to basic statements
             $sqlContent = preg_replace('/^--.*$/m', '', $sqlContent);
             $sqlContent = preg_replace('/^\/\*.*\*\/$/m', '', $sqlContent);
@@ -212,26 +221,23 @@ function processCreateTable($pdo, $sql)
             $colName = $m[1];
             $def = $m[2];
 
-            $def = preg_replace('/int\(\d+\)/i', 'INTEGER', $def);
-            $def = preg_replace('/tinyint\(\d+\)/i', 'INTEGER', $def);
-            $def = preg_replace('/smallint\(\d+\)/i', 'INTEGER', $def);
-            $def = preg_replace('/bigint\(\d+\)/i', 'INTEGER', $def);
-            $def = preg_replace('/double(\(.*\))?/i', 'REAL', $def);
-            $def = preg_replace('/float(\(.*\))?/i', 'REAL', $def);
-            $def = preg_replace('/decimal(\(.*\))?/i', 'REAL', $def);
-            $def = preg_replace('/varchar\(\d+\)/i', 'TEXT', $def);
-            $def = preg_replace('/char\(\d+\)/i', 'TEXT', $def);
-            $def = preg_replace('/text/i', 'TEXT', $def);
-            $def = preg_replace('/longtext/i', 'TEXT', $def);
-            $def = preg_replace('/mediumtext/i', 'TEXT', $def);
-            $def = preg_replace('/enum\(.*\)/i', 'TEXT', $def);
-            $def = preg_replace('/set\(.*\)/i', 'TEXT', $def);
-            $def = preg_replace('/date/i', 'TEXT', $def);
-            $def = preg_replace('/datetime/i', 'TEXT', $def);
-            $def = preg_replace('/time/i', 'TEXT', $def);
-            $def = preg_replace('/timestamp/i', 'TEXT', $def);
-            $def = preg_replace('/blob/i', 'BLOB', $def);
-            $def = preg_replace('/longblob/i', 'BLOB', $def);
+            // Urutan pola penting: tipe terpanjang lebih dulu (longtext sebelum text,
+            // datetime sebelum date/time) dan memakai batas kata, agar DEFAULT
+            // CURRENT_TIMESTAMP tidak ikut terpotong menjadi CURRENT_TEXTSTAMP.
+            $def = preg_replace('/\b(?:longtext|mediumtext|tinytext|text)\b/i', 'TEXT', $def);
+            $def = preg_replace('/\b(?:var)?char\s*\(\s*\d+\s*\)/i', 'TEXT', $def);
+            // Nilai enum bisa mengandung tanda kurung, mis. 'Pasien Dewasa (18-65 tahun)',
+            // sehingga pola rakus .*\) ikut memotong DEFAULT. Kurung di dalam nilai
+            // ditangani agar konversi berhenti di penutup enum/set yang sebenarnya.
+            $def = preg_replace_callback('/\b(?:enum|set)\s*\((?:[^()]|\([^()]*\))*\)/i', function () {
+                return 'TEXT';
+            }, $def);
+            $def = preg_replace('/\b(?:datetime|timestamp)\b/i', 'TEXT', $def);
+            $def = preg_replace('/\b(?:date|time)\b/i', 'TEXT', $def);
+            $def = preg_replace('/\b(?:tinyint|smallint|mediumint|bigint|int|integer)\b(?:\s*\(\s*\d+\s*\))?/i', 'INTEGER', $def);
+            $def = preg_replace('/\b(?:double|float|decimal|numeric)\b(?:\s*\([^)]*\))?/i', 'REAL', $def);
+            $def = preg_replace('/\b(?:longblob|mediumblob|tinyblob|blob)\b/i', 'BLOB', $def);
+            $def = preg_replace('/\b(?:bool|boolean)\b/i', 'INTEGER', $def);
 
             if (stripos($def, 'AUTO_INCREMENT') !== false) {
                 $def = str_ireplace('AUTO_INCREMENT', '', $def);

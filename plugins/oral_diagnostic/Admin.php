@@ -1270,6 +1270,97 @@ class Admin extends AdminModule
     }
 
 
+  public function getOdontogram($no_rkm_medis)
+  {
+    $no_rawat = isset($_GET['no_rawat']) ? $_GET['no_rawat'] : '';
+    if (!empty($no_rawat) && strpos($no_rawat, '/') === false && strlen($no_rawat) == 14) {
+      $no_rawat = revertNorawat($no_rawat);
+    }
+    $peta_mukosa_gambar = '';
+    if (!empty($no_rawat)) {
+      $peta_mukosa = $this->db('mlite_peta_mukosa_rongga_mulut')->where('no_rawat', $no_rawat)->oneArray();
+      if ($peta_mukosa && !empty($peta_mukosa['gambar'])) {
+        $peta_mukosa_gambar = $peta_mukosa['gambar'];
+      }
+    }
+    if (empty($peta_mukosa_gambar)) {
+      $peta_mukosa_terakhir = $this->db('mlite_peta_mukosa_rongga_mulut')
+        ->join('reg_periksa', 'reg_periksa.no_rawat=mlite_peta_mukosa_rongga_mulut.no_rawat')
+        ->where('reg_periksa.no_rkm_medis', $no_rkm_medis)
+        ->where('mlite_peta_mukosa_rongga_mulut.gambar', '!=', '')
+        ->where('mlite_peta_mukosa_rongga_mulut.gambar', '!=', '{}')
+        ->desc('mlite_peta_mukosa_rongga_mulut.tanggal')
+        ->oneArray();
+      if ($peta_mukosa_terakhir && !empty($peta_mukosa_terakhir['gambar'])) {
+        $peta_mukosa_gambar = $peta_mukosa_terakhir['gambar'];
+      }
+    }
+    echo $this->draw('odontogram.html', [
+      'no_rkm_medis' => $no_rkm_medis,
+      'no_rawat' => $no_rawat,
+      'odontogram' => htmlspecialchars_array($this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->asc('tgl_input')->toArray()),
+      'ohis' => htmlspecialchars_array($this->db('mlite_ohis')->where('no_rkm_medis', $no_rkm_medis)->toArray()),
+      'peta_mukosa_gambar' => $peta_mukosa_gambar
+    ]);
+    exit();
+  }
+
+  public function getOdontogramTampil($no_rkm_medis)
+  {
+    echo $this->draw('odontogram.tampil.html', ['odontogram' => htmlspecialchars_array($this->db('mlite_odontogram')->where('no_rkm_medis', $no_rkm_medis)->toArray())]);
+    exit();
+  }
+
+  public function postOdontogramSave()
+  {
+    $_POST['id_user'] = $this->core->getUserInfo('id');
+    $_POST['tgl_input'] = date('Y-m-d');
+    $query = $this->db('mlite_odontogram')->save($_POST);
+    exit();
+  }
+
+  public function postOdontogramUpdateCatatan()
+  {
+    $data = ['catatan' => isset($_POST['catatan']) ? $_POST['catatan'] : ''];
+    if (!empty($_POST['kondisi_baru'])) {
+      $data['kondisi'] = $_POST['kondisi_baru'];
+    }
+    $query = $this->db('mlite_odontogram')
+      ->where('no_rkm_medis', $_POST['no_rkm_medis'])
+      ->where('pemeriksaan', $_POST['pemeriksaan'])
+      ->where('kondisi', $_POST['kondisi'])
+      ->where('tgl_input', $_POST['tgl_input'])
+      ->save($data);
+    exit();
+  }
+
+  public function postOdontogramDelete()
+  {
+    $query = $this->db('mlite_odontogram')->where('no_rkm_medis', $_POST['no_rkm_medis']);
+
+    if (!empty($_POST['id'])) {
+      $query = $query->where('id', $_POST['id']);
+    } else {
+      $_POST['id_user'] = $this->core->getUserInfo('id');
+      if (!empty($_POST['pemeriksaan'])) {
+        $query = $query->where('pemeriksaan', $_POST['pemeriksaan']);
+      }
+      if (!empty($_POST['kondisi'])) {
+        $query = $query->where('kondisi', $_POST['kondisi']);
+      }
+      if (!empty($_POST['catatan'])) {
+        $query = $query->where('catatan', $_POST['catatan']);
+      }
+      if (!empty($_POST['tgl_input'])) {
+        $query = $query->where('tgl_input', $_POST['tgl_input']);
+      }
+      $query = $query->where('id_user', $_POST['id_user']);
+    }
+
+    $query->delete();
+    exit();
+  }
+
     public function getLokalis()
     {
       echo $this->draw('lokalis.html');
@@ -1282,6 +1373,7 @@ class Admin extends AdminModule
       $this->tpl->set('settings', $this->tpl->noParse_array(htmlspecialchars_array($settings)));
       $pasien = $this->db('pasien')->where('no_rkm_medis', $no_rkm_medis)->oneArray();
       echo $this->draw('persetujuan.umum.html', ['pasien' => htmlspecialchars_array($pasien)]);
+      echo \Systems\Lib\Event::render('oral_diagnostic.persetujuan_umum_link', [$no_rkm_medis]);
       exit();
     }
     

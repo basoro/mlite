@@ -5,6 +5,7 @@ namespace Plugins\Settings;
 use Systems\AdminModule;
 use Systems\Lib\License;
 use Systems\Lib\HttpRequest;
+use Systems\Lib\ModulePackage;
 
 use ZipArchive;
 use RecursiveIteratorIterator;
@@ -23,6 +24,7 @@ class Admin extends AdminModule
         return [
             'Pengaturan'          => 'manage',
             'Umum'          => 'general',
+            'Modul Berbayar' => 'modul',
             'Tema' => 'theme',
             'Pembaruan'          => 'updates',
             'Backup & Restore'   => 'backuprestore',
@@ -33,6 +35,7 @@ class Admin extends AdminModule
     {
       $sub_modules = [
         ['name' => 'Pengaturan Umum', 'url' => url([ADMIN, 'settings', 'general']), 'icon' => 'wrench', 'desc' => 'Pengaturan umum mLITE'],
+        ['name' => 'Modul Berbayar', 'url' => url([ADMIN, 'settings', 'modul']), 'icon' => 'puzzle-piece', 'desc' => 'Katalog modul berbayar dan status pemasangan'],
         ['name' => 'Tema Publik', 'url' => url([ADMIN, 'settings', 'theme']), 'icon' => 'cubes', 'desc' => 'Pengaturan tema tampilan publik'],
         ['name' => 'Pembaruan Sistem', 'url' => url([ADMIN, 'settings', 'updates']), 'icon' => 'cubes', 'desc' => 'Pembaruan sistem'],
         ['name' => 'Backup & Restore', 'url' => url([ADMIN, 'settings', 'backuprestore']), 'icon' => 'database', 'desc' => 'Backup dan restore database'],
@@ -87,6 +90,9 @@ class Admin extends AdminModule
                 break;
             case License::REGISTERED:
                 $settings['license']['name'] = 'Terdaftar';
+                break;
+            case License::EXPIRED:
+                $settings['license']['name'] = 'Kedaluwarsa';
                 break;
             default:
                 $settings['license']['name'] = 'Tidak Valid';
@@ -243,9 +249,11 @@ class Admin extends AdminModule
 
             $verify = License::verify($licenseKey);
             if ($verify != License::REGISTERED) {
-                $this->notify('failure', 'Kode validasi penggunaan tidak sesuai.');
+                $this->notify('failure', 'Token lisensi tidak valid, sudah kedaluwarsa, atau kode validasi tidak sesuai.');
             } else {
-                $this->notify('success', 'Kode validasi penggunaan berhasil diterima.');
+                // Simpan token agar gating modul berbayar langsung berlaku.
+                $this->settings('settings', 'license', $licenseKey);
+                $this->notify('success', 'Lisensi berhasil disimpan.');
             }
         } elseif (isset($_GET['downgrade'])) {
             $this->db('mlite_settings')->where('module', 'settings')->where('field', 'license')->save(['value' => '']);
@@ -774,6 +782,11 @@ class Admin extends AdminModule
             return License::UNREGISTERED;
         }
 
+        // Token bertanda tangan diverifikasi lokal (termasuk masa berlaku).
+        if (License::isToken($md5hash)) {
+            return License::verify($md5hash);
+        }
+
         if ($md5hash == md5($this->settings('settings', 'email'))) {
             return License::REGISTERED;
         }
@@ -1036,6 +1049,559 @@ class Admin extends AdminModule
         } catch (\Exception $e) {
             return ['status' => 'error', 'message' => $e->getMessage()];
         }
+    }
+
+    /**
+     * Halaman katalog modul berbayar. Katalog diambil dari server lisensi,
+     * diverifikasi tanda tangannya, lalu dibandingkan dengan plugin yang
+     * benar-benar ada di direktori plugins/.
+     */
+    public function getModul()
+    {
+        if ($this->core->getUserInfo('role') != 'admin') {
+            $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
+            redirect(url([ADMIN, 'settings', 'manage']));
+        }
+
+        $catalog = $this->_catalog(false);
+        $license = License::payload();
+        $entitled = License::modules();
+        $modules = [];
+
+        foreach ($catalog['modules'] as $module) {
+            $slug = isset($module['slug']) ? (string) $module['slug'] : '';
+
+            if (!preg_match('/^[a-z0-9_]{2,50}$/', $slug)) {
+                continue;
+            }
+
+            $installed = $this->_installedVersion($slug);
+            $latest = isset($module['latest']) ? (string) $module['latest'] : '';
+
+            if ($installed === '') {
+                $status = 'Belum terpasang';
+                $statusClass = 'default';
+            } elseif ($latest !== '' && version_compare($latest, $installed, '>')) {
+                $status = 'Update tersedia';
+                $statusClass = 'warning';
+            } else {
+                $status = 'Terpasang';
+                $statusClass = 'success';
+            }
+
+            $owned = in_array('*', $entitled, true) || in_array($slug, $entitled, true);
+            $pricing = $this->_pricingDisplay($module);
+
+            $modules[] = [
+                'slug' => $slug,
+                'name' => isset($module['name']) && trim((string) $module['name']) !== '' ? (string) $module['name'] : $slug,
+                'installed' => $installed !== '' ? $installed : '-',
+                'latest' => $latest !== '' ? $latest : '-',
+                'status' => $status,
+                'status_class' => $statusClass,
+                'owned_text' => $owned ? 'Termasuk lisensi' : 'Tidak termasuk',
+                'owned_class' => $owned ? 'success' : 'default',
+                'size' => !empty($module['size_bytes']) ? number_format(((int) $module['size_bytes']) / 1024, 0, ',', '.') . ' KB' : '-',
+                'min_core' => isset($module['min_core']) ? (string) $module['min_core'] : '',
+                'requires' => isset($module['requires']) && is_array($module['requires']) ? implode(', ', $module['requires']) : '',
+                'price' => $pricing['monthly'],
+                'price_yearly' => $pricing['yearly'],
+                'price_note' => $pricing['note'],
+                'url_install' => ($owned && $statusClass !== 'success') ? url([ADMIN, 'settings', 'modulinstall', $slug]) : '',
+                'install_label' => $installed === '' ? 'Pasang' : 'Perbarui'
+            ];
+        }
+
+        usort($modules, function ($a, $b) {
+            return strcmp($a['name'], $b['name']);
+        });
+
+        return $this->draw('modul.html', [
+            'modules' => htmlspecialchars_array($modules),
+            'total' => count($modules),
+            'server' => $catalog['server'],
+            'fetched_at' => $catalog['fetched_at'],
+            'signature_ok' => $catalog['signature_ok'],
+            'error' => $catalog['error'],
+            'license_ok' => $license !== null,
+            'license_id' => $license !== null && isset($license['id']) ? $license['id'] : '',
+            'license_exp' => $license !== null && isset($license['exp']) ? date('d-m-Y', (int) $license['exp']) : '',
+            'license_modules' => !empty($entitled) ? implode(', ', $entitled) : '-',
+            'url_refresh' => url([ADMIN, 'settings', 'modul']),
+            'url_general' => url([ADMIN, 'settings', 'general']) . '#status-aplikasi'
+        ]);
+    }
+
+    /**
+     * Format harga modul dari katalog server lisensi. Harga tahunan memakai
+     * nilai `yearly` pada katalog; bila tidak ada, dihitung dari harga
+     * bulanan dikali jumlah bulan bayar (setelah diskon bonus).
+     */
+    private function _pricingDisplay(array $module)
+    {
+        $pricing = isset($module['pricing']) && is_array($module['pricing']) ? $module['pricing'] : [];
+        $monthly = isset($pricing['monthly']) ? (int) $pricing['monthly'] : 0;
+
+        if ($monthly <= 0) {
+            return ['monthly' => '', 'yearly' => '', 'note' => ''];
+        }
+
+        $currency = isset($pricing['currency']) ? strtoupper(trim((string) $pricing['currency'])) : 'IDR';
+        $symbol = $currency === 'IDR' ? 'Rp' : $currency;
+
+        $yearlyMonths = isset($pricing['yearly_months']) ? (int) $pricing['yearly_months'] : 12;
+
+        if ($yearlyMonths < 1) {
+            $yearlyMonths = 12;
+        }
+
+        $bonusMonths = isset($pricing['bonus_months']) ? (int) $pricing['bonus_months'] : 0;
+
+        if ($bonusMonths < 0 || $bonusMonths >= $yearlyMonths) {
+            $bonusMonths = 0;
+        }
+
+        $yearly = isset($pricing['yearly']) ? (int) $pricing['yearly'] : 0;
+
+        if ($yearly <= 0) {
+            $yearly = $monthly * ($yearlyMonths - $bonusMonths);
+        }
+
+        $money = function ($amount) use ($symbol) {
+            return $symbol . ' ' . number_format((float) $amount, 0, ',', '.');
+        };
+
+        return [
+            'monthly' => $money($monthly) . ' / bulan',
+            'yearly' => $money($yearly) . ' / tahun',
+            'note' => $bonusMonths > 0
+                ? 'Diskon ' . $bonusMonths . ' bulan (' . $money($monthly * $bonusMonths) . ')'
+                : ''
+        ];
+    }
+
+    public function postModul()
+    {
+        if ($this->core->getUserInfo('role') != 'admin') {
+            $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
+            redirect(url([ADMIN, 'settings', 'manage']));
+        }
+
+        $catalog = $this->_catalog(true);
+
+        if ($catalog['signature_ok']) {
+            $this->notify('success', 'Katalog dimuat: %d modul, tanda tangan sah.', $catalog['total']);
+        } else {
+            $this->notify('failure', 'Katalog gagal dimuat: %s', $catalog['error'] !== '' ? $catalog['error'] : 'tanda tangan tidak sah');
+        }
+
+        redirect(url([ADMIN, 'settings', 'modul']));
+    }
+
+    /**
+     * Pasang/perbarui satu modul langsung dari panel: aktivasi ke server
+     * lisensi, unduh, verifikasi penuh, lalu ekstrak ke plugins/<slug>.
+     */
+    public function postModulinstall($slug = null)
+    {
+        if ($this->core->getUserInfo('role') != 'admin') {
+            $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
+            redirect(url([ADMIN, 'settings', 'manage']));
+        }
+
+        $slug = strtolower(trim((string) $slug));
+
+        if (!preg_match('/^[a-z0-9_]{2,50}$/', $slug)) {
+            $this->notify('failure', 'Slug modul tidak valid.');
+            redirect(url([ADMIN, 'settings', 'modul']));
+        }
+
+        $license = License::payload();
+
+        if ($license === null) {
+            $this->notify('failure', 'Lisensi belum sah. Tempel token di Pengaturan -> Umum -> Status Aplikasi.');
+            redirect(url([ADMIN, 'settings', 'modul']));
+        }
+
+        if (!License::hasModule($license, $slug)) {
+            $this->notify('failure', 'Modul %s tidak termasuk dalam lisensi.', $slug);
+            redirect(url([ADMIN, 'settings', 'modul']));
+        }
+
+        $release = $this->_latestRelease($slug);
+
+        if ($release === null) {
+            $this->notify('failure', 'Rilis untuk modul %s tidak tersedia pada katalog.', $slug);
+            redirect(url([ADMIN, 'settings', 'modul']));
+        }
+
+        $version = (string) $release['version'];
+        $installed = $this->_installedVersion($slug);
+
+        if ($installed !== '' && !version_compare($version, $installed, '>')) {
+            $this->notify('success', 'Modul %s sudah versi terbaru (%s).', $slug, $installed);
+            redirect(url([ADMIN, 'settings', 'modul']));
+        }
+
+        $token = trim((string) $this->settings('settings', 'license'));
+        $server = $this->_licenseServer();
+        $installId = $this->_licenseInstallId();
+        $activationCode = isset($_POST['activation_code']) ? trim((string) $_POST['activation_code']) : '';
+
+        if ($activationCode !== '' && !preg_match('/^[A-Za-z0-9-]{12,32}$/', $activationCode)) {
+            $this->notify('failure', 'Format kode aktivasi tidak valid (contoh: XXXX-XXXX-XXXX-XXXX).');
+            redirect(url([ADMIN, 'settings', 'modul']));
+        }
+
+        $activation = json_encode([
+            'token' => $token,
+            'code' => $activationCode,
+            'slug' => $slug,
+            'version' => $version,
+            'install_id' => $installId,
+            'domain' => isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : ''
+        ], JSON_UNESCAPED_SLASHES);
+
+        list($code, $body) = $this->_httpPost($server . '/license-api/activate', $activation);
+        $response = json_decode($body, true);
+
+        if ($code !== 200 || !is_array($response) || empty($response['ok']) || empty($response['download_url'])) {
+            $message = is_array($response) && isset($response['error']) ? $response['error'] : 'HTTP ' . $code;
+            $this->notify('failure', 'Aktivasi ditolak: %s', $message);
+            redirect(url([ADMIN, 'settings', 'modul']));
+        }
+
+        if (!hash_equals((string) $release['zip_sha256'], (string) $response['sha256'])) {
+            $this->notify('failure', 'Server mengembalikan hash ZIP yang berbeda dari katalog.');
+            redirect(url([ADMIN, 'settings', 'modul']));
+        }
+
+        $publicKey = $this->_catalogPublicKey();
+
+        if ($publicKey === false) {
+            $this->notify('failure', 'Kunci publik rilis belum diisi (RELEASE_PUBLIC_KEY atau LICENSE_PUBLIC_KEY).');
+            redirect(url([ADMIN, 'settings', 'modul']));
+        }
+
+        $tmp = tempnam(sys_get_temp_dir(), 'mlite-module-');
+
+        try {
+            $this->_download((string) $response['download_url'], $tmp);
+
+            $package = ModulePackage::verify($tmp, [
+                'slug' => $slug,
+                'version' => $version,
+                'zip_sha256' => (string) $release['zip_sha256'],
+                'manifest_sha256' => isset($response['manifest_sha256']) ? (string) $response['manifest_sha256'] : ''
+            ], $publicKey);
+
+            $result = ModulePackage::install($package['files'], $slug, MODULES);
+
+            $this->notify(
+                'success',
+                'Modul %s %s terpasang di %s.%s',
+                $slug,
+                $version,
+                $result['target'],
+                $result['backup'] !== null ? ' Versi lama dicadangkan di ' . $result['backup'] . '.' : ''
+            );
+        } catch (\RuntimeException $e) {
+            $this->notify('failure', 'Pemasangan %s dibatalkan: %s', $slug, $e->getMessage());
+        } catch (\Throwable $e) {
+            $this->notify('failure', 'Pemasangan %s gagal: %s', $slug, $e->getMessage());
+        } finally {
+            @unlink($tmp);
+        }
+
+        redirect(url([ADMIN, 'settings', 'modul']));
+    }
+
+    private function _latestRelease($slug)
+    {
+        $catalog = $this->_catalog(false);
+
+        foreach ($catalog['modules'] as $module) {
+            if (!isset($module['slug']) || (string) $module['slug'] !== $slug) {
+                continue;
+            }
+
+            $releases = isset($module['releases']) && is_array($module['releases']) ? $module['releases'] : [];
+            usort($releases, function ($a, $b) {
+                return version_compare((string) $b['version'], (string) $a['version']);
+            });
+
+            return empty($releases) ? null : $releases[0];
+        }
+
+        return null;
+    }
+
+    private function _licenseInstallId()
+    {
+        $row = $this->db('mlite_settings')->where('module', 'settings')->where('field', 'license_install_id')->oneArray();
+        $id = !empty($row) && isset($row['value']) ? trim((string) $row['value']) : '';
+
+        if ($id !== '') {
+            return $id;
+        }
+
+        $id = substr(hash('sha256', php_uname('n') . '|' . BASE_DIR . '|' . bin2hex(random_bytes(8))), 0, 32);
+
+        if (!empty($row)) {
+            $this->db('mlite_settings')->where('module', 'settings')->where('field', 'license_install_id')->save(['value' => $id]);
+        } else {
+            $this->db('mlite_settings')->save(['module' => 'settings', 'field' => 'license_install_id', 'value' => $id]);
+        }
+
+        return $id;
+    }
+
+    private function _httpPost($url, $body)
+    {
+        if (!function_exists('curl_init')) {
+            return [0, ''];
+        }
+
+        $handle = curl_init($url);
+        curl_setopt_array($handle, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $body,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 20,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_USERAGENT => 'mLITE/' . (defined('MLITE_VERSION') ? MLITE_VERSION : 'license')
+        ]);
+
+        $response = curl_exec($handle);
+        $code = (int) curl_getinfo($handle, CURLINFO_HTTP_CODE);
+        curl_close($handle);
+
+        return [$code, is_string($response) ? $response : ''];
+    }
+
+    private function _download($url, $destination)
+    {
+        $handle = fopen($destination, 'wb');
+
+        if ($handle === false) {
+            throw new \RuntimeException('Tidak dapat menulis berkas sementara.');
+        }
+
+        $curl = curl_init($url);
+        curl_setopt_array($curl, [
+            CURLOPT_FILE => $handle,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 120,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 3,
+            CURLOPT_USERAGENT => 'mLITE/' . (defined('MLITE_VERSION') ? MLITE_VERSION : 'license')
+        ]);
+
+        $ok = curl_exec($curl);
+        $code = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        curl_close($curl);
+        fclose($handle);
+
+        if ($ok === false || $code !== 200) {
+            throw new \RuntimeException('Unduhan gagal (HTTP ' . $code . ').');
+        }
+    }
+
+    /**
+     * Ambil katalog dari cache, atau muat ulang dari server lisensi bila
+     * diminta. Katalog hanya disimpan setelah tanda tangannya sah.
+     */
+    private function _catalog($force = false)
+    {
+        $dir = BASE_DIR . '/tmp/license-catalog';
+        $catalogFile = $dir . '/catalog.json';
+        $metaFile = $dir . '/meta.json';
+
+        $result = [
+            'modules' => [],
+            'total' => 0,
+            'server' => $this->_licenseServer(),
+            'fetched_at' => '',
+            'signature_ok' => false,
+            'error' => ''
+        ];
+
+        if (is_file($catalogFile)) {
+            $doc = json_decode((string) file_get_contents($catalogFile), true);
+            $meta = is_file($metaFile) ? json_decode((string) file_get_contents($metaFile), true) : null;
+
+            if (is_array($doc) && is_array($meta)) {
+                $result['modules'] = isset($doc['modules']) && is_array($doc['modules']) ? $doc['modules'] : [];
+                $result['total'] = count($result['modules']);
+                $result['fetched_at'] = isset($meta['fetched_at']) ? (string) $meta['fetched_at'] : '';
+                $result['signature_ok'] = !empty($meta['signature_ok']);
+                $result['server'] = isset($meta['server']) ? (string) $meta['server'] : $result['server'];
+
+                if (!$force) {
+                    return $result;
+                }
+            }
+        }
+
+        $fetch = $this->_fetchCatalog();
+
+        if (!$fetch['ok']) {
+            $result['error'] = $fetch['error'];
+            return $result;
+        }
+
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0700, true);
+        }
+
+        @file_put_contents($catalogFile, $fetch['body']);
+        @file_put_contents($metaFile, json_encode([
+            'server' => $fetch['server'],
+            'fetched_at' => date('d-m-Y H:i'),
+            'signature_ok' => true
+        ], JSON_UNESCAPED_SLASHES));
+
+        $result['modules'] = isset($fetch['doc']['modules']) && is_array($fetch['doc']['modules']) ? $fetch['doc']['modules'] : [];
+        $result['total'] = count($result['modules']);
+        $result['server'] = $fetch['server'];
+        $result['fetched_at'] = date('d-m-Y H:i');
+        $result['signature_ok'] = true;
+        $result['error'] = '';
+
+        return $result;
+    }
+
+    private function _fetchCatalog()
+    {
+        $server = $this->_licenseServer();
+        $failure = ['ok' => false, 'server' => $server, 'error' => '', 'body' => '', 'doc' => []];
+
+        $key = $this->_catalogPublicKey();
+
+        if ($key === false) {
+            $failure['error'] = 'Kunci publik rilis belum diisi (RELEASE_PUBLIC_KEY atau LICENSE_PUBLIC_KEY).';
+            return $failure;
+        }
+
+        list($code, $body) = $this->_http($server . '/license-api/modules.json');
+
+        if ($code !== 200 || $body === '') {
+            $failure['error'] = 'Katalog tidak dapat diambil dari ' . $server . ' (HTTP ' . $code . ').';
+            return $failure;
+        }
+
+        list($sigCode, $sigBody) = $this->_http($server . '/license-api/modules.json.sig');
+
+        if ($sigCode !== 200 || $sigBody === '') {
+            $failure['error'] = 'Tanda tangan katalog tidak dapat diambil (HTTP ' . $sigCode . ').';
+            return $failure;
+        }
+
+        $signature = base64_decode(trim($sigBody), true);
+        $valid = $signature !== false
+            && strlen($signature) === SODIUM_CRYPTO_SIGN_BYTES
+            && sodium_crypto_sign_verify_detached($signature, $body, $key);
+
+        if (!$valid) {
+            $failure['error'] = 'Tanda tangan katalog tidak sah. Katalog tidak disimpan.';
+            return $failure;
+        }
+
+        $doc = json_decode($body, true);
+
+        if (!is_array($doc) || !isset($doc['format']) || $doc['format'] !== 'mlite-catalog/1') {
+            $failure['error'] = 'Format katalog tidak dikenali.';
+            return $failure;
+        }
+
+        return ['ok' => true, 'server' => $server, 'error' => '', 'body' => $body, 'doc' => $doc];
+    }
+
+    private function _http($url)
+    {
+        if (!function_exists('curl_init')) {
+            return [0, ''];
+        }
+
+        $handle = curl_init($url);
+        curl_setopt_array($handle, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 4,
+            CURLOPT_TIMEOUT => 8,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 2,
+            CURLOPT_USERAGENT => 'mLITE/' . (defined('MLITE_VERSION') ? MLITE_VERSION : 'license')
+        ]);
+
+        $body = curl_exec($handle);
+        $code = (int) curl_getinfo($handle, CURLINFO_HTTP_CODE);
+        curl_close($handle);
+
+        return [$code, is_string($body) ? $body : ''];
+    }
+
+    private function _licenseServer()
+    {
+        $env = function_exists('env') ? env('LICENSE_SERVER_URL') : false;
+
+        if (!is_string($env) || trim($env) === '') {
+            $env = getenv('LICENSE_SERVER_URL');
+        }
+
+        if (is_string($env) && trim($env) !== '') {
+            return rtrim(trim($env), '/');
+        }
+
+        if (defined('LICENSE_SERVER_URL') && LICENSE_SERVER_URL !== '') {
+            return rtrim((string) LICENSE_SERVER_URL, '/');
+        }
+
+        return 'https://mlite.id';
+    }
+
+    private function _catalogPublicKey()
+    {
+        $encoded = '';
+        $env = function_exists('env') ? env('RELEASE_PUBLIC_KEY') : false;
+
+        if (!is_string($env) || trim($env) === '') {
+            $env = getenv('RELEASE_PUBLIC_KEY');
+        }
+
+        if (is_string($env) && trim($env) !== '') {
+            $encoded = trim($env);
+        } elseif (defined('RELEASE_PUBLIC_KEY') && RELEASE_PUBLIC_KEY !== '') {
+            $encoded = RELEASE_PUBLIC_KEY;
+        } elseif (defined('LICENSE_PUBLIC_KEY')) {
+            $encoded = LICENSE_PUBLIC_KEY;
+        }
+
+        $key = base64_decode(trim((string) $encoded), true);
+
+        return ($key !== false && strlen($key) === SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES) ? $key : false;
+    }
+
+    private function _installedVersion($slug)
+    {
+        if (!preg_match('/^[a-z0-9_]{2,50}$/', (string) $slug)) {
+            return '';
+        }
+
+        if (!is_file(MODULES . '/' . $slug . '/Info.php')) {
+            return '';
+        }
+
+        try {
+            $info = $this->core->getModuleInfo($slug);
+        } catch (\Throwable $e) {
+            return '';
+        }
+
+        return is_array($info) && isset($info['version']) ? trim((string) $info['version']) : '';
     }
 
     private function _addHeaderFiles()

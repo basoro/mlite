@@ -111,4 +111,12 @@ define('DEV_MODE', filter_var(env('DEV_MODE', env('DEVMODE', true)), FILTER_VALI
 
 define('JWT_SECRET', 'mlite_secret_key_change_me');
 
+// Public key Ed25519 (base64) untuk memverifikasi token lisensi MLITE1.
+// Kosongkan bila instalasi masih memakai kode validasi lama.
+define('LICENSE_PUBLIC_KEY', env('LICENSE_PUBLIC_KEY') ?: '');
+
+// Hanya untuk server lisensi (plugins/licenserver). Jangan diisi di
+// instalasi pelanggan: kunci privat yang bocor bisa menerbitkan lisensi palsu.
+define('LICENSE_PRIVATE_KEY', env('LICENSE_PRIVATE_KEY') ?: BASE_DIR . '/tmp/license-keys/private.key');
+
 ?>

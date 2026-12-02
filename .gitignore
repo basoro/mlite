@@ -12,8 +12,10 @@ app_amati/
 systems/data/*.sdb
 webapps
 backup/
+docs/medvance*
 plugins/apotek_online
 plugins/simrsp
+plugins/verifikasi_klaim
 # plugins/mini_pacs/*.sh
 # plugins/mini_pacs/*.json
 # plugins/mini_pacs/worklist_monitor.php
@@ -26,6 +28,10 @@ plugins/jasper
 plugins/apam
 plugins/utd/www
 plugins/lisensi
+plugins/licenserver
+plugins/foo
+tools/
+deploy/
 assets/easyui
 plugins/desktop
 plugins/sia
@@ -44,7 +50,6 @@ plugins/utd/view/adonan.html
 websocket
 plugins/website_ausy
 plugins/rsgmgha
-plugins/verifikasi_klaim
 plugins/pasien_galleries
 # plugins/log_antrian_taskid
 
@@ -71,9 +76,11 @@ config.php
 #workerman.php
 composer.lock
 backups
+plugins/klaim_bpjs_satusehat
 themes/atilamedika
 .vercel
 api/
 docker/.env
 mobile-react/node_modules/.package-lock.json
 import_mysql_to_sqlite.py
+convert_mysql_to_sqlite.py

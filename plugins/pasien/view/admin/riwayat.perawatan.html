@@ -76,6 +76,8 @@
 
     <h4 class="m-t-xl">Data Riwayat</h4>
 
+    {?= \Systems\Lib\Event::render('pasien.riwayat_perawatan_summary', [$riwayat['pasien']]) ?}
+
     {loop: $riwayat.reg_periksa}
     <table width="100%" border="1" align="center" cellpadding="3px" cellspacing="0" class="tbl_form">
       <tr class="isi">
@@ -2357,6 +2359,7 @@
       </tr>
       {/if}
     </table>
+    {?= \Systems\Lib\Event::render('pasien.riwayat_perawatan_visit', [$value, $riwayat['pasien']]) ?}
     <br>
     {/loop}
   </div>
