@@ -51,8 +51,9 @@ Dokter/perawat rawat jalan menggunakan modul ini untuk mencatat seluruh proses p
    - Isi form catatan medis ralan (anamnesis, pemeriksaan, tindakan medis).
    - Simpan atau hapus catatan medis.
 
-9. **Odontogram & OHIS**
+9. **Odontogram, Peta Mukosa & OHIS**
    - Untuk pasien poli gigi: isi kondisi gigi pada diagram odontogram.
+   - Tandai kelainan mukosa rongga mulut pada peta mukosa (tersimpan otomatis, lengkap dengan riwayat dan catatan).
    - Catat skor OHIS (Oral Hygiene Index Simplified).
    - Simpan atau hapus data odontogram/OHIS.
 
