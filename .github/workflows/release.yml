@@ -355,6 +355,10 @@ jobs:
     if: needs.build.outputs.skip == 'false'
     runs-on: ubuntu-latest
     steps:
+      # gh butuh konteks repositori git untuk membuat release.
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Unduh artefak paket
         uses: actions/download-artifact@v4
         with:
