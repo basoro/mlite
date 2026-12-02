@@ -77,10 +77,8 @@ jobs:
           echo "skip=false" >> "$GITHUB_OUTPUT"
           echo "tag=${repo_ver}" >> "$GITHUB_OUTPUT"
 
-      - name: Buat tag dan release
+      - name: Tandai versi
         if: steps.version.outputs.skip == 'false'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           TAG="${{ steps.version.outputs.tag }}"
@@ -88,9 +86,48 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git tag "$TAG"
-          git push origin "$TAG"
+          # Idempoten: tag yang sudah ada (mis. push ulang setelah langkah
+          # berikutnya gagal) tidak dibuat ulang.
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "Tag $TAG sudah ada, dilewati."
+          else
+            git tag "$TAG"
+            git push origin "$TAG"
+          fi
+
+      - name: Siapkan paket sumber
+        if: steps.version.outputs.skip == 'false'
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.version.outputs.tag }}"
+          PAKET="${RUNNER_TEMP}/mlite-${TAG}.zip"
+
+          # Prefix mlite-<tag>/ agar sesuai logika ekstraksi di
+          # plugins/settings/Admin.php: is_dir($updateBase.'/mlite-'.$tag).
+          git archive --format=zip --prefix="mlite-${TAG}/" -o "$PAKET" "$TAG"
+
+          if [ ! -s "$PAKET" ]; then
+            echo "::error::Paket $PAKET kosong atau gagal dibuat."
+            exit 1
+          fi
+
+          echo "Paket: $(du -h "$PAKET" | cut -f1), $(unzip -l "$PAKET" | tail -1 | awk '{print $2}') entri"
+
+      # Aset rilis inilah satu-satunya berkas yang punya penghitung unduhan
+      # (assets[].download_count). Arsip "Source code" bawaan GitHub tidak dihitung.
+      - name: Buat release + aset
+        if: steps.version.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.version.outputs.tag }}"
+          PAKET="${RUNNER_TEMP}/mlite-${TAG}.zip"
 
           gh release create "$TAG" \
             --title "v${TAG}" \
-            --generate-notes
+            --generate-notes \
+            "$PAKET"
+
+          gh release view "$TAG" --json assets \
+            --jq '.assets[] | "aset: \(.name) (\(.size / 1024 | floor) KB)"'
