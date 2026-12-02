@@ -40,7 +40,7 @@ $ composer create-project basoro/mlite
 ```
 
 1. Buat folder `uploads`, `tmp/` dan `admin/tmp`. Beberapa server mungkin memerlukan izin tambahan `chmod 777` untuk direktori dan file tersebut.
-2. Sesuaikan pengaturan di .env
+2. Salin `.env.example` menjadi `.env` (`cp .env.example .env`), lalu sesuaikan pengaturan di dalamnya.
 3. Buat database baru di MySQL/MariaDB dan import file `mlite_db.sql`
 4. Buka browser Anda dan navigasikan ke alamat tempat file mLITE berada.
 5. Silahkan login dengan Username: admin dan Password: admin
@@ -56,7 +56,7 @@ $ composer install
 ```
 
 1. Buat folder `uploads`, `tmp/` dan `admin/tmp`. Beberapa server mungkin memerlukan izin tambahan `chmod 777` untuk direktori dan file tersebut.
-2. Sesuaikan pengaturan di .env
+2. Salin `.env.example` menjadi `.env` (`cp .env.example .env`), lalu sesuaikan pengaturan di dalamnya.
 3. Buat database baru di MySQL/MariaDB dan import file `mlite_db.sql` (tambahkan sql-mode = '' pada my.cnf atau jalankan perintah berikut)
 
 ```
@@ -74,7 +74,7 @@ $ sed -i "/user=mysql/a sql-mode = ''" /etc/my.cnf
 $ git clone https://github.com/basoro/mlite.git
 ```
 
-Sesuaikan environment variable di .env seperti port APP dan MySQL dari default ke port yang anda inginkan (atau biarkan defautl saja).
+Salin `docker/.env.example` menjadi `docker/.env` (`cp docker/.env.example docker/.env`), lalu sesuaikan environment variable di dalamnya seperti port APP dan MySQL dari default ke port yang anda inginkan (atau biarkan default saja).
 
 1. Jalankan perintah docker-compose
 

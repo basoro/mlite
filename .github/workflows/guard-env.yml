@@ -1,0 +1,34 @@
+name: Guard .env
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  no-env-file:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Tolak berkas .env yang ter-commit
+        run: |
+          set -euo pipefail
+
+          # .env, .env.local, .env.production, ... kecuali berkas contoh
+          # (.env.example / .env.sample / .env.template) yang memang untuk dibagikan.
+          POLA='(^|/)\.env(\.[A-Za-z0-9_-]+)*$'
+          CONTOH='\.(example|sample|template)$'
+
+          terlarang="$(git ls-files | grep -E "$POLA" | grep -vE "$CONTOH" || true)"
+
+          if [ -n "$terlarang" ]; then
+            echo "::error::Berkas .env tidak boleh di-commit. Keluarkan dari index dengan: git rm --cached <berkas>"
+            echo "$terlarang" | sed 's/^/  - /'
+            exit 1
+          fi
+
+          echo "Tidak ada berkas .env yang ter-commit."
