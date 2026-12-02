@@ -2,7 +2,7 @@
     <div class="col-md-12">
         <div class="panel panel-default">
             <div class="panel-heading">
-                <h3 class="panel-title">Modul Berbayar
+                <h3 class="panel-title">Modul Tambahan
                     <span class="label label-default pull-right">{?=isset_or($total)?} modul</span>
                 </h3>
             </div>
@@ -13,35 +13,33 @@
 
                 {if: $signature_ok}
                 <p class="text-muted">
-                    Katalog dari <code>{?=isset_or($server)?}</code>,
-                    dimuat {?=isset_or($fetched_at)?}.
-                    Tanda tangan <span class="label label-success">SAH</span>
+                    Daftar modul diperbarui {?=isset_or($fetched_at)?}.
                 </p>
                 {else}
                 <div class="alert alert-danger">
-                    Katalog belum tersedia dalam bentuk bertanda tangan. Muat ulang saat
-                    server lisensi dapat dijangkau; data di bawah (bila ada) berasal dari
-                    cache terakhir yang sah.
+                    Daftar modul belum bisa diperbarui. Yang tampil di bawah adalah
+                    data terakhir yang berhasil dimuat. Coba lagi saat koneksi ke
+                    server lisensi tersedia.
                 </div>
                 {/if}
 
                 {if: $license_ok}
                 <p>
-                    <span class="label label-success">Lisensi sah</span>
+                    <span class="label label-success">Lisensi aktif</span>
                     <code>{?=isset_or($license_id)?}</code>
-                    berlaku sampai {?=isset_or($license_exp)?}.
+                    sampai {?=isset_or($license_exp)?}.
                     Modul: {?=isset_or($license_modules)?}
                 </p>
                 {else}
                 <p>
-                    <span class="label label-danger">Lisensi belum sah</span>
-                    Modul berbayar belum dapat dipasang. Tempel token di
+                    <span class="label label-danger">Lisensi belum aktif</span>
+                    Modul tambahan belum bisa dipasang. Isi token lisensi di
                     <a href="{?=isset_or($url_general)?}">Pengaturan &rarr; Umum &rarr; Status Aplikasi</a>.
                 </p>
                 {/if}
 
                 <form method="post" action="{?=isset_or($url_refresh)?}" style="margin-bottom:15px;">
-                    <button type="submit" class="btn btn-primary btn-sm">Muat ulang katalog</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Muat ulang daftar modul</button>
                 </form>
 
                 <div class="table-responsive">
@@ -55,8 +53,8 @@
                                 <th>Harga</th>
                                 <th>Lisensi</th>
                                 <th>Ukuran</th>
-                                <th>Min. core</th>
-                                <th>Dependensi</th>
+                                <th>Min. versi</th>
+                                <th>Butuh modul</th>
                                 <th>Aksi</th>
                             </tr>
                         </thead>
@@ -97,7 +95,7 @@
                             {/loop}
                             {if: $total == 0}
                             <tr>
-                                <td colspan="10" class="text-center text-muted">Belum ada modul pada katalog.</td>
+                                <td colspan="10" class="text-center text-muted">Belum ada modul yang bisa ditampilkan.</td>
                             </tr>
                             {/if}
                         </tbody>
@@ -105,13 +103,15 @@
                 </div>
 
                 <p class="help-block">
-                    Bila tenant Anda memakai kode aktivasi, tempel kode dari server lisensi
-                    (format <code>XXXX-XXXX-XXXX-XXXX</code>) pada isian di samping tombol.
-                    Tombol <strong>Pasang/Perbarui</strong> mengaktivasi lisensi, mengunduh ZIP,
-                    lalu memverifikasi tanda tangan katalog, sha256 ZIP, tanda tangan manifest,
-                    dan sha256 setiap berkas sebelum mengekstrak. Versi lama dicadangkan di
-                    <code>plugins/.backup</code>. Untuk server tanpa akses tulis, gunakan
-                    <code>php tools/module-install.php &lt;slug&gt;</code>.
+                    Modul hanya bisa dipasang bila lisensi di instalasi ini sudah aktif.
+                    Isi kode aktivasi yang Anda terima (format
+                    <code>XXXX-XXXX-XXXX-XXXX</code>) pada kolom di samping tombol
+                    <strong>Pasang</strong>, lalu tekan tombolnya. Aplikasi akan mengaktifkan
+                    lisensi, mengunduh modul, dan memasangnya sendiri. Versi lama disimpan
+                    sebagai cadangan lebih dulu, jadi bisa dikembalikan bila ada masalah.
+                    Setelah selesai, muat ulang halaman ini agar modul baru muncul di menu.
+                    Bila pemasangan ditolak karena folder aplikasi tidak bisa ditulis,
+                    hubungi admin server atau penyedia layanan mLITE.
                 </p>
             </div>
         </div>

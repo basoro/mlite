@@ -435,7 +435,7 @@
             </div>
             <form method="post" action="{?=url([ADMIN,'settings','license'])?}">
                 <div class="modal-body">
-                    <p>Tempel <strong>token lisensi</strong> dari server lisensi mLITE (diawali <code>MLITE1.</code>) pada isian di bawah untuk mengaktifkan modul berbayar di instalasi ini. Token diverifikasi offline memakai <code>LICENSE_PUBLIC_KEY</code> di <code>.env</code>.</p>
+                    <p>Tempel <strong>token lisensi</strong> dari server lisensi mLITE (diawali <code>MLITE1.</code>) pada isian di bawah untuk mengaktifkan modul tambahan di instalasi ini. Token diperiksa langsung oleh aplikasi, tanpa mengirim data pasien ke mana pun.</p>
                     <p>Kode validasi pendaftaran lama juga masih diterima. Kode validasi pendaftaran bisa dilihat pada email konfirmasi <a href="{?=url([ADMIN,'settings','cekdaftar'])?}"><b>permintaan kode validasi</b></a>, dan juga bisa dipakai sebagai API KEY Whatsapp Gateway.</p>
                     <textarea name="license-key" class="form-control" rows="3" style="font-family:monospace;font-size:12px;" placeholder="MLITE1...."></textarea>
                 </div>

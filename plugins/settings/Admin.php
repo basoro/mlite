@@ -36,7 +36,7 @@ class Admin extends AdminModule
     {
       $sub_modules = [
         ['name' => 'Pengaturan Umum', 'url' => url([ADMIN, 'settings', 'general']), 'icon' => 'wrench', 'desc' => 'Pengaturan umum mLITE'],
-        ['name' => 'Modul Berbayar', 'url' => url([ADMIN, 'settings', 'modul']), 'icon' => 'puzzle-piece', 'desc' => 'Katalog modul berbayar dan status pemasangan'],
+        ['name' => 'Modul Tambahan', 'url' => url([ADMIN, 'settings', 'modul']), 'icon' => 'puzzle-piece', 'desc' => 'Daftar modul tambahan dan status pemasangan'],
         ['name' => 'Tema Publik', 'url' => url([ADMIN, 'settings', 'theme']), 'icon' => 'cubes', 'desc' => 'Pengaturan tema tampilan publik'],
         ['name' => 'Pembaruan Sistem', 'url' => url([ADMIN, 'settings', 'updates']), 'icon' => 'cubes', 'desc' => 'Pembaruan sistem'],
         ['name' => 'Backup & Restore', 'url' => url([ADMIN, 'settings', 'backuprestore']), 'icon' => 'database', 'desc' => 'Backup dan restore database'],
@@ -1213,9 +1213,9 @@ class Admin extends AdminModule
         $catalog = $this->_catalog(true);
 
         if ($catalog['signature_ok']) {
-            $this->notify('success', 'Katalog dimuat: %d modul, tanda tangan sah.', $catalog['total']);
+            $this->notify('success', 'Daftar modul dimuat: %d modul.', $catalog['total']);
         } else {
-            $this->notify('failure', 'Katalog gagal dimuat: %s', $catalog['error'] !== '' ? $catalog['error'] : 'tanda tangan tidak sah');
+            $this->notify('failure', 'Daftar modul gagal dimuat: %s', $catalog['error'] !== '' ? $catalog['error'] : 'data tidak lolos pemeriksaan');
         }
 
         redirect(url([ADMIN, 'settings', 'modul']));
@@ -1242,19 +1242,19 @@ class Admin extends AdminModule
         $license = License::payload();
 
         if ($license === null) {
-            $this->notify('failure', 'Lisensi belum sah. Tempel token di Pengaturan -> Umum -> Status Aplikasi.');
+            $this->notify('failure', 'Lisensi belum aktif. Isi token lisensi di Pengaturan -> Umum -> Status Aplikasi.');
             redirect(url([ADMIN, 'settings', 'modul']));
         }
 
         if (!License::hasModule($license, $slug)) {
-            $this->notify('failure', 'Modul %s tidak termasuk dalam lisensi.', $slug);
+            $this->notify('failure', 'Modul %s tidak termasuk dalam lisensi Anda.', $slug);
             redirect(url([ADMIN, 'settings', 'modul']));
         }
 
         $release = $this->_latestRelease($slug);
 
         if ($release === null) {
-            $this->notify('failure', 'Rilis untuk modul %s tidak tersedia pada katalog.', $slug);
+            $this->notify('failure', 'Versi modul %s belum tersedia. Coba muat ulang daftar modul.', $slug);
             redirect(url([ADMIN, 'settings', 'modul']));
         }
 
@@ -1295,14 +1295,14 @@ class Admin extends AdminModule
         }
 
         if (!hash_equals((string) $release['zip_sha256'], (string) $response['sha256'])) {
-            $this->notify('failure', 'Server mengembalikan hash ZIP yang berbeda dari katalog.');
+            $this->notify('failure', 'Berkas modul tidak sama dengan yang tercatat. Pemasangan dibatalkan.');
             redirect(url([ADMIN, 'settings', 'modul']));
         }
 
         $publicKey = $this->_catalogPublicKey();
 
         if ($publicKey === false) {
-            $this->notify('failure', 'Kunci publik rilis belum diisi (RELEASE_PUBLIC_KEY atau LICENSE_PUBLIC_KEY).');
+            $this->notify('failure', 'Pemeriksaan berkas modul belum siap di server ini. Hubungi penyedia layanan mLITE.');
             redirect(url([ADMIN, 'settings', 'modul']));
         }
 
@@ -1505,21 +1505,21 @@ class Admin extends AdminModule
         $key = $this->_catalogPublicKey();
 
         if ($key === false) {
-            $failure['error'] = 'Kunci publik rilis belum diisi (RELEASE_PUBLIC_KEY atau LICENSE_PUBLIC_KEY).';
+            $failure['error'] = 'Pemeriksaan daftar modul belum disiapkan di server ini. Hubungi penyedia layanan mLITE.';
             return $failure;
         }
 
         list($code, $body) = $this->_http($server . '/license-api/modules.json');
 
         if ($code !== 200 || $body === '') {
-            $failure['error'] = 'Katalog tidak dapat diambil dari ' . $server . ' (HTTP ' . $code . ').';
+            $failure['error'] = 'Server lisensi tidak merespons (HTTP ' . $code . ').';
             return $failure;
         }
 
         list($sigCode, $sigBody) = $this->_http($server . '/license-api/modules.json.sig');
 
         if ($sigCode !== 200 || $sigBody === '') {
-            $failure['error'] = 'Tanda tangan katalog tidak dapat diambil (HTTP ' . $sigCode . ').';
+            $failure['error'] = 'Berkas pemeriksaan daftar modul tidak dapat diunduh (HTTP ' . $sigCode . ').';
             return $failure;
         }
 
@@ -1529,14 +1529,14 @@ class Admin extends AdminModule
             && sodium_crypto_sign_verify_detached($signature, $body, $key);
 
         if (!$valid) {
-            $failure['error'] = 'Tanda tangan katalog tidak sah. Katalog tidak disimpan.';
+            $failure['error'] = 'Daftar modul tidak lolos pemeriksaan keamanan, jadi tidak disimpan.';
             return $failure;
         }
 
         $doc = json_decode($body, true);
 
         if (!is_array($doc) || !isset($doc['format']) || $doc['format'] !== 'mlite-catalog/1') {
-            $failure['error'] = 'Format katalog tidak dikenali.';
+            $failure['error'] = 'Format daftar modul tidak dikenali.';
             return $failure;
         }
 
