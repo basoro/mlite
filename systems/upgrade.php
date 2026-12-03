@@ -3209,10 +3209,19 @@ switch ($version) {
         // updater lama gagal membuka tmp/latest.zip. Tidak ada perubahan skema.
         $return = '6.5.1';
         break;
+
+    case '6.5.1':
+        // Release v6.5.2: Router hanya membuang prefix direktori admin bila
+        // benar-benar ada di awal PATH_INFO, sehingga parameter yang memuat
+        // "/admin" (slug admin_modern/admin_lite) tidak lagi terpotong dan
+        // pemasangan tema dari Toko Modul & Tema berjalan. Tidak ada perubahan
+        // skema.
+        $return = '6.5.2';
+        break;
     }
 
     if (!isset($return) || !$return) {
-        $return = '6.5.1';
+        $return = '6.5.2';
     }
 
 return $return;

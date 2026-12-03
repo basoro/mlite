@@ -148,14 +148,22 @@ class AdminTheme
                 ? (string) $manifest['name']
                 : $dir;
 
+            // Pratinjau memakai tangkapan layar dashboard bila tersedia;
+            // logo hanya dipakai sebagai cadangan terakhir.
+            $thumb = isset($manifest['thumb']) && trim((string) $manifest['thumb']) !== ''
+                ? (string) $manifest['thumb']
+                : '';
+
+            if ($thumb === '' || !is_file(THEMES . '/' . $dir . '/' . $thumb)) {
+                $thumb = is_file(THEMES . '/' . $dir . '/preview.png') ? 'preview.png' : 'img/logo.png';
+            }
+
             $result[] = [
                 'dir' => $dir,
                 'name' => $name,
                 'version' => isset($manifest['version']) ? (string) $manifest['version'] : '1.0.0',
                 'description' => isset($manifest['description']) ? (string) $manifest['description'] : '',
-                'thumb' => isset($manifest['thumb']) && trim((string) $manifest['thumb']) !== ''
-                    ? (string) $manifest['thumb']
-                    : 'img/logo.png',
+                'thumb' => $thumb,
                 'author' => isset($manifest['author']) ? (string) $manifest['author'] : '',
                 'requires' => $requires,
                 'free' => $requires === '',

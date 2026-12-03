@@ -2025,8 +2025,26 @@ body.rsgm-login:before {
     height: 42px;
 }
 
+/* Grup input login selebar kartu: CSS inti memakai `display: inline-table`
+   sehingga kolom isian menyusut dan menyisakan ruang kosong di kanan. */
+#login .panel-body .input-group {
+    display: flex;
+    width: 100%;
+}
+
+#login .panel-body .input-group .form-control {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+}
+
 #login .panel-body .input-group-addon {
     width: 44px;
+    flex: 0 0 44px;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
 }
 
 #login .panel-body .btn-primary {

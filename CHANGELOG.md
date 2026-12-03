@@ -1,5 +1,15 @@
 # Changelog
 
+## [6.5.2] - 2026-12-03
+
+### Changed
+- Thumbnail tema di **Pengaturan → Tampilan Admin** kini memakai tangkapan layar dashboard (`preview.png`), bukan `img/logo.png`. `AdminTheme::available()` memakai `thumb` dari manifest bila berkasnya ada, lalu jatuh ke `preview.png`, dan logo hanya sebagai cadangan terakhir; kartu tema disusun dua kolom dengan pratinjau rasio tetap 16:10 dan tinggi kartu seragam sehingga perbandingan antar tema lebih mudah.
+- Tema `admin_modern` **1.1.1** dan `shadcn_ui` **1.2.2** diterbitkan ke katalog lisensi dengan `preview.png` di dalam paket (11 berkas, sha masing-masing `e3f7c358…` dan `776d9300…`). Perubahannya hanya pratinjau dan `manifest.thumb`; tidak ada perubahan kode tema, sehingga pengguna 1.1.0/1.2.1 cukup memasang pembaruan dari Toko.
+
+### Fixed
+- `systems/lib/Router.php` membuang prefix direktori admin dari `PATH_INFO` tanpa memastikan letaknya di awal path. Bila `PATH_INFO` sudah relatif terhadap skrip (akses berbentuk `/admin/index.php/settings/...` pada LiteSpeed/rewrite tertentu atau `cgi.fix_pathinfo`), potongan `/admin` yang terpotong justru bagian dari parameter. Akibatnya pemasangan tema lewat **Toko Modul & Tema** gagal dengan notifikasi `[@postTokoinstall_modern] Alamat yang Anda minta tidak ada.` untuk slug `admin_modern` (dan `admin_lite`), karena rute berubah menjadi `settings/tokoinstall_modern`. Prefix kini hanya dibuang bila `PATH_INFO` sama dengan direktori skrip atau diawali `direktori-skrip/`, sehingga rute dan parameternya utuh di semua bentuk URL, termasuk direktori admin yang di-rename dan instalasi di subdirektori.
+- `settings.version` di `mlite_db.sql` dinaikkan ke `6.5.2` dan `case '6.5.1'` di `systems/upgrade.php` mengembalikan `6.5.2` (fallback akhir juga `6.5.2`), sehingga workflow Auto Release membuat tag `6.5.2` beserta asetnya pada push ke `master`. Rilis ini tidak membawa perubahan skema.
+
 ## [6.5.1] - 2026-12-02
 
 ### Fixed
