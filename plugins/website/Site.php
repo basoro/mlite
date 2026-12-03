@@ -421,7 +421,7 @@ class Site extends SiteModule
 
     public function _generateRSS()
     {
-        header('Content-type: application/xml');
+        header('Content-type: application/xml; charset=utf-8');
         $this->setTemplate(false);
 
         $rows = $this->db('mlite_news')
