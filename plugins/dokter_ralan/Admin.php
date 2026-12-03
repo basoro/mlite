@@ -1908,19 +1908,19 @@ class Admin extends AdminModule
         }
       }
 
-      // margin_top harus lebih besar dari tinggi kop surat (logo 75px + identitas
-      // instansi) agar isi dokumen tidak menimpa header cetak.
+      // Kop surat (identitas instansi + logo) disusun dari mlite_settings dan
+      // dipakai sebagai header cetak; margin_top menyediakan ruang setinggi kop.
       $mpdf = new \Mpdf\Mpdf([
         'mode' => 'utf-8',
         'format' => 'A4',
         'margin_left' => 10,
         'margin_right' => 10,
-        'margin_top' => 36,
+        'margin_top' => 24,
         'margin_header' => 4,
         'margin_bottom' => 16,
         'margin_footer' => 6,
       ]);
-      $mpdf->SetHTMLHeader($this->core->setPrintHeader());
+      $mpdf->SetHTMLHeader($this->_dentalPdfKopHtml());
       $footer = $this->core->setPrintFooter();
       if (!empty($data['esignature'])) {
         $footer = '<div style="font-size:7.5px;color:#555;text-align:center;">'
@@ -1932,6 +1932,111 @@ class Admin extends AdminModule
       $mpdf->WriteHTML($this->_renderHtmlDentalPdf($data));
       $mpdf->Output('Odontogram_' . preg_replace('/[^A-Za-z0-9]/', '', (string) $no_rkm_medis) . '.pdf', 'I');
       exit();
+    }
+
+    /**
+     * Kop rumah sakit untuk PDF odontogram, disusun dari mlite_settings
+     * (nama instansi, alamat, kontak, dan logo) seperti kop RME Pro.
+     */
+    private function _dentalPdfKopHtml()
+    {
+      static $html = null;
+      if ($html !== null) {
+        return $html;
+      }
+
+      $field = [];
+      foreach (['nama_instansi', 'alamat', 'kota', 'propinsi', 'nomor_telepon', 'email', 'website', 'logo'] as $name) {
+        $field[$name] = trim((string) $this->settings->get('settings.' . $name));
+      }
+
+      $esc = function ($value) {
+        return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+      };
+
+      $nama = $field['nama_instansi'] !== '' ? $field['nama_instansi'] : 'Rumah Sakit';
+
+      $wilayah = [];
+      foreach (['alamat', 'kota', 'propinsi'] as $name) {
+        if ($field[$name] !== '') {
+          $wilayah[] = $field[$name];
+        }
+      }
+      $wilayah = implode(', ', $wilayah);
+
+      $kontak = [];
+      if ($field['nomor_telepon'] !== '') {
+        $kontak[] = 'Telp. ' . $field['nomor_telepon'];
+      }
+      if ($field['email'] !== '') {
+        $kontak[] = $field['email'];
+      }
+      if ($field['website'] !== '') {
+        $kontak[] = preg_replace('#^https?://#i', '', $field['website']);
+      }
+      $kontak = implode(' | ', $kontak);
+
+      $logo = $this->_dentalPdfKopLogo($field['logo']);
+      $logoCell = '';
+      if ($logo !== '') {
+        $logoCell = '<td style="width: 58px; padding: 0 8px 0 0; vertical-align: middle; text-align: center; border: none;">'
+          . '<img src="' . $logo . '" alt="Logo ' . $esc($nama) . '" style="max-width: 52px; max-height: 46px;">'
+          . '</td>';
+      }
+
+      $lines = '<div style="font-size: 10pt; font-weight: bold; line-height: 1.2; text-transform: uppercase;">' . $esc($nama) . '</div>';
+      if ($wilayah !== '') {
+        $lines .= '<div style="font-size: 6.9pt; line-height: 1.25;">' . $esc($wilayah) . '</div>';
+      }
+      if ($kontak !== '') {
+        $lines .= '<div style="font-size: 6.9pt; line-height: 1.25;">' . $esc($kontak) . '</div>';
+      }
+
+      $html = '<table style="width: 100%; border: none; border-collapse: collapse; font-family: Arial, Helvetica, sans-serif; color: #000;">'
+        . '<tr>' . $logoCell
+        . '<td style="vertical-align: middle; text-align: center; border: none;">' . $lines . '</td>'
+        . '</tr></table>';
+
+      return $html;
+    }
+
+    /**
+     * Logo instansi dari mlite_settings sebagai data URI agar tampil sama
+     * pada pratinjau browser maupun saat dirender mPDF.
+     */
+    private function _dentalPdfKopLogo($logoPath)
+    {
+      $mimes = [
+        'png'  => 'image/png',
+        'jpg'  => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'gif'  => 'image/gif',
+        'webp' => 'image/webp',
+      ];
+
+      $candidates = [];
+      if (trim((string) $logoPath) !== '') {
+        $candidates[] = BASE_DIR . '/' . ltrim((string) $logoPath, '/');
+      }
+      $candidates[] = BASE_DIR . '/assets/img/logo.png';
+
+      foreach ($candidates as $file) {
+        if (!is_file($file) || !is_readable($file)) {
+          continue;
+        }
+        $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+        if (!isset($mimes[$ext])) {
+          continue;
+        }
+        $data = @file_get_contents($file);
+        if ($data === false || $data === '') {
+          continue;
+        }
+
+        return 'data:' . $mimes[$ext] . ';base64,' . base64_encode($data);
+      }
+
+      return '';
     }
 
     private function _dentalPdfConditions()
