@@ -26,12 +26,23 @@ class Router
             $_SERVER['PATH_INFO'] = explode("?", $_SERVER['REQUEST_URI'])[0];
         }
 
+        // PATH_INFO kadang sudah relatif terhadap skrip (mis. akses lewat
+        // /admin/index.php/settings/...). Buang prefix direktori admin hanya
+        // bila memang ada di awal path; tanpa pengecekan awal, potongan
+        // "/admin" di dalam parameter (slug "admin_modern") ikut terbuang
+        // sehingga rute menjadi "tokoinstall_modern" dan method tidak ditemukan.
+        $pathInfo = '/' . ltrim((string) $_SERVER['PATH_INFO'], '/');
         $url = rtrim(dirname($_SERVER["SCRIPT_NAME"]), '/');
+
         if (!empty($url)) {
-            $url = trim(preg_replace('#' . preg_quote($url, '#') . '#', '', $_SERVER['PATH_INFO'], 1), '/');
-        } else {
-            $url = trim($_SERVER['PATH_INFO'], '/');
+            if ($pathInfo === $url) {
+                $pathInfo = '';
+            } elseif (strpos($pathInfo, $url . '/') === 0) {
+                $pathInfo = substr($pathInfo, strlen($url));
+            }
         }
+
+        $url = trim($pathInfo, '/');
 
         // Debug Log
         // file_put_contents(BASE_DIR.'/tmp/router_debug.txt', date('Y-m-d H:i:s')." URL: $url\nRoutes: ".print_r(array_keys($this->routes), true)."\n", FILE_APPEND);
