@@ -526,6 +526,8 @@
 </div>
 
 <div class="modal-footer">
+  <button type="button" id="btn-sign-odontogram" class="btn btn-primary"><i class="fa fa-pencil"></i> Tanda Tangani</button>
+  <button type="button" id="btn-pdf-odontogram" class="btn btn-danger"><i class="fa fa-file-pdf-o"></i> Cetak PDF</button>
   <button type="button" class="btn btn-default" data-dismiss="modal"><i class="fa fa-times"></i> Tutup</button>
 </div>
 
@@ -1281,6 +1283,34 @@ $(document).ready(function(){
           $(this).hide();
           $td.find(".catatan-mukosa-text").show();
       }
+  });
+
+  // ===== Cetak PDF Odontogram, Peta Mukosa & OHIS =====
+  $('#btn-pdf-odontogram').on('click', function(e){
+      e.preventDefault();
+      var id_pasien = currentNoRkmMedis || $('input:text[name=no_rkm_medis]').val();
+      if (!id_pasien) {
+          alert('Pilih pasien terlebih dahulu.');
+          return;
+      }
+      var url = mlite.url + '/' + mlite.admin + '/rawat_jalan/odontogrampdf/' + encodeURIComponent(id_pasien) + '?t=' + mlite.token;
+      var no_rawat = currentNoRawat || $('input:text[name=no_rawat]').val();
+      if (no_rawat) {
+          url += '&no_rawat=' + encodeURIComponent(String(no_rawat).replace(/\//g, ''));
+      }
+      window.open(url, '_blank');
+  });
+
+  // ===== Tanda Tangan Elektronik (plugin e-Signature) =====
+  $('#btn-sign-odontogram').on('click', function(e){
+      e.preventDefault();
+      var no_rawat = currentNoRawat || $('input:text[name=no_rawat]').val();
+      if (!no_rawat) {
+          alert('No rawat tidak ditemukan. Tanda tangan elektronik memerlukan data kunjungan.');
+          return;
+      }
+      var url = mlite.url + '/' + mlite.admin + '/esignature/sign/odontogram/' + encodeURIComponent(String(no_rawat).replace(/\//g, '')) + '?t=' + mlite.token;
+      window.open(url, 'signwindow', 'width=620,height=560');
   });
 });
 </script>

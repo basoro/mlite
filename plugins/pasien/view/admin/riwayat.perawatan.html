@@ -2335,6 +2335,64 @@
         </td>
       </tr>
       {/if}
+      {if: $value.mlite_ohis}
+      <tr class="isi">
+        <td valign="top" width="20%">Riwayat OHIS</td>
+        <td valign="top" width="1%" align="center">:</td>
+        <td valign="top" width="79%">
+          <table width="100%" border="1" align="center" cellpadding="3px" cellspacing="0" class="tbl_form" style="margin-bottom: 10px;">
+            <thead>
+              <tr bgcolor="#d9edf7">
+                <th width="15%" style="font-weight: bold; text-align: center;">Tanggal Input</th>
+                <th width="15%" style="font-weight: bold; text-align: center;">Debris Index</th>
+                <th width="15%" style="font-weight: bold; text-align: center;">Calculus Index</th>
+                <th width="15%" style="font-weight: bold; text-align: center;">Index OHIS</th>
+                <th width="40%" style="font-weight: bold; text-align: center;">Kriteria OHIS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loop: $value.mlite_ohis as $data}
+              <tr>
+                <td valign="top" align="center">{if: $data.tgl_input}{?=isset_or($data.tgl_input)?}{else}-{/if}</td>
+                <td valign="top" align="center">{if: $data.debris}{?=isset_or($data.debris)?}{else}-{/if}</td>
+                <td valign="top" align="center">{if: $data.calculus}{?=isset_or($data.calculus)?}{else}-{/if}</td>
+                <td valign="top" align="center">{if: $data.nilai}{?=isset_or($data.nilai)?}{else}-{/if}</td>
+                <td valign="top">{if: $data.kriteria}{?=isset_or($data.kriteria)?}{else}-{/if}</td>
+              </tr>
+              {/loop}
+            </tbody>
+          </table>
+        </td>
+      </tr>
+      {/if}
+      {if: $value.mlite_peta_mukosa}
+      <tr class="isi">
+        <td valign="top" width="20%">Peta Mukosa Rongga Mulut</td>
+        <td valign="top" width="1%" align="center">:</td>
+        <td valign="top" width="79%">
+          <table width="100%" border="1" align="center" cellpadding="3px" cellspacing="0" class="tbl_form" style="margin-bottom: 10px;">
+            <thead>
+              <tr bgcolor="#d9edf7">
+                <th width="18%" style="font-weight: bold; text-align: center;">Tanggal</th>
+                <th width="30%" style="font-weight: bold; text-align: center;">Kelainan</th>
+                <th width="27%" style="font-weight: bold; text-align: center;">Regio</th>
+                <th width="25%" style="font-weight: bold; text-align: center;">Catatan</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loop: $value.mlite_peta_mukosa as $data}
+              <tr>
+                <td valign="top" align="center">{if: $data.tanggal}{?=isset_or($data.tanggal)?}{else}-{/if}</td>
+                <td valign="top">{if: $data.kelainan}{?=isset_or($data.kelainan)?}{else}-{/if}</td>
+                <td valign="top">{if: $data.regio}{?=isset_or($data.regio)?}{else}-{/if}</td>
+                <td valign="top">{if: $data.catatan}{?=isset_or($data.catatan)?}{else}-{/if}</td>
+              </tr>
+              {/loop}
+            </tbody>
+          </table>
+        </td>
+      </tr>
+      {/if}
       {if: $value.rsgm_data}
       <tr class="isi">
         <td valign="top" width="20%">Data-Data</td>

@@ -273,18 +273,9 @@ class Admin extends AdminModule
                         } else {
                             $htmlDoc .= '<p class="meta-info">Konten dokumen untuk ref_type=<b>'.htmlspecialchars($ref_type,ENT_QUOTES,'UTF-8').'</b> / ref_id=<b>'.htmlspecialchars($ref_id,ENT_QUOTES,'UTF-8').'</b> belum di-upload. Tanda tangan elektronik yang terlampir di bawah ini tetap berlaku dan dapat diverifikasi sesuai UU ITE No 11 Tahun 2008.</p>';
                         }
-                        $htmlDoc .= '</div><div class="signer"><h3>Tanda Tangan Elektronik:</h3><div style="width:100%;">';
-                        foreach ($listSigs as $sig) {
-                            $path = WEBAPPS_PATH . '/berkas/esignature/' . $sig['signature_path'];
-                            $vurl = url(['esignature','verify',$sig['signature_hash']]);
-                            // TTE berbasis passphrase: tidak selalu ada berkas gambar.
-                            $imgPath = (!empty($sig['signature_path']) && file_exists($path)) ? $path : '';
-                            $htmlDoc .= '<div class="signature-box"><table width="100%"><tr>';
-                            $htmlDoc .= '<td width="60%" align="center">'.($imgPath !== '' ? '<img src="'.$imgPath.'" height="60" /><br>' : '').'<strong>'.$sig['signer_name'].'</strong><br><small>'.$sig['signer_role'].'</small><br><small>'.date('d-m-Y H:i', strtotime($sig['signed_at'])).'</small><br><small><i>Ditandatangani dengan passphrase</i></small></td>';
-                            $htmlDoc .= '<td width="40%" align="center"><barcode code="'.$vurl.'" type="QR" class="barcode" size="0.7" error="M" disableborder="1" /><br><small>Verify</small></td>';
-                            $htmlDoc .= '</tr></table></div>';
-                        }
-                        $htmlDoc .= '</div></div>';
+                        // Blok TTE memakai tata letak yang sama dengan RME Pro
+                        // (satu sel penandatangan rata kanan berisi QR verifikasi).
+                        $htmlDoc .= '</div><div class="signer">' . $this->_pdfTteSignatureBlock($listSigs) . '</div>';
 
                         // Generate PDF via mPDF
                         if (class_exists('Mpdf\\Mpdf')) {
@@ -838,6 +829,55 @@ class Admin extends AdminModule
             .'</tr></table></div>';
     }
 
+    /**
+     * Blok tanda tangan elektronik pada PDF. Tata letaknya mengikuti RME Pro:
+     * satu sel penandatangan (rata kanan bila tunggal) berisi tanggal/waktu,
+     * jabatan, QR verifikasi, nama dalam tanda kurung, dan label tanda tangan.
+     */
+    private function _pdfTteSignatureBlock(array $signatures)
+    {
+        $signatures = array_values($signatures);
+        if (empty($signatures)) {
+            return '';
+        }
+
+        $count = count($signatures);
+        $cellWidth = $count > 1 ? (int) floor(100 / $count) : 45;
+
+        $html = '<table style="width:100%;border-collapse:collapse;margin-top:3mm;border-top:0.3pt solid #cbd5e1;"><tr>';
+        if ($count === 1) {
+            $html .= '<td width="55%" style="border:0;"></td>';
+        }
+
+        foreach ($signatures as $sig) {
+            $verifyUrl = url(['esignature', 'verify', $sig['signature_hash']]);
+            $signedAt = !empty($sig['signed_at']) ? strtotime($sig['signed_at']) : time();
+            $imgPath = '';
+            if (!empty($sig['signature_path'])) {
+                $candidate = WEBAPPS_PATH . '/berkas/esignature/' . $sig['signature_path'];
+                if (file_exists($candidate)) {
+                    $imgPath = $candidate;
+                }
+            }
+            $role = !empty($sig['signer_role']) ? strtoupper($sig['signer_role']) : 'PENANDATANGAN';
+
+            $html .= '<td width="' . $cellWidth . '%" align="center" style="border:0;padding:2mm 2mm 0;">'
+                . '<div style="font-size:8.5pt;"><strong>' . date('d-m-Y', $signedAt) . ' Pukul ' . date('H:i', $signedAt) . '</strong></div>'
+                . '<div style="font-size:8.5pt;font-weight:bold;padding-top:2mm;">' . htmlspecialchars($role, ENT_QUOTES, 'UTF-8') . '</div>'
+                . '<div style="padding:1mm 0 2mm;">'
+                . ($imgPath !== '' ? '<img src="' . $imgPath . '" style="max-height:12mm;" /><br>' : '')
+                . '<barcode code="' . $verifyUrl . '" type="QR" class="barcode" size="0.7" error="M" disableborder="1" />'
+                . '</div>'
+                . '<div style="font-size:8.5pt;">(' . htmlspecialchars((string) $sig['signer_name'], ENT_QUOTES, 'UTF-8') . ')</div>'
+                . '<div style="font-size:7.5pt;"><strong>Tanda Tangan &amp; Nama Jelas</strong></div>'
+                . '<div style="font-size:6.5pt;color:#475569;padding-top:1mm;">TTE terverifikasi &middot; '
+                . htmlspecialchars(substr((string) $sig['signature_hash'], 0, 16), ENT_QUOTES, 'UTF-8') . '&hellip;</div>'
+                . '</td>';
+        }
+
+        return $html . '</tr></table>';
+    }
+
     private function _generatePdfDocument($ref_type, $ref_id, $inline = true)
     {
         $signatures = $this->db('mlite_esignatures')
@@ -1060,9 +1100,7 @@ class Admin extends AdminModule
             }
 
             $html .= '</div>
-            <div class="signer">
-            <h3>Tanda Tangan Elektronik:</h3>
-            <div style="width: 100%;">';
+            <div class="signer">';
 
             // === DEDUPLIKASI SIGNATURE: 1 (nama, jabatan) = 1 tampilan TERBARU ===
             // Masalah: dr. Ataaka Muhammad bisa menandatangani dokumen yang sama BERULANG KALI
@@ -1077,32 +1115,7 @@ class Admin extends AdminModule
             // Kembalikan ke array numerik agar mudah di-loop
             $signaturesToRender = array_values($uniqueSigs);
 
-            foreach ($signaturesToRender as $sig) {
-                $path = WEBAPPS_PATH . '/berkas/esignature/' . $sig['signature_path'];
-                $verifyUrl = url(['esignature', 'verify', $sig['signature_hash']]);
-                // TTE berbasis passphrase: gambar hanya ada pada tanda tangan lama.
-                $imgPath = (!empty($sig['signature_path']) && file_exists($path)) ? $path : '';
-
-                $html .= '
-                <div class="signature-box">
-                    <table width="100%">
-                        <tr>
-                            <td width="60%" align="center">'.(($imgPath !== '' && !in_array($ref_type, $faktur_types, true)) ? '<img src="'.$imgPath.'" height="60" /><br>' : '').'
-                                <strong>'.$sig['signer_name'].'</strong><br>
-                                <small>'.$sig['signer_role'].'</small><br>
-                                <small>'.date('d-m-Y H:i', strtotime($sig['signed_at'])).'</small><br>
-                                <small><i>Ditandatangani dengan passphrase</i></small>
-                            </td>
-                            <td width="40%" align="center">
-                                <barcode code="'.$verifyUrl.'" type="QR" class="barcode" size="0.7" error="M" disableborder="1" />
-                                <br>
-                                <small>Verify</small>
-                            </td>
-                        </tr>
-                    </table>
-                </div>';
-            }
-            $html .= '</div></div>';
+            $html .= $this->_pdfTteSignatureBlock($signaturesToRender) . '</div>';
         }
 
         $mpdf->shrink_tables_to_fit = 1;

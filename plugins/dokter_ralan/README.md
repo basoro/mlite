@@ -56,6 +56,8 @@ Dokter/perawat rawat jalan menggunakan modul ini untuk mencatat seluruh proses p
    - Tandai kelainan mukosa rongga mulut pada peta mukosa (tersimpan otomatis, lengkap dengan riwayat dan catatan).
    - Catat skor OHIS (Oral Hygiene Index Simplified).
    - Simpan atau hapus data odontogram/OHIS.
+   - Cetak **PDF** berisi identitas pasien, peta odontogram, peta mukosa, dan indeks OHIS lewat tombol *Cetak PDF* di modal odontogram.
+   - PDF memuat blok **Tanda Tangan Elektronik (TTE)** dengan QR verifikasi bila dokumen sudah ditandatangani lewat tombol *Tanda Tangani* (plugin e-Signature, `ref_type` = `odontogram`, `ref_id` = no. rawat). Bila belum ditandatangani, PDF menampilkan kolom tanda tangan dokter pemeriksa.
 
 10. **Surat Keterangan**
     - Buat dan cetak **Surat Rujukan** ke fasilitas kesehatan lain.

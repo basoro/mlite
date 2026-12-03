@@ -41,7 +41,7 @@ Petugas/dokter menggunakan modul ini untuk menandatangani berkas digital pasien 
 
 4. **Generate PDF**
    - Setelah tanda tangan tersimpan, sistem dapat menghasilkan dokumen PDF berkas digital yang sudah ditandatangani.
-   - PDF memuat blok tanda tangan elektronik (nama, jabatan, waktu, keterangan "Ditandatangani dengan passphrase") beserta QR verifikasi.
+   - PDF memuat blok tanda tangan elektronik dengan tata letak seperti RME Pro (tanggal & waktu, jabatan, QR verifikasi, nama dalam tanda kurung, dan label "Tanda Tangan & Nama Jelas"), ditutup keterangan hash TTE.
 
 #### Panduan Admin
 

@@ -1279,6 +1279,52 @@ class Admin extends AdminModule
         $html .= $emptyRow(3);
       $html .= '</table>';
 
+      /* ===== ODONTOGRAM ===== */
+      if (!empty($r['mlite_odontogram'])) {
+        $html .= '<b>Riwayat Odontogram</b><table>
+              <tr><th>Tanggal</th><th>Elemen Gigi</th><th>Kondisi</th><th>Catatan</th></tr>';
+        foreach ($r['mlite_odontogram'] as $odt) {
+          $html .= '<tr>
+                      <td>' . $odt['tgl_input'] . '</td>
+                      <td>' . str_replace('gg_', 'Gigi ', $odt['pemeriksaan']) . '</td>
+                      <td>' . $odt['kondisi'] . '</td>
+                      <td>' . $odt['catatan'] . '</td>
+                  </tr>';
+        }
+        $html .= '</table>';
+      }
+
+      /* ===== PETA MUKOSA ===== */
+      if (!empty($r['mlite_peta_mukosa'])) {
+        $html .= '<b>Peta Mukosa Rongga Mulut</b><table>
+              <tr><th>Tanggal</th><th>Kelainan</th><th>Regio</th><th>Catatan</th></tr>';
+        foreach ($r['mlite_peta_mukosa'] as $mukosa) {
+          $html .= '<tr>
+                      <td>' . $mukosa['tanggal'] . '</td>
+                      <td>' . $mukosa['kelainan'] . '</td>
+                      <td>' . $mukosa['regio'] . '</td>
+                      <td>' . $mukosa['catatan'] . '</td>
+                  </tr>';
+        }
+        $html .= '</table>';
+      }
+
+      /* ===== OHIS ===== */
+      if (!empty($r['mlite_ohis'])) {
+        $html .= '<b>Indeks Kebersihan Mulut (OHIS)</b><table>
+              <tr><th>Tanggal</th><th>Debris Index</th><th>Calculus Index</th><th>Nilai OHIS</th><th>Kriteria</th></tr>';
+        foreach ($r['mlite_ohis'] as $ohis) {
+          $html .= '<tr>
+                      <td>' . $ohis['tgl_input'] . '</td>
+                      <td>' . $ohis['debris'] . '</td>
+                      <td>' . $ohis['calculus'] . '</td>
+                      <td>' . $ohis['nilai'] . '</td>
+                      <td>' . $ohis['kriteria'] . '</td>
+                  </tr>';
+        }
+        $html .= '</table>';
+      }
+
       /* ===== RESUME ===== */
       if (!empty($r['resume_pasien'])) {
         foreach ($r['resume_pasien'] as $res) {
@@ -1617,6 +1663,16 @@ class Admin extends AdminModule
         ->where('no_rkm_medis', $no_rkm_medis)
         ->where('tgl_input', $row['tgl_registrasi'])
         ->desc('tgl_input')
+        ->toArray();
+
+      $row['mlite_ohis'] = $this->db('mlite_ohis')
+        ->where('no_rkm_medis', $no_rkm_medis)
+        ->where('tgl_input', $row['tgl_registrasi'])
+        ->desc('tgl_input')
+        ->toArray();
+
+      $row['mlite_peta_mukosa'] = $this->db('mlite_peta_mukosa_rongga_mulut')
+        ->where('no_rawat', $row['no_rawat'])
         ->toArray();
 
       $rsgm_tables = [];
