@@ -97,6 +97,16 @@
                                         Versi {?=isset_or($value.version)?}
                                         {if: !empty($value.author)} &middot; {?=isset_or($value.author)?}{/if}
                                     </p>
+                                    {if: !empty($value.view_overrides)}
+                                    <div class="theme-overrides" style="margin-top:10px;">
+                                        <span class="label label-info"><i class="fa fa-puzzle-piece"></i> {?=count($value.view_overrides)?} override view plugin</span>
+                                        <ul class="list-unstyled text-muted small" style="margin:6px 0 0;">
+                                            {loop: $value.view_overrides as $view}
+                                            <li><code>{?=isset_or($view)?}</code></li>
+                                            {/loop}
+                                        </ul>
+                                    </div>
+                                    {/if}
                                     <div class="theme-actions">
                                         <p>
                                             {if: $value.free}

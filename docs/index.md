@@ -820,6 +820,21 @@ Sebuah string, yaitu tampilan yang dikompilasi.
 $this->tpl->draw(MODULES.'/pasien/view/admin/manage.html');
 ```
 
+#### Override view pada tema
+
+Bila `file` berada di `plugins/<modul>/view/...`, `draw()` memakai versi tampilan milik tema lebih dulu dan baru jatuh ke berkas plugin. Urutan tema yang dicek:
+
+1. layout admin yang aktif (`AdminTheme::dir()`, hanya saat render di panel admin);
+2. tema publik `settings.theme`;
+3. berkas plugin asli.
+
+Di setiap tema, dua bentuk path diterima:
+
++ `<tema>/plugins/<modul>/view/<berkas>` — mengikuti struktur plugin;
++ `<tema>/<modul>/<berkas>` — cara lama tanpa segmen `view`.
+
+Contoh: `themes/admin_modern/plugins/rawat_jalan/view/admin/form.soap.html` menimpa `plugins/rawat_jalan/view/admin/form.soap.html` saat layout admin yang aktif adalah `admin_modern`. Berkas tema yang dipakai dapat dilihat di **Pengaturan &rarr; Tampilan Admin**.
+
 
 ### noParse
 

@@ -1164,7 +1164,9 @@ class Admin extends AdminModule
                 'price_yearly' => $price['yearly'],
                 'price_note' => $price['note'],
                 'thumb_url' => url(THEMES . '/' . $layout['dir'] . '/' . $layout['thumb']),
-                'license_label' => $slug === '' ? 'Gratis' : ($owned ? 'Termasuk lisensi' : 'Berbayar')
+                'license_label' => $slug === '' ? 'Gratis' : ($owned ? 'Termasuk lisensi' : 'Berbayar'),
+                // Berkas tampilan plugin yang dibawa tema ini (override view).
+                'view_overrides' => AdminTheme::viewOverrides($layout['dir'])
             ]);
         }
 

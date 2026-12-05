@@ -161,6 +161,7 @@ class AdminTheme
             $result[] = [
                 'dir' => $dir,
                 'name' => $name,
+                'view_overrides' => self::viewOverrides($dir),
                 'version' => isset($manifest['version']) ? (string) $manifest['version'] : '1.0.0',
                 'description' => isset($manifest['description']) ? (string) $manifest['description'] : '',
                 'thumb' => $thumb,
@@ -179,6 +180,81 @@ class AdminTheme
 
             return strcmp($a['name'], $b['name']);
         });
+
+        return $result;
+    }
+
+    /**
+     * Tampilan plugin yang dibawa tema (override view).
+     *
+     * Path-nya mengikuti yang dibaca Templates::draw():
+     *   <tema>/plugins/<modul>/view/<berkas>
+     *   <tema>/<modul>/<berkas>   (cara lama)
+     *
+     * @return array<int, string> path relatif terhadap folder tema
+     */
+    public static function viewOverrides($dir)
+    {
+        $dir = self::sanitize($dir);
+
+        if ($dir === '' || !is_dir(THEMES . '/' . $dir)) {
+            return [];
+        }
+
+        $base = THEMES . '/' . $dir;
+        $found = [];
+
+        // Struktur plugin: plugins/<modul>/view/<berkas>.
+        $root = $base . '/plugins';
+
+        if (is_dir($root)) {
+            foreach (self::filesIn($root) as $relative) {
+                if (preg_match('#^[A-Za-z0-9_-]+/view/#', $relative)) {
+                    $found['plugins/' . $relative] = true;
+                }
+            }
+        }
+
+        // Cara lama tanpa segmen "view", hanya untuk modul yang terpasang.
+        foreach ((array) glob($base . '/*', GLOB_ONLYDIR) as $path) {
+            $module = basename($path);
+
+            if ($module === 'plugins' || !is_dir(MODULES . '/' . $module)) {
+                continue;
+            }
+
+            foreach (self::filesIn($path) as $relative) {
+                $found[$module . '/' . $relative] = true;
+            }
+        }
+
+        $result = array_keys($found);
+        sort($result);
+
+        return $result;
+    }
+
+    /**
+     * Path berkas relatif di dalam satu folder.
+     *
+     * @return array<int, string>
+     */
+    private static function filesIn($dir)
+    {
+        $base = rtrim(str_replace('\\', '/', $dir), '/');
+        $result = [];
+
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($base, \FilesystemIterator::SKIP_DOTS)
+        );
+
+        foreach ($iterator as $file) {
+            if (!$file->isFile()) {
+                continue;
+            }
+
+            $result[] = substr(str_replace('\\', '/', $file->getPathname()), strlen($base) + 1);
+        }
 
         return $result;
     }
