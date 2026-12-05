@@ -167,14 +167,58 @@ class Templates
         }
     }
 
-    public function draw($file, $last = false)
+    /**
+     * Cari versi tampilan plugin pada tema yang aktif.
+     *
+     * Path relatifnya mengikuti struktur plugin, atau cara lama tanpa
+     * segmen "view":
+     *   plugins/<modul>/view/<berkas> -> <tema>/plugins/<modul>/view/<berkas>
+     *                                -> <tema>/<modul>/<berkas>
+     *
+     * Di panel admin, layout admin yang aktif (AdminTheme::dir()) dicek lebih
+     * dulu daripada tema publik, sehingga setiap layout admin bisa membawa
+     * tampilan plugin sendiri. Di luar panel admin, tema publik
+     * `settings.theme` tetap dipakai seperti sebelumnya.
+     */
+    private function viewOverride($file)
     {
-        if (preg_match('#plugins(\/[^"]*\/)view\/([^"]*.'.pathinfo($file, PATHINFO_EXTENSION).')#', $file, $m)) {
-            $themeFile = THEMES.'/'.$this->core->settings->get('settings.theme').$m[1].$m[2];
-            if (is_file($themeFile)) {
-                $file = $themeFile;
+        $extension = pathinfo($file, PATHINFO_EXTENSION);
+
+        if ($extension === '' || !preg_match('#plugins(\/[^"]*\/)view\/([^"]*\.'.$extension.')#', $file, $m)) {
+            return $file;
+        }
+
+        $module = trim($m[1], '/');
+        $view = $m[2];
+        $themes = [];
+
+        if ($this->core instanceof \Systems\Admin) {
+            $themes[] = AdminTheme::dir();
+        }
+
+        if (isset($this->core->settings) && is_object($this->core->settings)) {
+            $themes[] = (string) $this->core->settings->get('settings.theme');
+        }
+
+        foreach (array_unique(array_filter($themes)) as $theme) {
+            $candidates = [
+                THEMES.'/'.$theme.'/plugins/'.$module.'/view/'.$view,
+                THEMES.'/'.$theme.'/'.$module.'/'.$view,
+            ];
+
+            foreach ($candidates as $candidate) {
+                if (is_file($candidate)) {
+                    return $candidate;
+                }
             }
         }
+
+        return $file;
+    }
+
+    public function draw($file, $last = false)
+    {
+        $file = $this->viewOverride($file);
 
         $result = $this->execute($file);
         if (!$last) {
