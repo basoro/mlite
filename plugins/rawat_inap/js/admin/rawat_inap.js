@@ -1862,3 +1862,26 @@ function updateVitalSignsChart() {
   koneksiWebsocket();
 
 {/if}
+
+// Buka data pasien otomatis bila halaman dibuka dengan ?no_rawat=... (mis. tautan dari modul lain).
+{if: $this->core->checkPermission($this->core->getUserInfo('username'), 'can_update', 'rawat_inap') == true}
+$(function () {
+  var $manage = $('#manage');
+  var noRawat = $manage.data('auto-no-rawat');
+
+  if (!noRawat) {
+    return;
+  }
+
+  var baseURL = mlite.url + '/' + mlite.admin;
+
+  $.post(baseURL + '/rawat_inap/form?t=' + mlite.token, {no_rawat: noRawat}, function (data) {
+    $('#form').html(data).show();
+    $('#stts_daftar').hide();
+    $('#cari_pasien').hide();
+    $('#tanggal_keluar').show();
+    $('#diagnosa_masuk').hide();
+    $('#diagnosa_keluar').show();
+  });
+});
+{/if}

@@ -12,6 +12,11 @@ class Admin extends AdminModule
      */
     const AUDIT_REVIEW_PER_HALAMAN = 50;
 
+    /**
+     * Jumlah baris per halaman Laporan Antrian Online (paginasi server-side)
+     */
+    const ANTRIAN_PER_HALAMAN = 50;
+
     public function navigation()
     {
         return [
@@ -107,13 +112,19 @@ class Admin extends AdminModule
     public function anyLaporanAntrian()
     {
         $this->_addHeaderFiles();
-        $tgl_awal = isset_or($_POST['tgl_awal'], date('Y')."-01-01");
-        $tgl_akhir = isset_or($_POST['tgl_akhir'], date('Y')."-12-31");
-        
-        $query = $this->db('reg_periksa')
-            ->join('pasien', 'pasien.no_rkm_medis = reg_periksa.no_rkm_medis')
-            ->join('poliklinik', 'poliklinik.kd_poli = reg_periksa.kd_poli')
-            ->join('dokter', 'dokter.kd_dokter = reg_periksa.kd_dokter')
+        $tgl_awal = isset_or($_POST['tgl_awal'], isset_or($_GET['tgl_awal'], date('Y')."-01-01"));
+        $tgl_akhir = isset_or($_POST['tgl_akhir'], isset_or($_GET['tgl_akhir'], date('Y')."-12-31"));
+
+        // Tampilan memakai paginasi server-side agar rentang setahun penuh tetap ringan
+        $total_data = (int) $this->_antrianQuery($tgl_awal, $tgl_akhir)
+            ->select(['total' => 'COUNT(reg_periksa.no_rawat)'])
+            ->oneArray()['total'];
+
+        $total_halaman = max(1, (int) ceil($total_data / self::ANTRIAN_PER_HALAMAN));
+        $halaman = max(1, min((int) isset_or($_GET['page'], 1), $total_halaman));
+        $offset = ($halaman - 1) * self::ANTRIAN_PER_HALAMAN;
+
+        $query = $this->_antrianQuery($tgl_awal, $tgl_akhir)
             ->select([
                 'reg_periksa.no_rawat',
                 'reg_periksa.no_rkm_medis',
@@ -125,12 +136,57 @@ class Admin extends AdminModule
                 'reg_periksa.status_bayar',
                 'reg_periksa.stts'
             ])
-            ->where('reg_periksa.tgl_registrasi', '>=', $tgl_awal)
-            ->where('reg_periksa.tgl_registrasi', '<=', $tgl_akhir)
-            ->where('reg_periksa.status_lanjut', '=', 'Ralan')
+            ->desc('reg_periksa.tgl_registrasi')
+            ->desc('reg_periksa.jam_reg')
+            ->desc('reg_periksa.no_rawat')
+            ->limit(self::ANTRIAN_PER_HALAMAN)
+            ->offset($offset)
             ->toArray();
 
-        return $this->draw('laporan_antrian.html', ['laporan' => htmlspecialchars_array($query), 'tgl_awal' => htmlspecialchars_array($tgl_awal), 'tgl_akhir' => htmlspecialchars_array($tgl_akhir)]);
+        $dari = $total_data > 0 ? $offset + 1 : 0;
+        $sampai = $total_data > 0 ? min($offset + count($query), $total_data) : 0;
+
+        // Tautan paginasi membuka laporanantrian?tgl_awal=...&page=N
+        $pageBase = url([ADMIN, 'laporan', 'laporanantrian']);
+        $pageQuery = ['tgl_awal' => $tgl_awal, 'tgl_akhir' => $tgl_akhir];
+        $pageUrl = function ($target) use ($pageBase, $pageQuery) {
+            return $pageBase . '&' . http_build_query(array_merge($pageQuery, ['page' => $target]));
+        };
+
+        $page_links = [];
+        $page_links[] = ['label' => '«', 'url' => $halaman > 1 ? $pageUrl(1) : '#', 'disabled' => $halaman <= 1, 'active' => false];
+        $page_links[] = ['label' => '‹', 'url' => $halaman > 1 ? $pageUrl($halaman - 1) : '#', 'disabled' => $halaman <= 1, 'active' => false];
+        for ($i = max(1, $halaman - 2); $i <= min($total_halaman, $halaman + 2); $i++) {
+            $page_links[] = ['label' => (string) $i, 'url' => $pageUrl($i), 'disabled' => false, 'active' => $i === $halaman];
+        }
+        $page_links[] = ['label' => '›', 'url' => $halaman < $total_halaman ? $pageUrl($halaman + 1) : '#', 'disabled' => $halaman >= $total_halaman, 'active' => false];
+        $page_links[] = ['label' => '»', 'url' => $halaman < $total_halaman ? $pageUrl($total_halaman) : '#', 'disabled' => $halaman >= $total_halaman, 'active' => false];
+
+        return $this->draw('laporan_antrian.html', [
+            'laporan' => htmlspecialchars_array($query),
+            'tgl_awal' => htmlspecialchars_array($tgl_awal),
+            'tgl_akhir' => htmlspecialchars_array($tgl_akhir),
+            'dari' => $dari,
+            'sampai' => $sampai,
+            'total_data' => $total_data,
+            'halaman' => $halaman,
+            'total_halaman' => $total_halaman,
+            'page_links' => $page_links
+        ]);
+    }
+
+    /**
+     * Query dasar Laporan Antrian Online (kunjungan rawat jalan pada rentang tanggal)
+     */
+    private function _antrianQuery($tgl_awal, $tgl_akhir)
+    {
+        return $this->db('reg_periksa')
+            ->join('pasien', 'pasien.no_rkm_medis = reg_periksa.no_rkm_medis')
+            ->join('poliklinik', 'poliklinik.kd_poli = reg_periksa.kd_poli')
+            ->join('dokter', 'dokter.kd_dokter = reg_periksa.kd_dokter')
+            ->where('reg_periksa.tgl_registrasi', '>=', $tgl_awal)
+            ->where('reg_periksa.tgl_registrasi', '<=', $tgl_akhir)
+            ->where('reg_periksa.status_lanjut', '=', 'Ralan');
     }
 
     public function anyLaporanPenyakitRalan()

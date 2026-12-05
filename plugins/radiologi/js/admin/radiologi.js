@@ -1089,3 +1089,24 @@ $("#form_rincian").on("click","#jam_reg", function(event){
   koneksiWebsocket();
 
 {/if}
+
+// Buka data pasien otomatis bila halaman dibuka dengan ?no_rawat=... (mis. tautan dari modul lain).
+{if: $this->core->checkPermission($this->core->getUserInfo('username'), 'can_update', 'radiologi') == true}
+$(function () {
+  var $manage = $('#manage');
+  var noRawat = $manage.data('auto-no-rawat');
+
+  if (!noRawat) {
+    return;
+  }
+
+  var baseURL = mlite.url + '/' + mlite.admin;
+
+  $.post(baseURL + '/radiologi/form?t=' + mlite.token, {no_rawat: noRawat}, function (data) {
+    $('#form').html(data).show();
+    $.post(baseURL + '/radiologi/statusdaftar?t=' + mlite.token, {no_rawat: noRawat}, function (status) {
+      $('#stts_daftar').html(status).show();
+    });
+  });
+});
+{/if}

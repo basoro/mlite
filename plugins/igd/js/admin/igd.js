@@ -1463,3 +1463,24 @@ $(document).on('blur', 'input[name="tekanan_darah"]', function() {
   koneksiWebsocket();
 
 {/if}
+
+// Buka data pasien otomatis bila halaman dibuka dengan ?no_rawat=... (mis. tautan dari modul lain).
+{if: $this->core->checkPermission($this->core->getUserInfo('username'), 'can_update', 'igd') == true}
+$(function () {
+  var $manage = $('#manage');
+  var noRawat = $manage.data('auto-no-rawat');
+
+  if (!noRawat) {
+    return;
+  }
+
+  var baseURL = mlite.url + '/' + mlite.admin;
+
+  $.post(baseURL + '/igd/form?t=' + mlite.token, {no_rawat: noRawat}, function (data) {
+    $('#form').html(data).show();
+    $.post(baseURL + '/igd/statusdaftar?t=' + mlite.token, {no_rawat: noRawat}, function (status) {
+      $('#stts_daftar').html(status).show();
+    });
+  });
+});
+{/if}

@@ -1058,3 +1058,21 @@ $("#form_rincian").on("click","#jam_billing", function(event){
       $("#form_rincian #jam_billing").val(data);
     });
 });
+
+// Buka billing otomatis bila halaman dibuka dengan ?no_rawat=... (mis. tautan vedika_pro).
+$(function () {
+  var $manage = $('#manage');
+  var noRawat = $manage.data('auto-no-rawat');
+
+  if (!noRawat) {
+    return;
+  }
+
+  $('input:text[name=no_rawat]').val(noRawat);
+  $('input:text[name=no_rkm_medis]').val($manage.data('auto-no-rkm-medis') || '');
+  $('input:text[name=nm_pasien]').val($manage.data('auto-nm-pasien') || '');
+  $('#display').hide();
+  $('#notif').hide();
+  $('#form_rincian').show();
+  refreshKasirRincian(mlite.url + '/' + mlite.admin, noRawat);
+});

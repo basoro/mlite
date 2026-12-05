@@ -1685,3 +1685,32 @@ $("#triase_igd").on("click", "#btn_hapus_triase", function(event){
   koneksiWebsocket();
 
 {/if}
+
+// Buka SOAP pasien otomatis bila halaman dibuka dengan ?no_rawat=... (mis. tautan dari modul lain).
+{if: $this->core->checkPermission($this->core->getUserInfo('username'), 'can_update', 'dokter_igd') == true}
+$(function () {
+  var $manage = $('#manage');
+  var noRawat = $manage.data('auto-no-rawat');
+
+  if (!noRawat) {
+    return;
+  }
+
+  $('input:text[name=no_rawat]').val(noRawat);
+  $('input:text[name=no_rkm_medis]').val($manage.data('auto-no-rkm-medis'));
+  $('input:text[name=nm_pasien]').val($manage.data('auto-nm-pasien'));
+  $('input:text[name=umur]').val($manage.data('auto-umur'));
+  $('input:text[name=tgl_registrasi]').val($manage.data('auto-tgl-registrasi'));
+  $('#display').hide();
+
+  var baseURL = mlite.url + '/' + mlite.admin;
+
+  $.post(baseURL + '/dokter_igd/soap?t=' + mlite.token, {no_rawat: noRawat}, function (data) {
+    $('#form_rincian').hide();
+    $('#form').hide();
+    $('#notif').hide();
+    $('#form_soap').show();
+    $('#soap').html(data).show();
+  });
+});
+{/if}

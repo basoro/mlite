@@ -1496,3 +1496,27 @@ $(document).on('click', 'a[href="#hapus_rujukan_internal"]', function(event){
   koneksiWebsocket();
 
 {/if}
+
+// Buka data pasien otomatis bila halaman dibuka dengan ?no_rawat=... (mis. tautan dari modul lain).
+{if: $this->core->checkPermission($this->core->getUserInfo('username'), 'can_update', 'rawat_jalan') == true}
+$(function () {
+  var $manage = $('#manage');
+  var noRawat = $manage.data('auto-no-rawat');
+
+  if (!noRawat) {
+    return;
+  }
+
+  var baseURL = mlite.url + '/' + mlite.admin;
+
+  $.post(baseURL + '/rawat_jalan/form?t=' + mlite.token, {no_rawat: noRawat}, function (data) {
+    $('#form').html(data).show();
+
+    $.post(baseURL + '/rawat_jalan/statusdaftar?t=' + mlite.token, {no_rawat: noRawat}, function (stts) {
+      $('#stts_daftar').html(stts).show();
+      var getSttsDaftar = $('input:text[name=get_stts_daftar]').val();
+      $('input:hidden[name=stts_daftar]').val(getSttsDaftar);
+    });
+  });
+});
+{/if}

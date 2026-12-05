@@ -1187,3 +1187,28 @@ $(document).on('click', '.table-responsive [data-toggle="dropdown"]', function (
   koneksiWebsocket();
 
 {/if}
+
+// Buka layanan obat otomatis bila halaman dibuka dengan ?no_rawat=... (mis. tautan dari modul lain).
+{if: $this->core->checkPermission($this->core->getUserInfo('username'), 'can_update', 'apotek_ranap') == true}
+$(function () {
+  var $manage = $('#manage');
+  var noRawat = $manage.data('auto-no-rawat');
+
+  if (!noRawat) {
+    return;
+  }
+
+  var baseURL = mlite.url + '/' + mlite.admin;
+
+  $('input:text[name=no_rawat]').val(noRawat);
+  $('input:text[name=no_rkm_medis]').val($manage.data('auto-no-rkm-medis') || '');
+  $('input:text[name=nm_pasien]').val($manage.data('auto-nm-pasien') || '');
+  $('#display').hide();
+  $('#notif').hide();
+
+  $.post(baseURL + '/apotek_ranap/rincian?t=' + mlite.token, {no_rawat: noRawat}, function (data) {
+    $('#form_rincian').show();
+    $('#rincian').html(data).show();
+  });
+});
+{/if}

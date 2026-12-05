@@ -44,9 +44,17 @@ class Admin extends AdminModule
       if(isset($_POST['periode_rawat_akhir'])) {
         $tgl_masuk_akhir = $_POST['periode_rawat_akhir'];
       }
+      // Tautan paginasi membuka pasienoperasi?tgl_awal=...&page=N
+      if(isset($_GET['tgl_awal']) && $_GET['tgl_awal'] != '') {
+        $tgl_masuk = $_GET['tgl_awal'] . ' 00:00:00';
+      }
+      if(isset($_GET['tgl_akhir']) && $_GET['tgl_akhir'] != '') {
+        $tgl_masuk_akhir = $_GET['tgl_akhir'] . ' 23:59:59';
+      }
+      $page = isset($_GET['page']) ? (int) $_GET['page'] : 1;
       $cek_vclaim = $this->db('mlite_modules')->where('dir', 'vclaim')->oneArray();
       $master_berkas_digital = $this->db('master_berkas_digital')->toArray();
-      $this->_Display($tgl_masuk, $tgl_masuk_akhir);
+      $this->_Display($tgl_masuk, $tgl_masuk_akhir, $page);
       return $this->draw('pasienoperasi.html', ['operasi' => htmlspecialchars_array($this->assign), 'cek_vclaim' => htmlspecialchars_array($cek_vclaim), 'master_berkas_digital' => htmlspecialchars_array($master_berkas_digital)]);
     }
 
@@ -63,13 +71,15 @@ class Admin extends AdminModule
         }
         $cek_vclaim = $this->db('mlite_modules')->where('dir', 'vclaim')->oneArray();
         $master_berkas_digital = $this->db('master_berkas_digital')->toArray();
-        $this->_Display($tgl_masuk, $tgl_masuk_akhir);
+        $page = isset($_POST['page']) ? (int) $_POST['page'] : (isset($_GET['page']) ? (int) $_GET['page'] : 1);
+        $this->_Display($tgl_masuk, $tgl_masuk_akhir, $page);
         echo $this->draw('display.html', ['operasi' => htmlspecialchars_array($this->assign), 'cek_vclaim' => htmlspecialchars_array($cek_vclaim), 'master_berkas_digital' => htmlspecialchars_array($master_berkas_digital)]);
         exit();
     }
 
-    public function _Display($tgl_masuk='', $tgl_masuk_akhir='')
+    public function _Display($tgl_masuk='', $tgl_masuk_akhir='', $page=1)
     {
+        ini_set('memory_limit', '512M');
         $this->_addHeaderFiles();
 
         $this->assign['kategori'] = $this->core->getEnum('operasi','kategori');
@@ -110,14 +120,70 @@ class Admin extends AdminModule
             $params[] = $username;
         }
 
-        $stmt = $this->db()->pdo()->prepare($sql);
+        $page = max(1, (int) $page);
+        $perpage = 50;
+        $countStmt = $this->db()->pdo()->prepare("SELECT COUNT(*) FROM ($sql) AS sub");
+        $countStmt->execute($params);
+        $totalRows = (int) $countStmt->fetchColumn();
+        $totalPages = max(1, (int) ceil($totalRows / $perpage));
+        if ($page > $totalPages) {
+          $page = $totalPages;
+        }
+        $offset = ($page - 1) * $perpage;
+
+        // Daftar dibatasi per halaman agar filter periode lebar tidak menghabiskan memori.
+        $stmt = $this->db()->pdo()->prepare($sql
+          . " ORDER BY operasi.tgl_operasi DESC, operasi.no_rawat DESC"
+          . ' LIMIT ' . $perpage . ' OFFSET ' . $offset);
         $stmt->execute($params);
         $rows = $stmt->fetchAll();
 
+        $this->assign['total_rows'] = $totalRows;
+        $this->assign['page'] = $page;
+        $this->assign['perpage'] = $perpage;
+        $this->assign['total_pages'] = $totalPages;
+
+        $pageBase = url([ADMIN, 'operasi', 'pasienoperasi']);
+        $pageQuery = [
+          'tgl_awal' => substr($tgl_masuk, 0, 10),
+          'tgl_akhir' => substr($tgl_masuk_akhir, 0, 10)
+        ];
+        $pageUrl = function ($target) use ($pageBase, $pageQuery) {
+          return $pageBase . '&' . http_build_query(array_merge($pageQuery, ['page' => $target]));
+        };
+
+        $this->assign['page_links'] = [];
+        $this->assign['page_links'][] = ['label' => '«', 'url' => $page > 1 ? $pageUrl(1) : '#', 'disabled' => $page <= 1, 'active' => false];
+        $this->assign['page_links'][] = ['label' => '‹', 'url' => $page > 1 ? $pageUrl($page - 1) : '#', 'disabled' => $page <= 1, 'active' => false];
+        for ($i = max(1, $page - 2); $i <= min($totalPages, $page + 2); $i++) {
+          $this->assign['page_links'][] = ['label' => (string) $i, 'url' => $pageUrl($i), 'disabled' => false, 'active' => $i === $page];
+        }
+        $this->assign['page_links'][] = ['label' => '›', 'url' => $page < $totalPages ? $pageUrl($page + 1) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
+        $this->assign['page_links'][] = ['label' => '»', 'url' => $page < $totalPages ? $pageUrl($totalPages) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
+
+        // Nama paket operasi seluruh baris halaman ini diambil sekaligus dalam satu query
+        // (bukan satu query per baris).
+        $paketPerKode = [];
+        $kodePaketHalaman = [];
+        foreach ($rows as $row) {
+          if (isset($row['kode_paket']) && $row['kode_paket'] !== '') {
+            $kodePaketHalaman[$row['kode_paket']] = true;
+          }
+        }
+        if (!empty($kodePaketHalaman)) {
+          $placeholders = implode(',', array_fill(0, count($kodePaketHalaman), '?'));
+          $stmtPaket = $this->db()->pdo()->prepare(
+            "SELECT kode_paket, nm_perawatan FROM paket_operasi WHERE kode_paket IN ($placeholders)"
+          );
+          $stmtPaket->execute(array_keys($kodePaketHalaman));
+          foreach ($stmtPaket->fetchAll(\PDO::FETCH_ASSOC) as $paketRow) {
+            $paketPerKode[$paketRow['kode_paket']] = $paketRow['nm_perawatan'];
+          }
+        }
+
         $this->assign['list'] = [];
         foreach ($rows as $row) {
-          $paket_operasi = $this->db('paket_operasi')->where('kode_paket', $row['kode_paket'])->oneArray();
-          $row['nm_perawatan'] = $paket_operasi['nm_perawatan'];
+          $row['nm_perawatan'] = isset($paketPerKode[$row['kode_paket']]) ? $paketPerKode[$row['kode_paket']] : '';
           $this->assign['list'][] = $row;
         }
 

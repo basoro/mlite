@@ -36,7 +36,7 @@
     <li role="presentation" class="active">
       <a href="#rawat-jalan" aria-controls="rawat-jalan" role="tab" data-toggle="tab">
         <i class="fa fa-hospital-o"></i> Rawat Jalan
-        <span class="badge" id="count-rawat-jalan">0</span>
+        <span class="badge" id="count-rawat-jalan">{?=isset_or($rawat_jalan.total_rows, 0)?}</span>
       </a>
     </li>
     <li role="presentation">
@@ -50,7 +50,7 @@
   <!-- Tab Content -->
   <div class="tab-content" style="margin-top: 15px;">
     <!-- Tab Rawat Jalan -->
-    <div role="tabpanel" class="tab-pane active" id="rawat-jalan">
+    <div role="tabpanel" class="tab-pane active" id="rawat-jalan" data-total="{?=isset_or($rawat_jalan.total_rows, 0)?}">
       <div class="table-responsive no-margin">
         <table class="table table-striped no-padding dataTables" width="100%">
       <thead>
@@ -187,6 +187,23 @@
         {/loop}
       </tbody>
         </table>
+      </div>
+      <div class="row" style="margin-top: 10px;">
+        <div class="col-sm-6">
+          <p class="text-muted" style="margin: 6px 0;">
+            Halaman {?=isset_or($rawat_jalan.page, 1)?} dari {?=isset_or($rawat_jalan.total_pages, 1)?}
+            &middot; {?=number_format(isset_or($rawat_jalan.total_rows, 0), 0, ',', '.')?} pasien
+          </p>
+        </div>
+        <div class="col-sm-6 text-right">
+          <ul class="pagination pagination-sm" style="margin: 0;">
+            {loop: $rawat_jalan.page_links}
+            <li class="{if: $value.active}active{/if}{if: $value.disabled} disabled{/if}">
+              <a href="{$value.url}">{$value.label}</a>
+            </li>
+            {/loop}
+          </ul>
+        </div>
       </div>
     </div>
     <!-- Tab Rujukan Internal -->
@@ -624,7 +641,24 @@
     });
   });  
   $(".alert-dismissible").fadeTo(3000, 500).slideUp(500);
-  $('.dataTables').DataTable({
+  // Daftar rawat jalan sudah dipaginasi server-side, jadi paginasi/pencarian
+  // bawaan DataTables dimatikan agar tidak menyaring satu halaman saja.
+  $('#rawat-jalan .dataTables').DataTable({
+    "order": [],
+    "paging": false,
+    "searching": false,
+    "info": false,
+    "scrollX": false,
+    "autoWidth": false,
+    "columnDefs": [
+      { "width": "12%", "targets": [0, 2] },
+      { "width": "15%", "targets": 1 },
+      { "width": "10%", "targets": [3, 4, 7, 8] },
+      { "width": "12%", "targets": [5, 6] },
+      { "width": "7%", "targets": 9 }
+    ]
+  });
+  $('#rujukan-internal .dataTables').DataTable({
     "order": [[ 3, "desc" ]],
     "pagingType": "full",
     "language": {
@@ -649,8 +683,6 @@
     ],
     dom: "<<'data-table-title'><'datatable-search'f>><'row'<'col-sm-12'tr>><<'pmd-datatable-pagination' l i p>>"
   });
-  var t = $(".dataTables").DataTable().rows().count();
-  // $(".data-table-title").html('<h3 style="display:inline;float:left;margin-top:0;" class="hidden-xs">Total: ' + t + '</h3>');
   //event.stopPropagation();
 </script>
 <script type="text/javascript">
@@ -1058,14 +1090,8 @@ $(document).ready(function() {
     var rawatJalanCount = 0;
     var rujukanInternalCount = 0;
     
-    // Check if rawat jalan table has DataTables initialized
-    if ($.fn.DataTable.isDataTable('#rawat-jalan .dataTables')) {
-      var rawatJalanTable = $('#rawat-jalan .dataTables').DataTable();
-      rawatJalanCount = rawatJalanTable.page.info().recordsTotal;
-    } else {
-      // Fallback to counting visible rows if DataTables not initialized
-      rawatJalanCount = $('#rawat-jalan tbody tr').length;
-    }
+    // Daftar rawat jalan dipaginasi server-side; badge memakai total dari server.
+    rawatJalanCount = parseInt($('#rawat-jalan').attr('data-total'), 10) || 0;
     
     // Check if rujukan internal table has DataTables initialized
     if ($.fn.DataTable.isDataTable('#rujukan-internal .dataTables')) {

@@ -97,8 +97,38 @@ class Admin extends AdminModule
         if(isset($_POST['status_periksa'])) {
           $status_periksa = $_POST['status_periksa'];
         }
+        // Tautan paginasi membuka manage?tgl_awal=...&page=N
+        if(isset($_GET['tgl_awal']) && $_GET['tgl_awal'] != '') {
+          $tgl_kunjungan = $_GET['tgl_awal'];
+        }
+        if(isset($_GET['tgl_akhir']) && $_GET['tgl_akhir'] != '') {
+          $tgl_kunjungan_akhir = $_GET['tgl_akhir'];
+        }
+        if(isset($_GET['status_periksa'])) {
+          $status_periksa = $_GET['status_periksa'];
+        }
+        $page = isset($_GET['page']) ? (int) $_GET['page'] : 1;
         $cek_vclaim = $this->db('mlite_modules')->where('dir', 'vclaim')->oneArray();
-        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa);
+        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, $page);
+
+        // Tautan dari modul lain dapat membawa ?no_rawat=... agar layanan obat
+        // pasien tersebut langsung dibuka.
+        $this->assign['auto_no_rawat'] = '';
+        $this->assign['auto_no_rkm_medis'] = '';
+        $this->assign['auto_nm_pasien'] = '';
+        if (isset($_GET['no_rawat']) && $_GET['no_rawat'] !== '') {
+            $autoReg = $this->db('reg_periksa')
+                ->join('pasien', 'pasien.no_rkm_medis=reg_periksa.no_rkm_medis')
+                ->where('reg_periksa.no_rawat', $_GET['no_rawat'])
+                ->where('reg_periksa.status_lanjut', 'Ralan')
+                ->oneArray();
+            if (!empty($autoReg)) {
+                $this->assign['auto_no_rawat'] = $autoReg['no_rawat'];
+                $this->assign['auto_no_rkm_medis'] = $autoReg['no_rkm_medis'];
+                $this->assign['auto_nm_pasien'] = $autoReg['nm_pasien'];
+            }
+        }
+
         return $this->draw('manage.html', ['rawat_jalan' => htmlspecialchars_array($this->assign), 'cek_vclaim' => htmlspecialchars_array($cek_vclaim)]);
     }
 
@@ -118,13 +148,15 @@ class Admin extends AdminModule
           $status_periksa = $_POST['status_periksa'];
         }
         $cek_vclaim = $this->db('mlite_modules')->where('dir', 'vclaim')->oneArray();
-        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa);
+        $page = isset($_POST['page']) ? (int) $_POST['page'] : (isset($_GET['page']) ? (int) $_GET['page'] : 1);
+        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, $page);
         echo $this->draw('display.html', ['rawat_jalan' => htmlspecialchars_array($this->assign), 'cek_vclaim' => htmlspecialchars_array($cek_vclaim)]);
         exit();
     }
 
-    public function _Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa='')
+    public function _Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa='', $page=1)
     {
+        ini_set('memory_limit', '512M');
         $this->_addHeaderFiles();
 
         $this->assign['poliklinik']     = $this->db('poliklinik')->where('status', '1')->toArray();
@@ -161,9 +193,49 @@ class Admin extends AdminModule
           $sql .= " AND reg_periksa.status_bayar = 'Sudah Bayar'";
         }
 
-        $stmt = $this->db()->pdo()->prepare($sql);
+        $page = max(1, (int) $page);
+        $perpage = 50;
+        $countStmt = $this->db()->pdo()->prepare("SELECT COUNT(*) FROM ($sql) AS sub");
+        $countStmt->execute($params);
+        $totalRows = (int) $countStmt->fetchColumn();
+        $totalPages = max(1, (int) ceil($totalRows / $perpage));
+        if ($page > $totalPages) {
+          $page = $totalPages;
+        }
+        $offset = ($page - 1) * $perpage;
+
+        // Daftar dibatasi per halaman agar filter periode lebar tidak menghabiskan memori.
+        $stmt = $this->db()->pdo()->prepare($sql
+          . " ORDER BY reg_periksa.tgl_registrasi DESC, reg_periksa.jam_reg DESC, reg_periksa.no_rawat DESC"
+          . ' LIMIT ' . $perpage . ' OFFSET ' . $offset);
         $stmt->execute($params);
         $rows = $stmt->fetchAll();
+
+        $this->assign['total_rows'] = $totalRows;
+        $this->assign['page'] = $page;
+        $this->assign['perpage'] = $perpage;
+        $this->assign['total_pages'] = $totalPages;
+
+        $pageBase = url([ADMIN, 'apotek_ralan', 'manage']);
+        $pageQuery = [
+          'tgl_awal' => $tgl_kunjungan,
+          'tgl_akhir' => $tgl_kunjungan_akhir
+        ];
+        if ($status_periksa !== '') {
+          $pageQuery['status_periksa'] = $status_periksa;
+        }
+        $pageUrl = function ($target) use ($pageBase, $pageQuery) {
+          return $pageBase . '&' . http_build_query(array_merge($pageQuery, ['page' => $target]));
+        };
+
+        $this->assign['page_links'] = [];
+        $this->assign['page_links'][] = ['label' => '«', 'url' => $page > 1 ? $pageUrl(1) : '#', 'disabled' => $page <= 1, 'active' => false];
+        $this->assign['page_links'][] = ['label' => '‹', 'url' => $page > 1 ? $pageUrl($page - 1) : '#', 'disabled' => $page <= 1, 'active' => false];
+        for ($i = max(1, $page - 2); $i <= min($totalPages, $page + 2); $i++) {
+          $this->assign['page_links'][] = ['label' => (string) $i, 'url' => $pageUrl($i), 'disabled' => false, 'active' => $i === $page];
+        }
+        $this->assign['page_links'][] = ['label' => '›', 'url' => $page < $totalPages ? $pageUrl($page + 1) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
+        $this->assign['page_links'][] = ['label' => '»', 'url' => $page < $totalPages ? $pageUrl($totalPages) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
 
         $this->assign['list'] = [];
         foreach ($rows as $row) {

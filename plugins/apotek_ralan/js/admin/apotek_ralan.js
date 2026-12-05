@@ -1231,3 +1231,31 @@ $(document).on('input', '.jumlah_obat, .kandungan_obat, .embalase, .tuslah', fun
         $tbody.closest('table').find('.total_biaya_racikan_display').text(formattedTotalBiaya);
     }
 });
+
+// Buka layanan obat otomatis bila halaman dibuka dengan ?no_rawat=... (mis. tautan dari modul lain).
+{if: $this->core->checkPermission($this->core->getUserInfo('username'), 'can_update', 'apotek_ralan') == true}
+$(function () {
+  var $manage = $('#manage');
+  var noRawat = $manage.data('auto-no-rawat');
+
+  if (!noRawat) {
+    return;
+  }
+
+  var baseURL = mlite.url + '/' + mlite.admin;
+
+  $('input:text[name=no_rawat]').val(noRawat);
+  $('input:text[name=no_rkm_medis]').val($manage.data('auto-no-rkm-medis') || '');
+  $('input:text[name=nm_pasien]').val($manage.data('auto-nm-pasien') || '');
+  $('#display').hide();
+  $('#notif').hide();
+
+  $.post(baseURL + '/apotek_ralan/rincian?t=' + mlite.token, {no_rawat: noRawat}, function (data) {
+    $('#modal_gudangbarang').remove();
+    $('.modal-backdrop').remove();
+    $('body').removeClass('modal-open');
+    $('#form_rincian').show();
+    $('#rincian').html(data).show();
+  });
+});
+{/if}
