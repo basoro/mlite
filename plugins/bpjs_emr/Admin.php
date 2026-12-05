@@ -134,51 +134,48 @@ class Admin extends AdminModule
         $stmt->execute();
         $records = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
+        // Ambil data pendukung seluruh baris halaman ini sekaligus agar tidak
+        // ada query di dalam loop (sebelumnya 10-14 query per baris).
+        $noRawatList = array_column($records, 'no_rawat');
+        $noRawatRanap = [];
+        foreach ($records as $record) {
+            if ($record['status_lanjut'] == 'Ranap') {
+                $noRawatRanap[] = $record['no_rawat'];
+            }
+        }
+
+        $pasienMap = $this->rowsByKey('pasien', 'no_rkm_medis', array_column($records, 'no_rkm_medis'), ['no_ktp', 'nm_pasien']);
+        $dokterMap = $this->rowsByKey('dokter', 'kd_dokter', array_column($records, 'kd_dokter'), ['nm_dokter']);
+        $pegawaiMap = $this->rowsByKey('pegawai', 'nik', array_column($records, 'kd_dokter'), ['no_ktp']);
+        $poliMap = $this->rowsByKey('poliklinik', 'kd_poli', array_column($records, 'kd_poli'), ['nm_poli']);
+        $billingMap = $this->rowsByKey('mlite_billing', 'no_rawat', $noRawatList, ['tgl_billing']);
+        $kamarInapMap = $this->rowsByKey('kamar_inap', 'no_rawat', $noRawatRanap, ['kd_kamar']);
+        $kamarMap = $this->rowsByKey('kamar', 'kd_kamar', array_column($kamarInapMap, 'kd_kamar'), ['kd_bangsal']);
+        $bangsalMap = $this->rowsByKey('bangsal', 'kd_bangsal', array_column($kamarMap, 'kd_bangsal'), ['nm_bangsal']);
+        $ermLogMap = $this->rowsByKey('mlite_bpjs_emr_logs', 'no_rawat', $noRawatList, ['*'], function ($log) {
+            return $log['no_rawat'] . '|' . $log['no_sep'];
+        });
+
         $data_response = [];
         foreach ($records as $row) {
 
-            $erm_response = $this->db('mlite_bpjs_emr_logs')->where('no_rawat', $row['no_rawat'])->where('no_sep', $row['no_sep'])->oneArray();
             $status_lanjut = $row['status_lanjut'];
-            $row['no_ktp_pasien'] = $this->core->getPasienInfo('no_ktp', $row['no_rkm_medis']);
-            $row['nm_pasien'] = $this->core->getPasienInfo('nm_pasien', $row['no_rkm_medis']);
-            $row['nm_dokter'] = $this->core->getDokterInfo('nm_dokter', $row['kd_dokter']);
-            $row['no_ktp_dokter'] = $this->core->getPegawaiInfo('no_ktp', $row['kd_dokter']);
-            $row['nm_poli'] = $this->core->getPoliklinikInfo('nm_poli', $row['kd_poli']);
-            $row['mlite_bpjs_emr_logs'] = $erm_response;
+            $row['no_ktp_pasien'] = $this->rowValue($pasienMap, $row['no_rkm_medis'], 'no_ktp');
+            $row['nm_pasien'] = $this->rowValue($pasienMap, $row['no_rkm_medis'], 'nm_pasien');
+            $row['nm_dokter'] = $this->rowValue($dokterMap, $row['kd_dokter'], 'nm_dokter');
+            $row['no_ktp_dokter'] = $this->rowValue($pegawaiMap, $row['kd_dokter'], 'no_ktp');
+            $row['nm_poli'] = $this->rowValue($poliMap, $row['kd_poli'], 'nm_poli');
+            $ermLogKey = (string) $row['no_rawat'] . '|' . (string) $row['no_sep'];
+            $row['mlite_bpjs_emr_logs'] = isset($ermLogMap[$ermLogKey]) ? $ermLogMap[$ermLogKey] : [];
 
-            $mlite_billing = $this->db('mlite_billing')->where('no_rawat', $row['no_rawat'])->oneArray();
+            $mlite_billing = isset($billingMap[$row['no_rawat']]) ? $billingMap[$row['no_rawat']] : [];
             $row['tgl_pulang'] = isset_or($mlite_billing['tgl_billing'], '');      
 
-            if ($row['status_lanjut'] == 'Ranap') {
-                $row['kd_kamar'] = $this->core->getKamarInapInfo('kd_kamar', $row['no_rawat']);
-                $row['kd_poli'] = $this->core->getKamarInfo('kd_bangsal', $row['kd_kamar']);
-                $row['nm_poli'] = $this->core->getBangsalInfo('nm_bangsal', $row['kd_poli']);
+            if ($status_lanjut == 'Ranap') {
+                $row['kd_kamar'] = $this->rowValue($kamarInapMap, $row['no_rawat'], 'kd_kamar');
+                $row['kd_poli'] = $this->rowValue($kamarMap, $row['kd_kamar'], 'kd_bangsal');
+                $row['nm_poli'] = $this->rowValue($bangsalMap, $row['kd_poli'], 'nm_bangsal');
             }
-
-            $row['pemeriksaan'] = $this->db('pemeriksaan_ralan')
-                ->where('no_rawat', $row['no_rawat'])
-                ->desc('tgl_perawatan')
-                ->oneArray();
-
-            if ($row['status_lanjut'] == 'Ranap') {
-                $row['pemeriksaan'] = $this->db('pemeriksaan_ranap')
-                ->where('no_rawat', $row['no_rawat'])
-                ->desc('tgl_perawatan')
-                ->oneArray();
-            }
-
-            $row['diagnosa_pasien'] = $this->db('diagnosa_pasien')
-                ->join('penyakit', 'penyakit.kd_penyakit=diagnosa_pasien.kd_penyakit')
-                ->where('no_rawat', $row['no_rawat'])
-                ->where('diagnosa_pasien.status', $row['status_lanjut'])
-                ->where('prioritas', '1')
-                ->oneArray();
-
-            $row['prosedur_pasien'] = $this->db('prosedur_pasien')
-                ->join('icd9', 'icd9.kode=prosedur_pasien.kode')
-                ->where('no_rawat', $row['no_rawat'])
-                ->where('prosedur_pasien.status', $row['status_lanjut'])
-                ->oneArray();
 
             $data_response[] = $row;
         }
@@ -189,6 +186,47 @@ class Admin extends AdminModule
             'start_date' => htmlspecialchars($start_date),
             'end_date' => htmlspecialchars($end_date)
         ]);
+    }
+
+    /**
+     * Ambil baris-baris untuk sekumpulan nilai kunci dalam satu query dan
+     * kembalikan peta kunci => baris pertama, agar pemanggil tidak perlu
+     * melakukan query untuk setiap baris daftar.
+     */
+    private function rowsByKey($table, $keyColumn, array $values, array $columns = ['*'], $keyBuilder = null)
+    {
+        $values = array_values(array_unique(array_filter($values, function ($value) {
+            return $value !== null && $value !== '';
+        })));
+        if (empty($values)) {
+            return [];
+        }
+
+        if ($columns !== ['*']) {
+            $columns = array_values(array_unique(array_merge([$keyColumn], $columns)));
+        }
+
+        $sql = 'SELECT ' . implode(', ', $columns) . ' FROM ' . $table
+            . ' WHERE ' . $keyColumn . ' IN (' . implode(', ', array_fill(0, count($values), '?')) . ')';
+        $stmt = $this->db()->pdo()->prepare($sql);
+        $stmt->execute($values);
+
+        $map = [];
+        foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+            $key = $keyBuilder ? (string) call_user_func($keyBuilder, $row) : (string) $row[$keyColumn];
+            if (!isset($map[$key])) {
+                $map[$key] = $row;
+            }
+        }
+        return $map;
+    }
+
+    /**
+     * Baca satu kolom dari peta baris hasil rowsByKey().
+     */
+    private function rowValue(array $map, $key, $field)
+    {
+        return isset($map[$key][$field]) ? $map[$key][$field] : '';
     }
 
     public function postCekkelengkapan()
