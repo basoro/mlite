@@ -1053,6 +1053,30 @@ $("#form_kontrol").on("click", "#simpan_kontrol", function(event){
 });
 
 // ketika tombol simpan diklik
+$("#form_kontrol").on("click", "#add_antrian_bpjs", function(event){
+  var baseURL = mlite.url + '/' + mlite.admin;
+    event.preventDefault();
+    var no_rkm_medis    = $('input:text[name=no_rkm_medis]').val();
+    var no_rujukan      = $('input:text[name=sep_nomor_rujukan]').val();
+    var no_skpd         = $('input:text[name=sep_nomor_skdp]').val();
+    var no_rawat_        = $('input:text[name=no_rawat]').val();
+    var set_no_rawat = no_rawat_.replace(/\//g, '');
+    var tanggal_datang  = $('input:text[name=tanggal_datang]').val();
+    var no_rawat        = "booking_registrasix"+tanggal_datang;
+    var jenis_kunjungan = 2;
+    var nomor_rujukan   = 'BKG'+set_no_rawat;
+
+    var loadURL =  baseURL + '/vclaim/addantrian/' + no_rkm_medis + '/' + no_rawat + '/' + nomor_rujukan + '/' + jenis_kunjungan + '?t=' + mlite.token;
+    var modal = $('#add_antrianModal');
+    var modalContent = $('#add_antrianModal .modal-content');
+
+    modal.off('show.bs.modal');
+    modal.on('show.bs.modal', function () {
+        modalContent.load(loadURL);
+    }).modal();
+    return false;
+});
+
 $("#form_kontrol").on("click", "#simpan_kontrol_bpjs", function(event){
   var baseURL = mlite.url + '/' + mlite.admin;
   event.preventDefault();

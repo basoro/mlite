@@ -629,8 +629,8 @@ class Site extends SiteModule
                 $q = $this->db($table)
                     ->select(['no_reg'])
                     ->where($statusColumn, 'Belum')
-                    ->where('kd_dokter', $kddokter['kd_dokter'])
-                    ->where('kd_poli', $kdpoli['kd_poli_rs']);
+                    ->where('kd_dokter', $kuota['kd_dokter'])
+                    ->where('kd_poli', $kuota['kd_poli']);
 
                 if ($table === 'reg_periksa') {
                     $q->where('tgl_registrasi', $decode['tanggalperiksa']);
@@ -683,7 +683,7 @@ class Site extends SiteModule
                 } else {
                     $response = array(
                         'response' => array(
-                            'namapoli' => $kdpoli['nm_poli_bpjs'],
+                            'namapoli' => $data['nm_poli'],
                             'namadokter' => $data['nm_dokter'],
                             'totalantrean' => $data['total_antrean'],
                             'sisaantrean' => (int)$data['sisa_antrean'],
@@ -1764,8 +1764,8 @@ class Site extends SiteModule
             );
             http_response_code(201);
         } else if ($header[$tokenHeader] == $this->_getToken() && isset($header[$usernameHeader]) && $header[$usernameHeader] == $this->settings->get('jkn_mobile.x_username')) {
-            $tanggal=date("Y-m-d", ($decode['waktu']/1000));
-            $jam = date("H:i:s",($decode['waktu']/1000));
+            $tanggal = date("Y-m-d", (int)($decode['waktu'] / 1000));
+            $jam = date("H:i:s", (int)($decode['waktu']/1000));
             if(empty($decode['kodebooking'])) {
                 $response = array(
                     'metadata' => array(
@@ -1845,13 +1845,23 @@ class Site extends SiteModule
                     }
                 }
                 if(!$booking_registrasi) {
-                    $response = array(
-                        'metadata' => array(
-                            'message' => 'Data Booking tidak ditemukan',
-                            'code' => 201
-                        )
-                    );
-                    http_response_code(201);
+                    if($referensi['jenis_kunjungan'] == '2'){
+                        $response = array(
+                            'metadata' => array(
+                                'message' => 'Anda Sudah Checkin',
+                                'code' => 200
+                            )
+                        );
+                        http_response_code(200);
+                    } else {
+                        $response = array(
+                            'metadata' => array(
+                                'message' => 'Data Booking tidak ditemukan',
+                                'code' => 201
+                            )
+                        );
+                        http_response_code(201);
+                    }
                 }else{
                     if($booking_registrasi['status']=='Terdaftar'){
                         $response = array(
@@ -1886,10 +1896,10 @@ class Site extends SiteModule
                                 $response = array(
                                     'metadata' => array(
                                         'message' => 'Chekin Anda sudah expired, maksimal 1 hari sebelum tanggal periksa dan 1 jam sebelum jam pelayanan berakhir. Silahkan konfirmasi ke layanan pelanggan',
-                                        'code' => 201
+                                        'code' => 422
                                     )
                                 );
-                                http_response_code(201);
+                                http_response_code(422);
                             } else {
                                 $cek_stts_daftar = $this->db('reg_periksa')->where('no_rkm_medis', $booking_registrasi['no_rkm_medis'])->count();
                                 $_POST['stts_daftar'] = 'Baru';
@@ -1931,7 +1941,7 @@ class Site extends SiteModule
                                     }
                                 }
 
-                                $tanggalupdate=date("Y-m-d H:i:s", ($decode['waktu']/1000));
+                                $tanggalupdate=date("Y-m-d H:i:s", (int)($decode['waktu']/1000));
                                 $update = $this->db('booking_registrasi')->where('no_rkm_medis', $pasien['no_rkm_medis'])->where('tanggal_periksa', $referensi['tanggal_periksa'])->update(['status' => 'Terdaftar']);
                                 $insert = $this->db('reg_periksa')
                                 ->save([
@@ -2053,7 +2063,7 @@ class Site extends SiteModule
                                 }
                             }
 
-                            $tanggalupdate=date("Y-m-d H:i:s", ($decode['waktu']/1000));
+                            $tanggalupdate=date("Y-m-d H:i:s", (int)($decode['waktu']/1000));
                             $update = $this->db('booking_registrasi')->where('no_rkm_medis', $pasien['no_rkm_medis'])->where('tanggal_periksa', $referensi['tanggal_periksa'])->update(['status' => 'Terdaftar']);
                             $insert = $this->db('reg_periksa')
                               ->save([
