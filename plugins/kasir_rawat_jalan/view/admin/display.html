@@ -37,28 +37,37 @@
       </tbody>
     </table>
   </div>
+  <div class="row" style="margin-top: 10px;">
+    <div class="col-sm-6">
+      <p class="text-muted" style="margin: 6px 0;">
+        Halaman {?=isset_or($rawat_jalan.page, 1)?} dari {?=isset_or($rawat_jalan.total_pages, 1)?}
+        &middot; {?=number_format(isset_or($rawat_jalan.total_rows, 0), 0, ',', '.')?} pasien
+      </p>
+    </div>
+    <div class="col-sm-6 text-right">
+      <ul class="pagination pagination-sm" style="margin: 0;">
+        {loop: $rawat_jalan.page_links}
+        <li class="{if: $value.active}active{/if}{if: $value.disabled} disabled{/if}">
+          <a href="{$value.url}">{$value.label}</a>
+        </li>
+        {/loop}
+      </ul>
+    </div>
+  </div>
 </div>
 <script type="text/javascript">
   $(".alert-dismissible").fadeTo(3000, 500).slideUp(500);
+  // Daftar sudah dipaginasi server-side, jadi paginasi/pencarian bawaan
+  // DataTables dimatikan agar tidak menyaring satu halaman saja.
   $('.dataTables').DataTable({
-    "order": [[ 3, "desc" ]],
-    "pagingType": "full",
-    "language": {
-      "paginate": {
-        "first": "&laquo;",
-        "last": "&raquo;",
-        "previous": "‹",
-        "next":     "›"
-      },
-      "search": "",
-      "searchPlaceholder": "Search..."
-    },
-    "lengthChange": false,
+    "order": [],
+    "paging": false,
+    "searching": false,
+    "info": false,
     "scrollX": true,
-    dom: "<<'data-table-title'><'datatable-search'f>><'row'<'col-sm-12'tr>><<'pmd-datatable-pagination' l i p>>"
+    dom: "<<'data-table-title'>><'row'<'col-sm-12'tr>>"
   });
-  var t = $(".dataTables").DataTable().rows().count();
-  $(".data-table-title").html('<h3 style="display:inline;float:left;margin-top:0;" class="hidden-xs">Total: ' + t + '</h3>');
+  $(".data-table-title").html('<h3 style="display:inline;float:left;margin-top:0;" class="hidden-xs">Total: {?=isset_or($rawat_jalan.total_rows, 0)?}</h3>');
 </script>
 <script type="text/javascript">
    $(function () {

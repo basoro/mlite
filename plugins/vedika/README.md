@@ -1,8 +1,8 @@
-# Plugin Vedika
+### Plugin Vedika
 
 Dokumentasi singkat penggunaan modul **Vedika** di mLITE untuk pengelolaan klaim online BPJS melalui sistem e-Klaim (bridging INA-CBG).
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Vedika**.
@@ -20,7 +20,7 @@ Dokumentasi singkat penggunaan modul **Vedika** di mLITE untuk pengelolaan klaim
   - User Vedika
   - Pengaturan
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Index (Daftar Pasien Siap Klaim)**
    - Buka submenu **Index** untuk melihat daftar pasien rawat jalan atau rawat inap yang siap diklaim.
@@ -52,7 +52,7 @@ Dokumentasi singkat penggunaan modul **Vedika** di mLITE untuk pengelolaan klaim
    - Isi diagnosa utama dan sekunder (ICD-10), prosedur (ICD-9), dan data klinis lainnya.
    - Ubah diagnosa dan prosedur melalui form khusus (Ubah Diagnosa / Ubah Prosedur).
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Pengaturan**
    - Buka submenu **Pengaturan** untuk mengisi konfigurasi e-Klaim:
@@ -81,7 +81,7 @@ Dokumentasi singkat penggunaan modul **Vedika** di mLITE untuk pengelolaan klaim
    - Pantau riwayat pengiriman data ke e-Klaim beserta respons dari server.
    - Gunakan log ini untuk troubleshooting klaim yang gagal terkirim.
 
-## Catatan
+#### Catatan
 
 - Plugin ini memerlukan koneksi ke server e-Klaim RS dan API BPJS VClaim yang sudah dikonfigurasi.
 - Kredensial BPJS (ConsID, SecretKey, UserKey, ApiUrl) dikonfigurasi di pengaturan global mLITE, bukan di pengaturan Vedika.

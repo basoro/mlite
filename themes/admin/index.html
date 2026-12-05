@@ -11,130 +11,7 @@
     <link href="{$mlite.path}/assets/css/animate.min.css?v={$mlite.version}" rel="stylesheet">
     <link href="{?=url(THEMES.'/admin/css/style.css?v=1122'.$mlite.version)?}" rel="stylesheet">
     <link href="{$mlite.path}/assets/css/font-awesome.css?v={$mlite.version}" rel="stylesheet">
-<style>
-.navbar li.menu-icon {
-  border: 2px solid #dddddd;
-  border-radius: 5px;
-  margin: 6px 3px;
-}
-.navbar-icon-top .navbar-nav>li>a>.fa, .navbar-icon-top .navbar-nav>li>a>.glyphicon {
-    position: relative;
-    width: 36px;
-    font-size: 24px;
-}
-.menu-top .navbar-nav>li>a {
-    font-size: 14px;
-}
-.menu-top .navbar-nav>li>a>.fa {
-    position: relative;
-    width: 10px !important;
-    font-size: 14px;
-}
-.navbar-icon-top .navbar-nav>li>a>.fa>.badge, .navbar-icon-top .navbar-nav>li>a>.glyphicon>.badge {
-    position: absolute;
-    right: 0;
-    font-family: sans-serif;
-}
-.navbar-icon-top .navbar-nav>li>a>.fa {
-    top: 3px;
-    line-height: 12px;
-}
-.navbar-icon-top .navbar-nav>li>a>.fa>.badge {
-    top: -10px;
-}
-.navbar-icon-top .navbar-nav>li>a>.glyphicon {
-    top: 6px;
-    line-height: 6px;
-}
-.navbar-icon-top .navbar-nav>li>a>.glyphicon>.badge {
-    top: -16px;
-}  
-@media (min-width: 768px) {
-    .navbar-icon-top .navbar-brand {
-        padding: 25px 15px;
-    }
-    .navbar-icon-top .navbar-text {
-        margin-top: 25px;
-        margin-bottom: 25px;
-    }
-    .navbar-icon-top .navbar-btn, .navbar-icon-top .navbar-form {
-        margin-top: 18px;
-        margin-bottom: 18px;
-    }
-    .navbar-icon-top .navbar-nav>li>a {
-        text-align: center;
-        display: table-cell;
-        height: 70px;
-        vertical-align: middle;
-        padding-top: 0;
-        padding-bottom: 0;
-    }
-    .menu-top .navbar-nav>li>a {
-        text-align: center;
-        display: table-cell;
-        height: 34px;
-        vertical-align: middle;
-        padding-top: 0;
-        padding-bottom: 0;
-        color: #ffffff;
-      }
-    .menu-top .navbar-nav>li>a:hover {
-      border-radius: 5px;
-      background-color: #c4c4c4;
-      color: #000000;
-    }
-    .menu-top .navbar-nav>li>a:focus {
-      color: #efefef !important;
-    }
-    .navbar-icon-top .navbar-nav>li>a>.fa, .navbar-icon-top .navbar-nav>li>a>.glyphicon {
-        display: block;
-        width: 48px;
-        margin: 2px auto 4px auto;
-        top: 0;
-        line-height: 24px;
-    }
-    .navbar-icon-top .navbar-nav>li>a>.fa>.badge, .navbar-icon-top .navbar-nav>li>a>.glyphicon>.badge {
-        top: -7px;
-    }
-}
 
-/* Dropdown menu 2 columns layout */
-.dropdown-menu.columns-2 {
-    min-width: 400px;
-    padding: 10px 0;
-}
-
-.dropdown-menu.columns-2 > li {
-    float: left;
-    width: 50%;
-}
-
-.dropdown-menu.columns-2:after {
-    content: "";
-    display: table;
-    clear: both;
-}
-
-/* Fix submenu positioning in 2-column layout */
-.dropdown-submenu > .dropdown-menu {
-    left: 100%;
-    margin-top: -6px;
-    margin-left: -1px;
-}
-
-/* Responsive adjustments */
-@media (max-width: 767px) {
-    .dropdown-menu.columns-2 {
-        min-width: 100%;
-    }
-    
-    .dropdown-menu.columns-2 > li {
-        width: 100%;
-        float: none;
-    }
-}
-
-</style>
     <!-- PWA Support -->
     <link rel="manifest" href="{$mlite.path}/manifest.json" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -194,205 +71,247 @@
           <div class="container-fluid bg-primary menu-top" style="margin: 0 !important;padding: 0 !important;border-bottom: #b6b6b6 2px solid;">
             <div id="navbar" class="navbar-collapse collapse">
               <ul class="nav navbar-nav">
-                <li class="dropdown">
-                  <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false"><img src="{?=url()?}/favicon.png" height="20px"></a>
+                <li class="dropdown{if: isset_or($module.category) == 'main' && empty($mlite.is_rme_pasien_page)} active{/if}">
+                  <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false"><img src="{?=url()?}/favicon.png" height="20px" style="margin-right: 5px;"> mLITE</a>
                   <ul class="dropdown-menu">
-                    <li><a href="#" data-toggle="modal" data-target="#tentangModal"> Tentang</a></li>
-                    <li><a href="{?=url([ADMIN,'dashboard', 'menu'])?}" data-toggle="modal" data-target="#menuModal"> Menu</a></li>
+                    <li><a href="#" data-toggle="modal" data-target="#tentangModal" class="dropdown-item"><i class="fa fa-info-circle rsgm-dd-ico"></i><span>Tentang</span></a></li>
+                    <li><a href="{?=url([ADMIN,'dashboard', 'menu'])?}" data-toggle="modal" data-target="#menuModal" class="dropdown-item"><i class="fa fa-th rsgm-dd-ico"></i><span>Menu</span></a></li>
                     <li role="separator" class="divider"></li>                  
                     {loop: $mlite.nav}
                     {if: $value.category == 'main'}
-                    <li{if: !empty($value.subnav)} class="dropdown-submenu"{/if}>
-                        {if: !empty($value.subnav)}
-                        <a class="dropdown-toggle" href="#" role="button" data-toggle="dropdown" aria-expanded="false">
-                          {$value.name}
-                        </a>
-                        <ul class="dropdown-menu {if: $value.name == 'Master Data'}columns-2{/if}">
-                            {loop: $value.subnav}
-                            <li><a href="{$value.url}" class="dropdown-item">{$value.name}</a></li>
-                            {/loop}
-                        </ul>
-                        {else} 
-                        <a class="dropdown-item" href="{$value.url}">{$value.name}</a>
-                        {/if}
+                    <li class="{if: !empty($value.subnav)}dropdown-submenu {/if}{if: !empty($value.active)}active{/if}">
+                      {if: !empty($value.subnav)}
+                      <a href="{$value.url}" class="dropdown-item">
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <span>{$value.name}</span>
+                      </a>
+                      <ul class="dropdown-menu {if: $value.name == 'Master Data'}columns-2{/if}">
+                        {loop: $value.subnav as $sub}
+                        <li class="{if: !empty($sub.active)}active{/if}">
+                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{$sub.name}</span></a>
+                        </li>
+                        {/loop}
+                      </ul>
+                      {else}
+                      <a href="{$value.url}" class="dropdown-item">
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <span>{$value.name}</span>
+                      </a>
+                      {/if}
                     </li>
                     {/if}
                     {/loop}
                     <li role="separator" class="divider"></li>
-                    <li><a href="#" data-toggle="modal" data-target="#menuModal"> Login</a></li>
+                    <li><a href="#" data-toggle="modal" data-target="#menuModal" class="dropdown-item"><i class="fa fa-sign-in rsgm-dd-ico"></i><span>Login</span></a></li>
                   </ul>  
                 </li>
-                <li class="dropdown">
+                <li class="dropdown{if: isset_or($module.category) == 'layanan' && empty($mlite.is_rme_pasien_page)} active{/if}">
                   <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Layanan</a>
                   <ul class="dropdown-menu">
                     {loop: $mlite.nav}
                     {if: $value.category == 'layanan'}
-                    <li{if: !empty($value.subnav)} class="dropdown-submenu"{/if}>
-                        {if: !empty($value.subnav)}
-                        <a class="dropdown-toggle" href="#" role="button" data-toggle="dropdown" aria-expanded="false">
-                          {$value.name}
-                        </a>
-                        <ul class="dropdown-menu">
-                            {loop: $value.subnav}
-                            <li><a href="{$value.url}" class="dropdown-item">{$value.name}</a></li>
-                            {/loop}
-                        </ul>
-                        {else} 
-                        <a class="dropdown-item" href="{$value.url}">{$value.name}</a>
-                        {/if}
+                    <li class="{if: !empty($value.subnav)}dropdown-submenu {/if}{if: !empty($value.active)}active{/if}">
+                      {if: !empty($value.subnav)}
+                      <a href="{$value.url}" class="dropdown-item">
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <span>{$value.name}</span>
+                      </a>
+                      <ul class="dropdown-menu">
+                        {loop: $value.subnav as $sub}
+                        <li class="{if: !empty($sub.active)}active{/if}">
+                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{$sub.name}</span></a>
+                        </li>
+                        {/loop}
+                      </ul>
+                      {else}
+                      <a href="{$value.url}" class="dropdown-item">
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <span>{$value.name}</span>
+                      </a>
+                      {/if}
                     </li>
                     {/if}
                     {/loop}
-                  </ul>  
+                  </ul>
                 </li>
-                <li class="dropdown">
+                <li class="dropdown{if: isset_or($module.category) == 'manajemen'} active{/if}">
                   <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Manajemen</a>
                   <ul class="dropdown-menu">
                     {loop: $mlite.nav}
                     {if: $value.category == 'manajemen'}
-                    <li{if: !empty($value.subnav)} class="dropdown-submenu"{/if}>
-                        {if: !empty($value.subnav)}
-                        <a class="dropdown-toggle" href="#" role="button" data-toggle="dropdown" aria-expanded="false">
-                          {$value.name}
-                        </a>
-                        <ul class="dropdown-menu">
-                            {loop: $value.subnav}
-                            <li><a href="{$value.url}" class="dropdown-item">{$value.name}</a></li>
-                            {/loop}
-                        </ul>
-                        {else} 
-                        <a class="dropdown-item" href="{$value.url}">{$value.name}</a>
-                        {/if}
+                    <li class="{if: !empty($value.subnav)}dropdown-submenu {/if}{if: !empty($value.active)}active{/if}">
+                      {if: !empty($value.subnav)}
+                      <a href="{$value.url}" class="dropdown-item">
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <span>{$value.name}</span>
+                      </a>
+                      <ul class="dropdown-menu">
+                        {loop: $value.subnav as $sub}
+                        <li class="{if: !empty($sub.active)}active{/if}">
+                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{$sub.name}</span></a>
+                        </li>
+                        {/loop}
+                      </ul>
+                      {else}
+                      <a href="{$value.url}" class="dropdown-item">
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <span>{$value.name}</span>
+                      </a>
+                      {/if}
                     </li>
                     {/if}
                     {/loop}
-                  </ul>  
+                  </ul>
                 </li>
-                <li class="dropdown">
+                <li class="dropdown{if: isset_or($module.category) == 'farmasi'} active{/if}">
                   <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Farmasi</a>
                   <ul class="dropdown-menu">
                     {loop: $mlite.nav}
                     {if: $value.category == 'farmasi'}
-                    <li{if: !empty($value.subnav)} class="dropdown-submenu"{/if}>
-                        {if: !empty($value.subnav)}
-                        <a class="dropdown-toggle" href="#" role="button" data-toggle="dropdown" aria-expanded="false">
-                          {$value.name}
-                        </a>
-                        <ul class="dropdown-menu">
-                            {loop: $value.subnav}
-                            <li><a href="{$value.url}" class="dropdown-item">{$value.name}</a></li>
-                            {/loop}
-                        </ul>
-                        {else} 
-                        <a class="dropdown-item" href="{$value.url}">{$value.name}</a>
-                        {/if}
+                    <li class="{if: !empty($value.subnav)}dropdown-submenu {/if}{if: !empty($value.active)}active{/if}">
+                      {if: !empty($value.subnav)}
+                      <a href="{$value.url}" class="dropdown-item">
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <span>{$value.name}</span>
+                      </a>
+                      <ul class="dropdown-menu">
+                        {loop: $value.subnav as $sub}
+                        <li class="{if: !empty($sub.active)}active{/if}">
+                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{$sub.name}</span></a>
+                        </li>
+                        {/loop}
+                      </ul>
+                      {else}
+                      <a href="{$value.url}" class="dropdown-item">
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <span>{$value.name}</span>
+                      </a>
+                      {/if}
                     </li>
                     {/if}
                     {/loop}
-                  </ul>  
+                  </ul>
                 </li>
-                <li class="dropdown">
+                <li class="dropdown{if: isset_or($module.category) == 'rekammedik'} active{/if}">
                   <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Rekan Medik</a>
                   <ul class="dropdown-menu">
                     {loop: $mlite.nav}
                     {if: $value.category == 'rekammedik'}
-                    <li{if: !empty($value.subnav)} class="dropdown-submenu"{/if}>
-                        {if: !empty($value.subnav)}
-                        <a class="dropdown-toggle" href="#" role="button" data-toggle="dropdown" aria-expanded="false">
-                          {$value.name}
-                        </a>
-                        <ul class="dropdown-menu">
-                            {loop: $value.subnav}
-                            <li><a href="{$value.url}" class="dropdown-item">{$value.name}</a></li>
-                            {/loop}
-                        </ul>
-                        {else} 
-                        <a class="dropdown-item" href="{$value.url}">{$value.name}</a>
-                        {/if}
+                    <li class="{if: !empty($value.subnav)}dropdown-submenu {/if}{if: !empty($value.active)}active{/if}">
+                      {if: !empty($value.subnav)}
+                      <a href="{$value.url}" class="dropdown-item">
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <span>{$value.name}</span>
+                      </a>
+                      <ul class="dropdown-menu">
+                        {loop: $value.subnav as $sub}
+                        <li class="{if: !empty($sub.active)}active{/if}">
+                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{$sub.name}</span></a>
+                        </li>
+                        {/loop}
+                      </ul>
+                      {else}
+                      <a href="{$value.url}" class="dropdown-item">
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <span>{$value.name}</span>
+                      </a>
+                      {/if}
                     </li>
                     {/if}
                     {/loop}
-                  </ul>  
+                  </ul>
                 </li>
-                <li class="dropdown">
+                <li class="dropdown{if: isset_or($module.category) == 'bridging'} active{/if}">
                   <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Bridging</a>
                   <ul class="dropdown-menu">
                     {loop: $mlite.nav}
                     {if: $value.category == 'bridging'}
-                    <li{if: !empty($value.subnav)} class="dropdown-submenu"{/if}>
-                        {if: !empty($value.subnav)}
-                        <a class="dropdown-toggle" href="#" role="button" data-toggle="dropdown" aria-expanded="false">
-                          {$value.name}
-                        </a>
-                        <ul class="dropdown-menu">
-                            {loop: $value.subnav}
-                            <li><a href="{$value.url}" class="dropdown-item">{$value.name}</a></li>
-                            {/loop}
-                        </ul>
-                        {else} 
-                        <a class="dropdown-item" href="{$value.url}">{$value.name}</a>
-                        {/if}
+                    <li class="{if: !empty($value.subnav)}dropdown-submenu {/if}{if: !empty($value.active)}active{/if}">
+                      {if: !empty($value.subnav)}
+                      <a href="{$value.url}" class="dropdown-item">
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <span>{$value.name}</span>
+                      </a>
+                      <ul class="dropdown-menu">
+                        {loop: $value.subnav as $sub}
+                        <li class="{if: !empty($sub.active)}active{/if}">
+                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{$sub.name}</span></a>
+                        </li>
+                        {/loop}
+                      </ul>
+                      {else}
+                      <a href="{$value.url}" class="dropdown-item">
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <span>{$value.name}</span>
+                      </a>
+                      {/if}
                     </li>
                     {/if}
                     {/loop}
-                  </ul>  
+                  </ul>
                 </li>
-                <li class="dropdown">
+                <li class="dropdown{if: isset_or($module.category) == 'keuangan'} active{/if}">
                   <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Keuangan</a>
                   <ul class="dropdown-menu">
                     {loop: $mlite.nav}
                     {if: $value.category == 'keuangan'}
-                    <li{if: !empty($value.subnav)} class="dropdown-submenu"{/if}>
-                        {if: !empty($value.subnav)}
-                        <a class="dropdown-toggle" href="#" role="button" data-toggle="dropdown" aria-expanded="false">
-                          {$value.name}
-                        </a>
-                        <ul class="dropdown-menu">
-                            {loop: $value.subnav}
-                            <li><a href="{$value.url}" class="dropdown-item">{$value.name}</a></li>
-                            {/loop}
-                        </ul>
-                        {else} 
-                        <a class="dropdown-item" href="{$value.url}">{$value.name}</a>
-                        {/if}
+                    <li class="{if: !empty($value.subnav)}dropdown-submenu {/if}{if: !empty($value.active)}active{/if}">
+                      {if: !empty($value.subnav)}
+                      <a href="{$value.url}" class="dropdown-item">
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <span>{$value.name}</span>
+                      </a>
+                      <ul class="dropdown-menu">
+                        {loop: $value.subnav as $sub}
+                        <li class="{if: !empty($sub.active)}active{/if}">
+                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{$sub.name}</span></a>
+                        </li>
+                        {/loop}
+                      </ul>
+                      {else}
+                      <a href="{$value.url}" class="dropdown-item">
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <span>{$value.name}</span>
+                      </a>
+                      {/if}
                     </li>
                     {/if}
                     {/loop}
-                  </ul>  
+                  </ul>
                 </li>
-                <li class="dropdown">
+                <li class="dropdown{if: isset_or($module.category) == 'anjungan'} active{/if}">
                   <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Anjungan</a>
                   <ul class="dropdown-menu">
                     {if: $mlite.presensi}
-                    <li><a href="{?=url()?}/anjungan/presensi" target="_blank">Presensi Pegawai</a></li>
+                    <li><a href="{?=url()?}/anjungan/presensi" target="_blank" class="dropdown-item"><i class="fa fa-id-badge rsgm-dd-ico"></i><span>Presensi Pegawai</span></a></li>
                     {/if}
-                    <li><a href="{?=url()?}/anjungan/bed" target="_blank">Ketersediaan Kamar</a></li>
-                    <li><a href="{?=url()?}/anjungan/pasien" target="_blank">Anjungan Pasien Mandiri</a></li>
-                    <li><a href="{?=url()?}/anjungan/sep" target="_blank">Anjungan Cetak SEP</a></li>
-                    <li><a href="{?=url()?}/anjungan/apotek/ambilantrian" target="_blank">Anjungan Apotek</a></li>
-                    <li><a href="{?=url()?}/jknmobilefktp/apm" target="_blank">Anjungan Pasien FKTP</a></li>
+                    <li><a href="{?=url()?}/anjungan/bed" target="_blank" class="dropdown-item"><i class="fa fa-bed rsgm-dd-ico"></i><span>Ketersediaan Kamar</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/pasien" target="_blank" class="dropdown-item"><i class="fa fa-desktop rsgm-dd-ico"></i><span>Anjungan Pasien Mandiri</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/sep" target="_blank" class="dropdown-item"><i class="fa fa-print rsgm-dd-ico"></i><span>Anjungan Cetak SEP</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/apotek/ambilantrian" target="_blank" class="dropdown-item"><i class="fa fa-ticket rsgm-dd-ico"></i><span>Anjungan Apotek</span></a></li>
+                    <li><a href="{?=url()?}/jknmobilefktp/apm" target="_blank" class="dropdown-item"><i class="fa fa-mobile rsgm-dd-ico"></i><span>Anjungan Pasien FKTP</span></a></li>
                     <li role="separator" class="divider"></li>
-                    <li><a href="{?=url()?}/anjungan/loket" target="_blank">Antrian Loket</a></li>
-                    <li><a href="{?=url()?}/anjungan/laboratorium" target="_blank">Antrian Laboratorium</a></li>
-                    <li><a href="{?=url()?}/anjungan/radiologi" target="_blank">Antrian Radiologi</a></li>
-                    <li><a href="{?=url()?}/anjungan/apotek" target="_blank">Antrian Apotek</a></li>
-                    <li><a href="{?=url()?}/anjungan/poli" target="_blank">Antrian Poliklinik</a></li>
-                    <li><a href="{?=url()?}/anjungan/jadwaloperasi" target="_blank">Jadwal Operasi</a></li>
-                    <li><a href="{?=url()?}/jknmobilefktp/display" target="_blank">Display Antrian FKTP</a></li>
+                    <li><a href="{?=url()?}/anjungan/loket" target="_blank" class="dropdown-item"><i class="fa fa-television rsgm-dd-ico"></i><span>Antrian Loket</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/laboratorium" target="_blank" class="dropdown-item"><i class="fa fa-flask rsgm-dd-ico"></i><span>Antrian Laboratorium</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/radiologi" target="_blank" class="dropdown-item"><i class="fa fa-film rsgm-dd-ico"></i><span>Antrian Radiologi</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/apotek" target="_blank" class="dropdown-item"><i class="fa fa-medkit rsgm-dd-ico"></i><span>Antrian Apotek</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/poli" target="_blank" class="dropdown-item"><i class="fa fa-stethoscope rsgm-dd-ico"></i><span>Antrian Poliklinik</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/jadwaloperasi" target="_blank" class="dropdown-item"><i class="fa fa-calendar-check-o rsgm-dd-ico"></i><span>Jadwal Operasi</span></a></li>
+                    <li><a href="{?=url()?}/jknmobilefktp/display" target="_blank" class="dropdown-item"><i class="fa fa-television rsgm-dd-ico"></i><span>Display Antrian FKTP</span></a></li>
                     <li role="separator" class="divider"></li>
-                    <li><a href="{?=url()?}/anjungan/poli/all" target="_blank">Antrian Poliklinik Alternatif</a></li>
+                    <li><a href="{?=url()?}/anjungan/poli/all" target="_blank" class="dropdown-item"><i class="fa fa-th-list rsgm-dd-ico"></i><span>Antrian Poliklinik Alternatif</span></a></li>
                     {loop: $mlite.poliklinik}
                       {if: $value.attr == 'selected'}
-                        <li><a href="{?=url()?}/anjungan/poli/{$value.kd_poli}" target="_blank">Antrian {$value.nm_poli}</a></li>
+                        <li><a href="{?=url()?}/anjungan/poli/{$value.kd_poli}" target="_blank" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>Antrian {$value.nm_poli}</span></a></li>
                       {/if}
-                    {/loop}  
+                    {/loop}
                   </ul>
                 </li>
-                <li class="dropdown">
+                <li class="dropdown{if: isset_or($module.category) == 'bantuan'} active{/if}">
                   <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Bantuan</a>
                   <ul class="dropdown-menu">
-                    <li><a href="#" data-toggle="modal" data-target="#bantuanModal"> Bantuan</a></li>
-                  </ul>  
+                    <li><a href="#" data-toggle="modal" data-target="#bantuanModal" class="dropdown-item"><i class="fa fa-question-circle rsgm-dd-ico"></i><span>Bantuan</span></a></li>
+                  </ul>
                 </li>
               </ul>  
             </div><!--/.nav-collapse -->
@@ -458,7 +377,7 @@
             <div class="container-fluid">
                 <div class="row">
                     <div class="col-lg-12" style="margin-bottom:0px !important;">
-                        <h2 class="content-title">{if: $module.name == 'Rawat Jalan' | $module.name == 'Pengguna'}<a href="{?=url([ADMIN,$module.dir,'index'])?}">{$module.name}</a>{else}<a href="{?=url([ADMIN,$module.dir,'manage'])?}">{$module.name}</a>{/if} <a href="{?=url([ADMIN,'dashboard','help',$module.dir])?}" data-toggle="modal" data-target="#moduleModal"><span class="pull-right"><small class="hidden-xs">Help</small> <i class="fa fa-question-circle-o" aria-hidden="true"></i></span></a></h2>
+                        <h3 class="content-title">{if: $module.name == 'Rawat Jalan' | $module.name == 'Pengguna'}<a href="{?=url([ADMIN,$module.dir,'index'])?}">{$module.name}</a>{else}<a href="{?=url([ADMIN,$module.dir,'manage'])?}">{$module.name}</a>{/if} <a href="{?=url([ADMIN,'dashboard','help',$module.dir])?}" data-toggle="modal" data-target="#moduleModal"><span class="pull-right"><small class="hidden-xs">Help</small> <i class="fa fa-question-circle-o" aria-hidden="true"></i></span></a></h3>
                         {$module.content}
                     </div>
                 </div>
@@ -473,7 +392,7 @@
         Made with <i class="fa fa-heart text-danger"></i> by <a href="https://basoro.id/" target="_blank"><b>drg. F. Basoro</b>.</a>
         {$mlite.powered}.
       </p>
-      <p><i class="fa fa-fw fa-calendar"></i> <span>{$mlite.tanggal}</span> <i class="fa fa-fw fa-clock-o"></i><span id="clock"></span> <i class="fa fa-fw fa-user"></i> <span>{?= sprintf('Login sebagai <strong>%s</strong>', $mlite.username) ?}</span></p>
+      <p><i class="fa fa-fw fa-calendar"></i> <span>{$mlite.tanggal}</span> <i class="fa fa-fw fa-clock-o"></i><span id="clock"></span> <i class="fa fa-fw fa-user"></i> <span>{?= sprintf('Login sebagai <strong>%s</strong>', e($mlite.username)) ?}</span></p>
     </footer>
 
     {if: $this->core->getUserInfo('role') == 'medis'}
@@ -561,7 +480,7 @@
                     <p><b>Medic LITE Indonesia</b><br>
                       Clean, Light and Modular Medical Management Systems</p>
                     <p>Made with <i class="fa fa-heart text-danger"></i> and <i class="fa fa-coffee text-primary"></i> by <a href="https://basoro.id/" target="_blank"><b>drg. F. Basoro</b></a> & Friends.</p>
-                    <p>Thank you to our main sponsors <span class="badge badge-info badge-style-light">RSUD H. Damanhuri Barabai</span> and <span class="badge badge-warning badge-style-light">RS Aura Syifa Kediri</span>. Also Klinik Utama Cahaya Imani Kandangan, RSUD Datu Sanggul Rantau, RSUD Daha Sejahtera Kandangan and other hospitals that we cannot mention one by one. Also contributors who have been involved in development.</p>
+                    <p>Thank you to our main sponsors <span class="badge badge-info badge-style-light">RSUD H. Damanhuri Barabai</span>, <span class="badge badge-warning badge-style-light">RS Aura Syifa Kediri</span> and Klinik Utama Cahaya Imani Kandangan. Also contributors who have been involved in development.</p>
                     <p>Email: dentix.id@gmail.com - Telegram: @basoro</p>
                     <p>Copyright © 2018 - {?=date('Y')?}</p>
                   </div>

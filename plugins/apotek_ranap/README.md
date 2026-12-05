@@ -1,15 +1,15 @@
-# Plugin Apotek Ranap
+### Plugin Apotek Ranap
 
 Dokumentasi singkat penggunaan modul **Apotek Rawat Inap** di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Apotek Ranap**.
 - Pilih submenu sesuai kebutuhan:
   - Kelola
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Petugas apotek rawat inap menggunakan menu **Kelola** untuk seluruh proses pelayanan resep pasien yang sedang dirawat:
 
@@ -33,7 +33,7 @@ Petugas apotek rawat inap menggunakan menu **Kelola** untuk seluruh proses pelay
 4. **Rincian Resep**
    - Buka **Rincian** untuk melihat detail biaya dan item resep yang sudah diproses per episode rawat.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Konfigurasi Depo Apotek Ranap**
    - Pastikan pengaturan `farmasi.deposranap` sudah mengarah ke kode bangsal/gudang apotek rawat inap yang benar (diatur di modul Farmasi/Settings).
@@ -43,7 +43,7 @@ Petugas apotek rawat inap menggunakan menu **Kelola** untuk seluruh proses pelay
    - Jika modul **VClaim** aktif, kolom SEP akan ditampilkan pada daftar pasien.
    - Pastikan modul VClaim sudah dikonfigurasi agar data klaim JKN pasien rawat inap dapat diakses.
 
-## Catatan
+#### Catatan
 
 - Resep rawat inap hanya dapat diproses untuk pasien yang tercatat aktif di rawat inap (tabel `kamar_inap`).
 - Filter berdasarkan tanggal masuk memudahkan pemantauan pasien lama maupun pasien baru yang masuk hari ini.

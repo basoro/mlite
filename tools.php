@@ -5,6 +5,7 @@
  * 
  * Usage: PHP_CLI_SERVER_WORKERS=8 php -S localhost:8000 tools.php
  * Usage: PHP_CLI_SERVER_WORKERS=8 ~/Server/runtime/php/bin/php -c ~/Server/data/php.ini -S 0.0.0.0:8000 tools.php
+ * Usage: PHP_CLI_SERVER_WORKERS=8 /opt/homebrew/opt/php@8.3/bin/php -c /opt/homebrew/etc/php/8.3/php.ini -S 0.0.0.0:8000 tools.php (PHP 8.3 via Homebrew di macOS)
  */
 
 if (!defined('BASE_DIR')) {
@@ -28,6 +29,17 @@ if (preg_match('#^/(systems|themes|tmp)/.*\.php$#', $uri)) {
 }
 
 if (preg_match('/\.(sdb|md|txt|env)$/i', $uri)) {
+    http_response_code(403);
+    echo "Access Denied";
+    exit;
+}
+
+// Direktori internal, runtime PHP, dan berkas konfigurasi tidak boleh disajikan.
+if (
+    preg_match('#^/(vendor|backup|php|windows|\.git)(/|$)#i', $uri)
+    || preg_match('#/(composer\.(json|lock)|start\.bat|\.htaccess|\.user\.ini|php\.ini)$#i', $uri)
+    || preg_match('/\.(sql|log|ini|pem)$/i', $uri)
+) {
     http_response_code(403);
     echo "Access Denied";
     exit;

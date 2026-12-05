@@ -1,8 +1,8 @@
-# Plugin Penjualan
+### Plugin Penjualan
 
 Dokumentasi singkat penggunaan modul **Penjualan** di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Penjualan**.
@@ -11,7 +11,7 @@ Dokumentasi singkat penggunaan modul **Penjualan** di mLITE.
   - Order Baru
   - Barang Jualan
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Penjualan**
    - Halaman ini menampilkan daftar semua transaksi penjualan yang pernah dibuat.
@@ -38,7 +38,7 @@ Dokumentasi singkat penggunaan modul **Penjualan** di mLITE.
 5. **Hapus Transaksi**
    - Hapus transaksi penjualan beserta seluruh rincian dan data billing-nya melalui tombol hapus.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Barang Jualan**
    - Kelola daftar produk non-farmasi yang dijual bebas melalui submenu **Barang Jualan**.
@@ -54,7 +54,7 @@ Dokumentasi singkat penggunaan modul **Penjualan** di mLITE.
    - Identitas faskes yang tercetak di faktur diambil dari pengaturan umum (`settings`).
    - Pastikan nama fasilitas kesehatan, alamat, dan logo sudah dikonfigurasi di pengaturan utama mLITE.
 
-## Catatan
+#### Catatan
 
 - Stok barang berkurang secara langsung saat item ditambahkan ke order, bukan saat billing.
 - Faktur PDF digenerate otomatis menggunakan mPDF dan disimpan di server saat faktur besar dicetak.

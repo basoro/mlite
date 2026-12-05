@@ -64,6 +64,12 @@ switch ($version) {
         $return = '4.1.5';        
         break;
     case '4.1.5':
+        // SQLite baru didukung sejak 6.2.0, jadi instalasi SQLite tidak pernah
+        // berada di versi ini. Migrasi di bawah ini khusus MySQL.
+        if (defined('DBDRIVER') && DBDRIVER == 'sqlite') {
+            $return = '4.1.6';
+            break;
+        }
         $this->core->db()->pdo()->exec("INSERT INTO `mlite_settings` (`module`, `field`, `value`) VALUES ('settings', 'websocket', 'tidak')");
         $this->core->db()->pdo()->exec("INSERT INTO `mlite_settings` (`module`, `field`, `value`) VALUES ('settings', 'websocket_proxy', '')");
         $this->core->db()->pdo()->exec("INSERT INTO `mlite_settings` (`module`, `field`, `value`) VALUES ('settings', 'username_fp', '')");
@@ -73,6 +79,11 @@ switch ($version) {
         $return = '4.1.6';        
         break;
     case '4.1.6':
+        // Migrasi khusus MySQL (ALTER ... CHANGE + DDL MySQL).
+        if (defined('DBDRIVER') && DBDRIVER == 'sqlite') {
+            $return = '4.1.7';
+            break;
+        }
         $this->core->db()->pdo()->exec("ALTER TABLE `mlite_settings` CHANGE `module` `module` VARCHAR(100) NOT NULL");
         $this->core->db()->pdo()->exec("ALTER TABLE `mlite_settings` CHANGE `field` `field` VARCHAR(100) NOT NULL");
         $this->core->db()->pdo()->exec("ALTER TABLE `mlite_settings` CHANGE `value` `value` VARCHAR(1000) NOT NULL");
@@ -144,6 +155,11 @@ switch ($version) {
         $return = '4.1.7';
         break;
     case '4.1.7':
+        // Migrasi khusus MySQL.
+        if (defined('DBDRIVER') && DBDRIVER == 'sqlite') {
+            $return = '4.1.8';
+            break;
+        }
         $this->core->db()->pdo()->exec("INSERT INTO `mlite_settings` (`module`, `field`, `value`) VALUES ('settings', 'billing_obat', 'false')");
         $this->core->db()->pdo()->exec("INSERT INTO `mlite_settings` (`module`, `field`, `value`) VALUES ('settings', 'instansi_induk', '')");
 
@@ -625,6 +641,8 @@ switch ($version) {
             `tanggal` datetime NOT NULL,
             `kelainan` text,
             `gambar` text,
+            `catatan` text,
+            `regio` text,
             `nip` varchar(20) NOT NULL,
             PRIMARY KEY (`no_rawat`),
             KEY `nip` (`nip`),
@@ -776,6 +794,11 @@ switch ($version) {
         $return = '4.1.8'; 
         break;
     case '4.1.8':
+        // Migrasi khusus MySQL (ALTER ... CHANGE + DDL MySQL).
+        if (defined('DBDRIVER') && DBDRIVER == 'sqlite') {
+            $return = '5.0.0';
+            break;
+        }
         $this->core->db()->pdo()->exec("INSERT INTO `mlite_settings` (`module`, `field`, `value`) VALUES ('settings', 'prefix_surat', 'RS')");
         $this->core->db()->pdo()->exec("INSERT INTO `mlite_settings` (`module`, `field`, `value`) VALUES ('farmasi', 'keterangan_etiket', '')");
         $this->core->db()->pdo()->exec("INSERT INTO `mlite_settings` (`module`, `field`, `value`) VALUES ('pcare', 'consumerUserKeyAntrol', '')");
@@ -794,6 +817,11 @@ switch ($version) {
         $return = '5.2.0'; 
         break;
     case '5.2.0':
+        // Seluruh DDL case ini khusus MySQL (KEY/ENGINE/enum).
+        if (defined('DBDRIVER') && DBDRIVER == 'sqlite') {
+            $return = '5.3.0';
+            break;
+        }
         $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `catatan_adime_gizi` (
           `no_rawat` varchar(17) NOT NULL,
           `tanggal` datetime NOT NULL,
@@ -1659,6 +1687,11 @@ switch ($version) {
         break; 
 
     case '5.3.0':
+        // DDL case ini khusus MySQL; instalasi SQLite baru ada sejak 6.2.0.
+        if (defined('DBDRIVER') && DBDRIVER == 'sqlite') {
+            $return = '6.0.0';
+            break;
+        }
         $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_kasir_shift` (
           `id_shift` INT AUTO_INCREMENT PRIMARY KEY,
           `user_id` VARCHAR(64) NOT NULL,
@@ -1874,8 +1907,8 @@ switch ($version) {
               `keterangan` TEXT DEFAULT NULL,
               `manufacturer` TEXT DEFAULT NULL,
               `model` TEXT DEFAULT NULL, 
-              'manufacture_date' TEXT NOT NULL, 
-              'expiration_date' TEXT NOT NULL 
+              `manufacture_date` TEXT DEFAULT NULL,
+              `expiration_date` TEXT DEFAULT NULL
             );");
             $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_bpjs_emr_device_nama_alkes` ON `mlite_bpjs_emr_device` (`nama_alkes`);");
             $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_bpjs_emr_logs` (
@@ -1950,8 +1983,8 @@ switch ($version) {
             try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_mapping_prosedur` ADD COLUMN `master_device_id` INTEGER DEFAULT NULL;"); } catch (\Exception $e) {}
             try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_mapping_prosedur_ranap` ADD COLUMN `master_device_id` INTEGER DEFAULT NULL;"); } catch (\Exception $e) {}
             try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_mapping_operasi` ADD COLUMN `master_device_id` INTEGER DEFAULT NULL;"); } catch (\Exception $e) {}
-            try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_device` ADD COLUMN `manufacture_date` TEXT NOT NULL;"); } catch (\Exception $e) {}
-            try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_device` ADD COLUMN `expiration_date` TEXT NOT NULL;"); } catch (\Exception $e) {}
+            try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_device` ADD COLUMN `manufacture_date` TEXT DEFAULT NULL;"); } catch (\Exception $e) {}
+            try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_device` ADD COLUMN `expiration_date` TEXT DEFAULT NULL;"); } catch (\Exception $e) {}
         } else {
             // Kapabilitas MySQL sejak 6.2.0
             $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_mini_pacs_study` (
@@ -2121,8 +2154,8 @@ switch ($version) {
               `keterangan` text DEFAULT NULL,
               `manufacturer` varchar(255) DEFAULT NULL,
               `model` varchar(255) DEFAULT NULL,
-              'manufacture_date' DATE NOT NULL, 
-              'expiration_date' DATE NOT NULL,
+              `manufacture_date` DATE DEFAULT NULL,
+              `expiration_date` DATE DEFAULT NULL,
               PRIMARY KEY (`id`),
               UNIQUE KEY `uq_device_id` (`device_id`),
               KEY `idx_nama_alkes` (`nama_alkes`)
@@ -2148,8 +2181,8 @@ switch ($version) {
             try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_mapping_prosedur` ADD COLUMN `master_device_id` int DEFAULT NULL"); } catch (\Exception $e) {}
             try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_mapping_prosedur_ranap` ADD COLUMN `master_device_id` int DEFAULT NULL"); } catch (\Exception $e) {}
             try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_mapping_operasi` ADD COLUMN `master_device_id` int DEFAULT NULL"); } catch (\Exception $e) {}
-            try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_device` ADD COLUMN `manufacture_date` DATE NOT NULL"); } catch (\Exception $e) {}
-            try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_device` ADD COLUMN `expiration_date` DATE NOT NULL"); } catch (\Exception $e) {}
+            try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_device` ADD COLUMN `manufacture_date` DATE DEFAULT NULL"); } catch (\Exception $e) {}
+            try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_device` ADD COLUMN `expiration_date` DATE DEFAULT NULL"); } catch (\Exception $e) {}
             $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_bpjs_emr_uuid_condition` (
               `kd_penyakit` varchar(15) NOT NULL,
               `uuid` varchar(200) DEFAULT NULL
@@ -2172,7 +2205,7 @@ switch ($version) {
               PRIMARY KEY (`id`),
               KEY `ref_idx` (`ref_type`,`ref_id`),
               KEY `hash_idx` (`signature_hash`)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci ROW_FORMAT=DYNAMIC;");
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;");
             $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_sertisign_webhook` (
               `id` int NOT NULL AUTO_INCREMENT,
               `transaction_id` varchar(100) NOT NULL,
@@ -2183,7 +2216,7 @@ switch ($version) {
               PRIMARY KEY (`id`),
               KEY `transaction_idx` (`transaction_id`),
               KEY `status_idx` (`status`)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci ROW_FORMAT=DYNAMIC;");
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;");
             $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_mapping_snomed_icd` (
               `id` int NOT NULL AUTO_INCREMENT,
               `no_rawat` varchar(20) NOT NULL,
@@ -2219,16 +2252,16 @@ switch ($version) {
             try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_mapping_prosedur` ADD COLUMN `master_device_id` INTEGER DEFAULT NULL;"); } catch (\Exception $e) {}
             try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_mapping_prosedur_ranap` ADD COLUMN `master_device_id` INTEGER DEFAULT NULL;"); } catch (\Exception $e) {}
             try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_mapping_operasi` ADD COLUMN `master_device_id` INTEGER DEFAULT NULL;"); } catch (\Exception $e) {}
-            try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_device` ADD COLUMN `manufacture_date` TEXT NOT NULL;"); } catch (\Exception $e) {}
-            try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_device` ADD COLUMN `expiration_date` TEXT NOT NULL;"); } catch (\Exception $e) {}
+            try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_device` ADD COLUMN `manufacture_date` TEXT DEFAULT NULL;"); } catch (\Exception $e) {}
+            try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_device` ADD COLUMN `expiration_date` TEXT DEFAULT NULL;"); } catch (\Exception $e) {}
         } else {
             try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_mapping_lab` ADD COLUMN `master_device_id` int DEFAULT NULL"); } catch (\Exception $e) {}
             try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_mapping_radiologi` ADD COLUMN `master_device_id` int DEFAULT NULL"); } catch (\Exception $e) {}
             try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_mapping_prosedur` ADD COLUMN `master_device_id` int DEFAULT NULL"); } catch (\Exception $e) {}
             try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_mapping_prosedur_ranap` ADD COLUMN `master_device_id` int DEFAULT NULL"); } catch (\Exception $e) {}
             try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_mapping_operasi` ADD COLUMN `master_device_id` int DEFAULT NULL"); } catch (\Exception $e) {}
-            try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_device` ADD COLUMN `manufacture_date` DATE NOT NULL"); } catch (\Exception $e) {}
-            try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_device` ADD COLUMN `expiration_date` DATE NOT NULL"); } catch (\Exception $e) {}
+            try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_device` ADD COLUMN `manufacture_date` DATE DEFAULT NULL"); } catch (\Exception $e) {}
+            try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_bpjs_emr_device` ADD COLUMN `expiration_date` DATE DEFAULT NULL"); } catch (\Exception $e) {}
         }        
         $return = '6.3.1';
         break;
@@ -2274,6 +2307,43 @@ switch ($version) {
               `UnitOfMeasure` TEXT,
               `CodeSystem` TEXT
             );");
+
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_loinc_radiologi` (
+              `No` TEXT,
+              `Kategori` TEXT,
+              `NamaPemeriksaan` TEXT,
+              `PermintaanHasil` TEXT,
+              `Code` TEXT PRIMARY KEY,
+              `Display` TEXT,
+              `Component` TEXT,
+              `Property` TEXT,
+              `Timing` TEXT,
+              `System` TEXT,
+              `Scale` TEXT,
+              `Method` TEXT,
+              `UnitOfMeasure` TEXT,
+              `CodeSystem` TEXT,
+              `BodySiteCode` TEXT,
+              `BodySiteDisplay` TEXT,
+              `BodySiteCodeSystem` TEXT
+            );");
+
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_kfa` (
+              `kode_kfa` TEXT PRIMARY KEY,
+              `nama_kfa` TEXT,
+              `kode_bahan` TEXT,
+              `nama_bahan` TEXT,
+              `numerator` TEXT,
+              `satuan_num` TEXT,
+              `denominator` TEXT,
+              `satuan_den` TEXT,
+              `nama_satuan_den` TEXT,
+              `kode_sediaan` TEXT,
+              `nama_sediaan` TEXT,
+              `type` TEXT NOT NULL DEFAULT 'obat'
+                  CHECK (type IN ('obat', 'alkes'))
+            );");
+
         } else {
             $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_loinc_lab` (
             `No` int(11) DEFAULT NULL,
@@ -2336,10 +2406,822 @@ switch ($version) {
         }
         $return = '6.3.3';
         break;
+    case '6.3.3':
+        if (defined('DBDRIVER') && DBDRIVER == 'sqlite') {
+            // DDL SQLite untuk tabel clinical pathway (case ini juga berjalan di SQLite).
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway` (
+              `id` INTEGER PRIMARY KEY AUTOINCREMENT, `kode_cp` TEXT NOT NULL, `nama_cp` TEXT NOT NULL,
+              `jenis_layanan` TEXT NOT NULL DEFAULT 'Ranap', `target_los` INTEGER NOT NULL DEFAULT 0,
+              `target_tarif` REAL NOT NULL DEFAULT 0, `confidence_score` REAL NOT NULL DEFAULT 0.00,
+              `evidence_note` TEXT, `guideline_note` TEXT, `aktif` TEXT NOT NULL DEFAULT 'Ya',
+              `created_at` TEXT DEFAULT CURRENT_TIMESTAMP, `updated_at` TEXT DEFAULT CURRENT_TIMESTAMP
+            )");
+            $this->core->db()->pdo()->exec("CREATE UNIQUE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_kode_cp` ON `mlite_clinical_pathway` (`kode_cp`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_nama_cp` ON `mlite_clinical_pathway` (`nama_cp`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_jenis_layanan` ON `mlite_clinical_pathway` (`jenis_layanan`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_aktif` ON `mlite_clinical_pathway` (`aktif`)");
+
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_diagnosis` (
+              `id` INTEGER PRIMARY KEY AUTOINCREMENT, `clinical_pathway_id` INTEGER NOT NULL,
+              `kd_penyakit` TEXT NOT NULL, `prioritas` INTEGER NOT NULL DEFAULT 1,
+              `tipe` TEXT NOT NULL DEFAULT 'Utama',
+              FOREIGN KEY (`clinical_pathway_id`) REFERENCES `mlite_clinical_pathway` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+              FOREIGN KEY (`kd_penyakit`) REFERENCES `penyakit` (`kd_penyakit`) ON UPDATE CASCADE
+            )");
+            $this->core->db()->pdo()->exec("CREATE UNIQUE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_diagnosis_cp_diagnosis_unique` ON `mlite_clinical_pathway_diagnosis` (`clinical_pathway_id`,`kd_penyakit`,`tipe`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_diagnosis_kd_penyakit` ON `mlite_clinical_pathway_diagnosis` (`kd_penyakit`)");
+
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_day` (
+              `id` INTEGER PRIMARY KEY AUTOINCREMENT, `clinical_pathway_id` INTEGER NOT NULL,
+              `hari_ke` INTEGER NOT NULL, `label_hari` TEXT DEFAULT NULL, `tujuan_harian` TEXT,
+              FOREIGN KEY (`clinical_pathway_id`) REFERENCES `mlite_clinical_pathway` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+            )");
+            $this->core->db()->pdo()->exec("CREATE UNIQUE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_day_cp_day_unique` ON `mlite_clinical_pathway_day` (`clinical_pathway_id`,`hari_ke`)");
+
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_activity` (
+              `id` INTEGER PRIMARY KEY AUTOINCREMENT, `clinical_pathway_day_id` INTEGER NOT NULL,
+              `kategori` TEXT NOT NULL, `uraian_kegiatan` TEXT DEFAULT NULL, `sumber_tabel` TEXT DEFAULT NULL,
+              `item_kode` TEXT DEFAULT NULL, `item_nama` TEXT NOT NULL, `keterangan` TEXT,
+              `evidence_frequency` INTEGER NOT NULL DEFAULT 0, `evidence_percentage` REAL NOT NULL DEFAULT 0.00,
+              `evidence_status` TEXT NOT NULL DEFAULT 'Opsional', `wajib` TEXT NOT NULL DEFAULT 'Ya',
+              `urutan` INTEGER NOT NULL DEFAULT 0,
+              FOREIGN KEY (`clinical_pathway_day_id`) REFERENCES `mlite_clinical_pathway_day` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+            )");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_activity_clinical_pathway_day_id` ON `mlite_clinical_pathway_activity` (`clinical_pathway_day_id`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_activity_kategori` ON `mlite_clinical_pathway_activity` (`kategori`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_activity_item_kode` ON `mlite_clinical_pathway_activity` (`item_kode`)");
+
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_patient` (
+              `id` INTEGER PRIMARY KEY AUTOINCREMENT, `no_rawat` TEXT NOT NULL,
+              `clinical_pathway_id` INTEGER NOT NULL, `kd_penyakit` TEXT DEFAULT NULL,
+              `tanggal_mulai` TEXT NOT NULL, `tanggal_selesai` TEXT DEFAULT NULL,
+              `status` TEXT NOT NULL DEFAULT 'Aktif', `auto_generated` TEXT NOT NULL DEFAULT 'Ya',
+              FOREIGN KEY (`no_rawat`) REFERENCES `reg_periksa` (`no_rawat`) ON DELETE CASCADE ON UPDATE CASCADE,
+              FOREIGN KEY (`clinical_pathway_id`) REFERENCES `mlite_clinical_pathway` (`id`) ON UPDATE CASCADE,
+              FOREIGN KEY (`kd_penyakit`) REFERENCES `penyakit` (`kd_penyakit`) ON UPDATE CASCADE
+            )");
+            $this->core->db()->pdo()->exec("CREATE UNIQUE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_patient_no_rawat` ON `mlite_clinical_pathway_patient` (`no_rawat`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_patient_clinical_pathway_id` ON `mlite_clinical_pathway_patient` (`clinical_pathway_id`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_patient_kd_penyakit` ON `mlite_clinical_pathway_patient` (`kd_penyakit`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_patient_status` ON `mlite_clinical_pathway_patient` (`status`)");
+
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_execution` (
+              `id` INTEGER PRIMARY KEY AUTOINCREMENT, `clinical_pathway_patient_id` INTEGER NOT NULL,
+              `clinical_pathway_activity_id` INTEGER NOT NULL, `hari_ke` INTEGER NOT NULL,
+              `tanggal_rencana` TEXT DEFAULT NULL, `tanggal_realisasi` TEXT DEFAULT NULL,
+              `status` TEXT NOT NULL DEFAULT 'Planned', `sumber_data` TEXT DEFAULT NULL,
+              `sumber_referensi` TEXT DEFAULT NULL, `petugas` TEXT DEFAULT NULL, `catatan` TEXT,
+              FOREIGN KEY (`clinical_pathway_patient_id`) REFERENCES `mlite_clinical_pathway_patient` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+              FOREIGN KEY (`clinical_pathway_activity_id`) REFERENCES `mlite_clinical_pathway_activity` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+            )");
+            $this->core->db()->pdo()->exec("CREATE UNIQUE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_execution_cp_exec_unique` ON `mlite_clinical_pathway_execution` (`clinical_pathway_patient_id`,`clinical_pathway_activity_id`,`hari_ke`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_execution_clinical_pathway_activity_id` ON `mlite_clinical_pathway_execution` (`clinical_pathway_activity_id`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_execution_status` ON `mlite_clinical_pathway_execution` (`status`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_execution_tanggal_rencana` ON `mlite_clinical_pathway_execution` (`tanggal_rencana`)");
+
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_variance` (
+              `id` INTEGER PRIMARY KEY AUTOINCREMENT, `clinical_pathway_patient_id` INTEGER NOT NULL,
+              `clinical_pathway_execution_id` INTEGER DEFAULT NULL, `kategori_variance` TEXT NOT NULL,
+              `penyebab` TEXT DEFAULT NULL, `deskripsi` TEXT NOT NULL,
+              `severity` TEXT NOT NULL DEFAULT 'Sedang', `tanggal_variance` TEXT NOT NULL,
+              `status_tindak_lanjut` TEXT NOT NULL DEFAULT 'Open',
+              FOREIGN KEY (`clinical_pathway_patient_id`) REFERENCES `mlite_clinical_pathway_patient` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+              FOREIGN KEY (`clinical_pathway_execution_id`) REFERENCES `mlite_clinical_pathway_execution` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+            )");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_variance_clinical_pathway_patient_id` ON `mlite_clinical_pathway_variance` (`clinical_pathway_patient_id`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_variance_clinical_pathway_execution_id` ON `mlite_clinical_pathway_variance` (`clinical_pathway_execution_id`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_variance_kategori_variance` ON `mlite_clinical_pathway_variance` (`kategori_variance`)");
+
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_compliance` (
+              `id` INTEGER PRIMARY KEY AUTOINCREMENT, `clinical_pathway_patient_id` INTEGER NOT NULL,
+              `planned_activity` INTEGER NOT NULL DEFAULT 0, `completed_activity` INTEGER NOT NULL DEFAULT 0,
+              `missed_activity` INTEGER NOT NULL DEFAULT 0, `compliance_percentage` REAL NOT NULL DEFAULT 0.00,
+              `kategori_kepatuhan` TEXT NOT NULL DEFAULT 'Tidak Patuh', `last_calculated_at` TEXT DEFAULT NULL,
+              FOREIGN KEY (`clinical_pathway_patient_id`) REFERENCES `mlite_clinical_pathway_patient` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+            )");
+            $this->core->db()->pdo()->exec("CREATE UNIQUE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_compliance_clinical_pathway_patient_id` ON `mlite_clinical_pathway_compliance` (`clinical_pathway_patient_id`)");
+
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_audit` (
+              `id` INTEGER PRIMARY KEY AUTOINCREMENT, `clinical_pathway_patient_id` INTEGER DEFAULT NULL,
+              `clinical_pathway_id` INTEGER DEFAULT NULL, `aksi` TEXT NOT NULL,
+              `referensi` TEXT DEFAULT NULL, `deskripsi` TEXT, `user_aksi` TEXT DEFAULT NULL,
+              `created_at` TEXT NOT NULL,
+              FOREIGN KEY (`clinical_pathway_patient_id`) REFERENCES `mlite_clinical_pathway_patient` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+              FOREIGN KEY (`clinical_pathway_id`) REFERENCES `mlite_clinical_pathway` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+            )");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_audit_clinical_pathway_patient_id` ON `mlite_clinical_pathway_audit` (`clinical_pathway_patient_id`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_audit_clinical_pathway_id` ON `mlite_clinical_pathway_audit` (`clinical_pathway_id`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_audit_aksi` ON `mlite_clinical_pathway_audit` (`aksi`)");
+
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_cppt_template` (
+              `id` INTEGER PRIMARY KEY AUTOINCREMENT, `kd_penyakit` TEXT NOT NULL, `ppra` TEXT NOT NULL,
+              `subjective` TEXT NOT NULL, `objective` TEXT NOT NULL, `assessment` TEXT NOT NULL,
+              `plan` TEXT NOT NULL, `aktif` TEXT NOT NULL DEFAULT 'Ya',
+              `created_at` TEXT DEFAULT CURRENT_TIMESTAMP, `updated_at` TEXT DEFAULT CURRENT_TIMESTAMP,
+              FOREIGN KEY (`kd_penyakit`) REFERENCES `penyakit` (`kd_penyakit`) ON UPDATE CASCADE
+            )");
+            $this->core->db()->pdo()->exec("CREATE UNIQUE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_cppt_template_cppt_template_kd_penyakit_ppra` ON `mlite_clinical_pathway_cppt_template` (`kd_penyakit`,`ppra`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_cppt_template_cppt_template_aktif` ON `mlite_clinical_pathway_cppt_template` (`aktif`)");
+
+            $return = '6.3.4';
+            break;
+        }
+
+        $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway` (
+          `id` int(11) NOT NULL AUTO_INCREMENT,
+          `kode_cp` varchar(30) NOT NULL,
+          `nama_cp` varchar(150) NOT NULL,
+          `jenis_layanan` enum('Ralan','Ranap') NOT NULL DEFAULT 'Ranap',
+          `target_los` int(11) NOT NULL DEFAULT 0,
+          `target_tarif` double NOT NULL DEFAULT 0,
+          `confidence_score` decimal(5,2) NOT NULL DEFAULT 0.00,
+          `evidence_note` text,
+          `guideline_note` text,
+          `aktif` enum('Ya','Tidak') NOT NULL DEFAULT 'Ya',
+          `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+          `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          PRIMARY KEY (`id`),
+          UNIQUE KEY `kode_cp` (`kode_cp`),
+          KEY `nama_cp` (`nama_cp`),
+          KEY `jenis_layanan` (`jenis_layanan`),
+          KEY `aktif` (`aktif`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;");
+
+        $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_diagnosis` (
+          `id` int(11) NOT NULL AUTO_INCREMENT,
+          `clinical_pathway_id` int(11) NOT NULL,
+          `kd_penyakit` varchar(10) NOT NULL,
+          `prioritas` tinyint(4) NOT NULL DEFAULT 1,
+          `tipe` enum('Utama','Sekunder') NOT NULL DEFAULT 'Utama',
+          PRIMARY KEY (`id`),
+          UNIQUE KEY `cp_diagnosis_unique` (`clinical_pathway_id`,`kd_penyakit`,`tipe`),
+          KEY `kd_penyakit` (`kd_penyakit`),
+          CONSTRAINT `fk_cp_diagnosis_cp` FOREIGN KEY (`clinical_pathway_id`) REFERENCES `mlite_clinical_pathway` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+          CONSTRAINT `fk_cp_diagnosis_penyakit` FOREIGN KEY (`kd_penyakit`) REFERENCES `penyakit` (`kd_penyakit`) ON UPDATE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;");
+
+        $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_day` (
+          `id` int(11) NOT NULL AUTO_INCREMENT,
+          `clinical_pathway_id` int(11) NOT NULL,
+          `hari_ke` int(11) NOT NULL,
+          `label_hari` varchar(100) DEFAULT NULL,
+          `tujuan_harian` text,
+          PRIMARY KEY (`id`),
+          UNIQUE KEY `cp_day_unique` (`clinical_pathway_id`,`hari_ke`),
+          CONSTRAINT `fk_cp_day_cp` FOREIGN KEY (`clinical_pathway_id`) REFERENCES `mlite_clinical_pathway` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;");
+
+        $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_activity` (
+          `id` int(11) NOT NULL AUTO_INCREMENT,
+          `clinical_pathway_day_id` int(11) NOT NULL,
+          `kategori` enum('Assessment','Laboratorium','Radiologi','Obat','Tindakan','Nutrisi','Edukasi','Monitoring','Outcome') NOT NULL,
+          `uraian_kegiatan` varchar(255) DEFAULT NULL,
+          `sumber_tabel` varchar(50) DEFAULT NULL,
+          `item_kode` varchar(50) DEFAULT NULL,
+          `item_nama` varchar(255) NOT NULL,
+          `keterangan` text,
+          `evidence_frequency` int(11) NOT NULL DEFAULT 0,
+          `evidence_percentage` decimal(5,2) NOT NULL DEFAULT 0.00,
+          `evidence_status` enum('Wajib','Direkomendasikan','Opsional') NOT NULL DEFAULT 'Opsional',
+          `wajib` enum('Ya','Tidak') NOT NULL DEFAULT 'Ya',
+          `urutan` int(11) NOT NULL DEFAULT 0,
+          PRIMARY KEY (`id`),
+          KEY `clinical_pathway_day_id` (`clinical_pathway_day_id`),
+          KEY `kategori` (`kategori`),
+          KEY `item_kode` (`item_kode`),
+          CONSTRAINT `fk_cp_activity_day` FOREIGN KEY (`clinical_pathway_day_id`) REFERENCES `mlite_clinical_pathway_day` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;");
+
+        $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_patient` (
+          `id` int(11) NOT NULL AUTO_INCREMENT,
+          `no_rawat` varchar(17) NOT NULL,
+          `clinical_pathway_id` int(11) NOT NULL,
+          `kd_penyakit` varchar(10) DEFAULT NULL,
+          `tanggal_mulai` datetime NOT NULL,
+          `tanggal_selesai` datetime DEFAULT NULL,
+          `status` enum('Draft','Aktif','Selesai','Drop') NOT NULL DEFAULT 'Aktif',
+          `auto_generated` enum('Ya','Tidak') NOT NULL DEFAULT 'Ya',
+          PRIMARY KEY (`id`),
+          UNIQUE KEY `no_rawat` (`no_rawat`),
+          KEY `clinical_pathway_id` (`clinical_pathway_id`),
+          KEY `kd_penyakit` (`kd_penyakit`),
+          KEY `status` (`status`),
+          CONSTRAINT `fk_cp_patient_reg` FOREIGN KEY (`no_rawat`) REFERENCES `reg_periksa` (`no_rawat`) ON DELETE CASCADE ON UPDATE CASCADE,
+          CONSTRAINT `fk_cp_patient_cp` FOREIGN KEY (`clinical_pathway_id`) REFERENCES `mlite_clinical_pathway` (`id`) ON UPDATE CASCADE,
+          CONSTRAINT `fk_cp_patient_penyakit` FOREIGN KEY (`kd_penyakit`) REFERENCES `penyakit` (`kd_penyakit`) ON UPDATE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;");
+
+        $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_execution` (
+          `id` int(11) NOT NULL AUTO_INCREMENT,
+          `clinical_pathway_patient_id` int(11) NOT NULL,
+          `clinical_pathway_activity_id` int(11) NOT NULL,
+          `hari_ke` int(11) NOT NULL,
+          `tanggal_rencana` date DEFAULT NULL,
+          `tanggal_realisasi` datetime DEFAULT NULL,
+          `status` enum('Planned','Completed','Missed','Variance') NOT NULL DEFAULT 'Planned',
+          `sumber_data` varchar(50) DEFAULT NULL,
+          `sumber_referensi` varchar(100) DEFAULT NULL,
+          `petugas` varchar(20) DEFAULT NULL,
+          `catatan` text,
+          PRIMARY KEY (`id`),
+          UNIQUE KEY `cp_exec_unique` (`clinical_pathway_patient_id`,`clinical_pathway_activity_id`,`hari_ke`),
+          KEY `clinical_pathway_activity_id` (`clinical_pathway_activity_id`),
+          KEY `status` (`status`),
+          KEY `tanggal_rencana` (`tanggal_rencana`),
+          CONSTRAINT `fk_cp_execution_patient` FOREIGN KEY (`clinical_pathway_patient_id`) REFERENCES `mlite_clinical_pathway_patient` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+          CONSTRAINT `fk_cp_execution_activity` FOREIGN KEY (`clinical_pathway_activity_id`) REFERENCES `mlite_clinical_pathway_activity` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;");
+
+        $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_variance` (
+          `id` int(11) NOT NULL AUTO_INCREMENT,
+          `clinical_pathway_patient_id` int(11) NOT NULL,
+          `clinical_pathway_execution_id` int(11) DEFAULT NULL,
+          `kategori_variance` enum('Diagnosis','LOS','Obat','Tindakan','Lab','Radiologi','Nutrisi','Edukasi','Outcome','Administrasi') NOT NULL,
+          `penyebab` varchar(255) DEFAULT NULL,
+          `deskripsi` text NOT NULL,
+          `severity` enum('Rendah','Sedang','Tinggi') NOT NULL DEFAULT 'Sedang',
+          `tanggal_variance` datetime NOT NULL,
+          `status_tindak_lanjut` enum('Open','Closed') NOT NULL DEFAULT 'Open',
+          PRIMARY KEY (`id`),
+          KEY `clinical_pathway_patient_id` (`clinical_pathway_patient_id`),
+          KEY `clinical_pathway_execution_id` (`clinical_pathway_execution_id`),
+          KEY `kategori_variance` (`kategori_variance`),
+          CONSTRAINT `fk_cp_variance_patient` FOREIGN KEY (`clinical_pathway_patient_id`) REFERENCES `mlite_clinical_pathway_patient` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+          CONSTRAINT `fk_cp_variance_execution` FOREIGN KEY (`clinical_pathway_execution_id`) REFERENCES `mlite_clinical_pathway_execution` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;");
+
+        $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_compliance` (
+          `id` int(11) NOT NULL AUTO_INCREMENT,
+          `clinical_pathway_patient_id` int(11) NOT NULL,
+          `planned_activity` int(11) NOT NULL DEFAULT 0,
+          `completed_activity` int(11) NOT NULL DEFAULT 0,
+          `missed_activity` int(11) NOT NULL DEFAULT 0,
+          `compliance_percentage` decimal(5,2) NOT NULL DEFAULT 0.00,
+          `kategori_kepatuhan` enum('Sangat Patuh','Patuh','Kurang Patuh','Tidak Patuh') NOT NULL DEFAULT 'Tidak Patuh',
+          `last_calculated_at` datetime DEFAULT NULL,
+          PRIMARY KEY (`id`),
+          UNIQUE KEY `clinical_pathway_patient_id` (`clinical_pathway_patient_id`),
+          CONSTRAINT `fk_cp_compliance_patient` FOREIGN KEY (`clinical_pathway_patient_id`) REFERENCES `mlite_clinical_pathway_patient` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;");
+
+        $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_audit` (
+          `id` int(11) NOT NULL AUTO_INCREMENT,
+          `clinical_pathway_patient_id` int(11) DEFAULT NULL,
+          `clinical_pathway_id` int(11) DEFAULT NULL,
+          `aksi` varchar(100) NOT NULL,
+          `referensi` varchar(100) DEFAULT NULL,
+          `deskripsi` text,
+          `user_aksi` varchar(50) DEFAULT NULL,
+          `created_at` datetime NOT NULL,
+          PRIMARY KEY (`id`),
+          KEY `clinical_pathway_patient_id` (`clinical_pathway_patient_id`),
+          KEY `clinical_pathway_id` (`clinical_pathway_id`),
+          KEY `aksi` (`aksi`),
+          CONSTRAINT `fk_cp_audit_patient` FOREIGN KEY (`clinical_pathway_patient_id`) REFERENCES `mlite_clinical_pathway_patient` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+          CONSTRAINT `fk_cp_audit_cp` FOREIGN KEY (`clinical_pathway_id`) REFERENCES `mlite_clinical_pathway` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;");
+
+        $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_cppt_template` (
+          `id` int(11) NOT NULL AUTO_INCREMENT,
+          `kd_penyakit` varchar(10) NOT NULL,
+          `ppra` varchar(100) NOT NULL,
+          `subjective` text NOT NULL,
+          `objective` text NOT NULL,
+          `assessment` text NOT NULL,
+          `plan` text NOT NULL,
+          `aktif` enum('Ya','Tidak') NOT NULL DEFAULT 'Ya',
+          `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+          `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          PRIMARY KEY (`id`),
+          UNIQUE KEY `cppt_template_kd_penyakit_ppra` (`kd_penyakit`,`ppra`),
+          KEY `cppt_template_aktif` (`aktif`),
+          CONSTRAINT `fk_cppt_template_penyakit` FOREIGN KEY (`kd_penyakit`) REFERENCES `penyakit` (`kd_penyakit`) ON UPDATE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;");
+
+        try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_clinical_pathway_activity` ADD COLUMN `uraian_kegiatan` varchar(255) DEFAULT NULL AFTER `kategori`"); } catch (\Exception $e) {}
+        try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_clinical_pathway_activity` ADD COLUMN `keterangan` text DEFAULT NULL AFTER `item_nama`"); } catch (\Exception $e) {}
+
+        try { $this->core->db()->pdo()->exec("INSERT INTO `mlite_settings` (`module`, `field`, `value`) VALUES ('farmasi', 'pajak_obat_persen', '0')"); } catch (\Exception $e) {}
+
+        $return = '6.3.4';
+        break;
+
+    case '6.3.4':
+        if (defined('DBDRIVER') && DBDRIVER == 'sqlite') {
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_cppt_template` (
+              `id` INTEGER PRIMARY KEY AUTOINCREMENT, `kd_penyakit` TEXT NOT NULL, `ppra` TEXT NOT NULL,
+              `subjective` TEXT NOT NULL, `objective` TEXT NOT NULL, `assessment` TEXT NOT NULL,
+              `plan` TEXT NOT NULL, `aktif` TEXT NOT NULL DEFAULT 'Ya',
+              `created_at` TEXT DEFAULT CURRENT_TIMESTAMP, `updated_at` TEXT DEFAULT CURRENT_TIMESTAMP,
+              FOREIGN KEY (`kd_penyakit`) REFERENCES `penyakit` (`kd_penyakit`) ON UPDATE CASCADE
+            )");
+            $this->core->db()->pdo()->exec("CREATE UNIQUE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_cppt_template_cppt_template_kd_penyakit_ppra` ON `mlite_clinical_pathway_cppt_template` (`kd_penyakit`,`ppra`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_clinical_pathway_cppt_template_cppt_template_aktif` ON `mlite_clinical_pathway_cppt_template` (`aktif`)");
+
+            $return = '6.3.5';
+            break;
+        }
+
+        $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_clinical_pathway_cppt_template` (
+          `id` int(11) NOT NULL AUTO_INCREMENT,
+          `kd_penyakit` varchar(10) NOT NULL,
+          `ppra` varchar(100) NOT NULL,
+          `subjective` text NOT NULL,
+          `objective` text NOT NULL,
+          `assessment` text NOT NULL,
+          `plan` text NOT NULL,
+          `aktif` enum('Ya','Tidak') NOT NULL DEFAULT 'Ya',
+          `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+          `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          PRIMARY KEY (`id`),
+          UNIQUE KEY `cppt_template_kd_penyakit_ppra` (`kd_penyakit`,`ppra`),
+          KEY `cppt_template_aktif` (`aktif`),
+          CONSTRAINT `fk_cppt_template_penyakit` FOREIGN KEY (`kd_penyakit`) REFERENCES `penyakit` (`kd_penyakit`) ON UPDATE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;");
+
+        try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_clinical_pathway_cppt_template` ADD COLUMN `ppra` varchar(100) NOT NULL DEFAULT '' AFTER `kd_penyakit`"); } catch (\Exception $e) {}
+        try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_clinical_pathway_cppt_template` DROP INDEX `cppt_template_kd_penyakit`"); } catch (\Exception $e) {}
+        try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_clinical_pathway_cppt_template` ADD UNIQUE KEY `cppt_template_kd_penyakit_ppra` (`kd_penyakit`,`ppra`)"); } catch (\Exception $e) {}
+
+        $return = '6.3.5';
+        break;
+
+    case '6.3.5':
+        if (defined('DBDRIVER') && DBDRIVER == 'sqlite') {
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_billing_pembayaran` (
+              `id` INTEGER PRIMARY KEY AUTOINCREMENT, `no_rawat` TEXT NOT NULL, `tgl_bayar` TEXT NOT NULL,
+              `jam_bayar` TEXT NOT NULL, `metode` TEXT NOT NULL DEFAULT 'Tunai',
+              `jumlah_bayar` REAL NOT NULL DEFAULT 0, `id_user` INTEGER DEFAULT NULL,
+              `keterangan` TEXT DEFAULT NULL
+            )");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_billing_pembayaran_idx_billing_pembayaran_rawat` ON `mlite_billing_pembayaran` (`no_rawat`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_billing_pembayaran_idx_billing_pembayaran_tgl` ON `mlite_billing_pembayaran` (`tgl_bayar`)");
+
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_billing_pembayaran_detail` (
+              `id` INTEGER PRIMARY KEY AUTOINCREMENT, `pembayaran_id` INTEGER NOT NULL,
+              `kelompok` TEXT NOT NULL, `jumlah_alokasi` REAL NOT NULL DEFAULT 0,
+              `ref_modul` TEXT DEFAULT NULL, `kd_jenis_prw` TEXT DEFAULT NULL,
+              `tgl_periksa` TEXT DEFAULT NULL, `jam` TEXT DEFAULT NULL, `status_periksa` TEXT DEFAULT NULL,
+              FOREIGN KEY (`pembayaran_id`) REFERENCES `mlite_billing_pembayaran` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+            )");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_billing_pembayaran_detail_idx_billing_pembayaran_detail_pembayaran` ON `mlite_billing_pembayaran_detail` (`pembayaran_id`)");
+            $this->core->db()->pdo()->exec("CREATE INDEX IF NOT EXISTS `idx_mlite_billing_pembayaran_detail_idx_billing_pembayaran_detail_kelompok` ON `mlite_billing_pembayaran_detail` (`kelompok`)");
+
+            $return = '6.3.6';
+            break;
+        }
+        $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_billing_pembayaran` (
+          `id` int(11) NOT NULL AUTO_INCREMENT,
+          `no_rawat` varchar(17) NOT NULL,
+          `tgl_bayar` date NOT NULL,
+          `jam_bayar` time NOT NULL,
+          `metode` varchar(30) NOT NULL DEFAULT 'Tunai',
+          `jumlah_bayar` double NOT NULL DEFAULT 0,
+          `id_user` int(11) DEFAULT NULL,
+          `keterangan` varchar(255) DEFAULT NULL,
+          PRIMARY KEY (`id`),
+          KEY `idx_billing_pembayaran_rawat` (`no_rawat`),
+          KEY `idx_billing_pembayaran_tgl` (`tgl_bayar`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;");
+
+        $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_billing_pembayaran_detail` (
+          `id` int(11) NOT NULL AUTO_INCREMENT,
+          `pembayaran_id` int(11) NOT NULL,
+          `kelompok` varchar(30) NOT NULL,
+          `jumlah_alokasi` double NOT NULL DEFAULT 0,
+          `ref_modul` varchar(30) DEFAULT NULL,
+          `kd_jenis_prw` varchar(15) DEFAULT NULL,
+          `tgl_periksa` date DEFAULT NULL,
+          `jam` time DEFAULT NULL,
+          `status_periksa` varchar(10) DEFAULT NULL,
+          PRIMARY KEY (`id`),
+          KEY `idx_billing_pembayaran_detail_pembayaran` (`pembayaran_id`),
+          KEY `idx_billing_pembayaran_detail_kelompok` (`kelompok`),
+          CONSTRAINT `fk_billing_pembayaran_detail_header` FOREIGN KEY (`pembayaran_id`) REFERENCES `mlite_billing_pembayaran` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;");
+
+        try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_billing_pembayaran_detail` ADD COLUMN `ref_modul` varchar(30) DEFAULT NULL AFTER `jumlah_alokasi`"); } catch (\Exception $e) {}
+        try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_billing_pembayaran_detail` ADD COLUMN `kd_jenis_prw` varchar(15) DEFAULT NULL AFTER `ref_modul`"); } catch (\Exception $e) {}
+        try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_billing_pembayaran_detail` ADD COLUMN `tgl_periksa` date DEFAULT NULL AFTER `kd_jenis_prw`"); } catch (\Exception $e) {}
+        try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_billing_pembayaran_detail` ADD COLUMN `jam` time DEFAULT NULL AFTER `tgl_periksa`"); } catch (\Exception $e) {}
+        try { $this->core->db()->pdo()->exec("ALTER TABLE `mlite_billing_pembayaran_detail` ADD COLUMN `status_periksa` varchar(10) DEFAULT NULL AFTER `jam`"); } catch (\Exception $e) {}
+        try { $this->core->db()->pdo()->exec("INSERT INTO `mlite_settings` (`module`, `field`, `value`) VALUES ('settings', 'billing_parsial', 'false')"); } catch (\Exception $e) {}
+
+        $return = '6.3.6';
+        break;
+
+    case '6.3.6':
+        if (DBDRIVER == 'sqlite') {
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_ktpl` (
+              `kode_ktpl` TEXT PRIMARY KEY,
+              `nama_ktpl` TEXT,
+              `has_modifier` INTEGER NOT NULL DEFAULT 0,
+              `modifier_count` INTEGER NOT NULL DEFAULT 0,
+              `status` TEXT NOT NULL DEFAULT 'Aktif'
+            );");
+        } else {
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_ktpl` (
+              `kode_ktpl` varchar(50) NOT NULL,
+              `nama_ktpl` text,
+              `has_modifier` int(11) NOT NULL DEFAULT 0,
+              `modifier_count` int(11) NOT NULL DEFAULT 0,
+              `status` enum('Aktif','Tidak Aktif') NOT NULL DEFAULT 'Aktif',
+              PRIMARY KEY (`kode_ktpl`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;");
+        }
+        $return = '6.3.7';
+        break;
+
+    case '6.3.7':
+        // Sub modul ERM SATUSEHAT (Rawat Jalan / Rawat Inap / IGD) + RME Nasional.
+        // Tabel pemetaan kunjungan, log sinkronisasi, dan mapping tindakan KPTL.
+        if (DBDRIVER == 'sqlite') {
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_satu_sehat_erm_ralan` (
+              `no_rawat` TEXT PRIMARY KEY,
+              `patient_id` TEXT DEFAULT '',
+              `encounter_id` TEXT DEFAULT '',
+              `practitioner_id` TEXT DEFAULT '',
+              `location_id` TEXT DEFAULT '',
+              `organization_id` TEXT DEFAULT '',
+              `resource_map` TEXT,
+              `status_kirim` TEXT DEFAULT 'belum',
+              `tgl_kirim` datetime DEFAULT NULL,
+              `keterangan` TEXT
+            );");
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_satu_sehat_erm_log` (
+              `id` TEXT PRIMARY KEY,
+              `no_rawat` TEXT DEFAULT '',
+              `status` TEXT DEFAULT '',
+              `http_code` INTEGER DEFAULT 0,
+              `duration_ms` INTEGER DEFAULT 0,
+              `jumlah_resource` INTEGER DEFAULT 0,
+              `message` TEXT,
+              `request` TEXT,
+              `response` TEXT,
+              `created_at` datetime DEFAULT NULL
+            );");
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_satu_sehat_mapping_tindakan` (
+              `kd_jenis_prw` TEXT PRIMARY KEY,
+              `kode_ktpl` TEXT DEFAULT '',
+              `nama_ktpl` TEXT DEFAULT ''
+            );");
+        } else {
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_satu_sehat_erm_ralan` (
+              `no_rawat` varchar(20) NOT NULL,
+              `patient_id` varchar(64) DEFAULT '',
+              `encounter_id` varchar(64) DEFAULT '',
+              `practitioner_id` varchar(64) DEFAULT '',
+              `location_id` varchar(64) DEFAULT '',
+              `organization_id` varchar(64) DEFAULT '',
+              `resource_map` text,
+              `status_kirim` varchar(20) DEFAULT 'belum',
+              `tgl_kirim` datetime DEFAULT NULL,
+              `keterangan` text,
+              PRIMARY KEY (`no_rawat`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;");
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_satu_sehat_erm_log` (
+              `id` varchar(40) NOT NULL,
+              `no_rawat` varchar(20) DEFAULT '',
+              `status` varchar(20) DEFAULT '',
+              `http_code` integer DEFAULT 0,
+              `duration_ms` integer DEFAULT 0,
+              `jumlah_resource` integer DEFAULT 0,
+              `message` text,
+              `request` text,
+              `response` text,
+              `created_at` datetime DEFAULT NULL,
+              PRIMARY KEY (`id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;");
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_satu_sehat_mapping_tindakan` (
+              `kd_jenis_prw` varchar(15) NOT NULL,
+              `kode_ktpl` varchar(50) DEFAULT '',
+              `nama_ktpl` varchar(255) DEFAULT '',
+              PRIMARY KEY (`kd_jenis_prw`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;");
+        }
+
+        // Pengaturan plugin Satu Sehat untuk RME Nasional (ChaRME).
+        $settings_satu_sehat = [
+            ['satu_sehat', 'rme_authurl', 'https://api-satusehat.kemkes.go.id/oauth2/v1'],
+            ['satu_sehat', 'chlurl', 'https://api-satusehat.kemkes.go.id/ssrme/v2/ntl/chl'],
+            ['satu_sehat', 'shlurl', 'https://api-satusehat.kemkes.go.id/ssrme/v2/ntl/shl'],
+            ['satu_sehat', 'rme_emergency_fallback', ''],
+        ];
+        foreach ($settings_satu_sehat as $setting) {
+            try {
+                if (DBDRIVER == 'sqlite') {
+                    $stmt = $this->core->db()->pdo()->prepare("SELECT COUNT(*) FROM mlite_settings WHERE module = ? AND field = ?");
+                    $stmt->execute([$setting[0], $setting[1]]);
+                    if (!$stmt->fetchColumn()) {
+                        $ins = $this->core->db()->pdo()->prepare("INSERT INTO mlite_settings (module, field, value) VALUES (?, ?, ?)");
+                        $ins->execute($setting);
+                    }
+                } else {
+                    $this->core->db()->pdo()->exec("INSERT IGNORE INTO `mlite_settings` (`module`, `field`, `value`) VALUES ('" . $setting[0] . "', '" . $setting[1] . "', '" . $setting[2] . "')");
+                }
+            } catch (\Exception $e) {}
+        }
+
+        $return = '6.4.0';
+        break;
+
+    case '6.3.10':
+    case '6.3.9':
+        // Release v6.4.0: tag 6.3.9 & 6.3.10 terlanjur dipakai workflow lama.
+        $return = '6.4.0';
+        break;
+
+    case '6.3.8':
+        // Penyelarasan versi database dengan tag rilis.
+        $return = '6.4.0';
+        break;
+
+    case '6.4.0':
+        // Release v6.4.1: pengaturan ambil antrian Booking/Non-Booking modul JKN Mobile.
+        // Booking (default) menyimpan antrean ke booking_registrasi, Non-Booking langsung ke reg_periksa.
+        $settings_jkn_mobile = [
+            ['jkn_mobile', 'ambil_antrian', 'booking'],
+        ];
+        foreach ($settings_jkn_mobile as $setting) {
+            try {
+                if (DBDRIVER == 'sqlite') {
+                    $stmt = $this->core->db()->pdo()->prepare("SELECT COUNT(*) FROM mlite_settings WHERE module = ? AND field = ?");
+                    $stmt->execute([$setting[0], $setting[1]]);
+                    if (!$stmt->fetchColumn()) {
+                        $ins = $this->core->db()->pdo()->prepare("INSERT INTO mlite_settings (module, field, value) VALUES (?, ?, ?)");
+                        $ins->execute($setting);
+                    }
+                } else {
+                    $this->core->db()->pdo()->exec("INSERT IGNORE INTO `mlite_settings` (`module`, `field`, `value`) VALUES ('" . $setting[0] . "', '" . $setting[1] . "', '" . $setting[2] . "')");
+                }
+            } catch (\Exception $e) {}
+        }
+
+        $return = '6.4.1';
+        break;
+
+    case '6.4.1':
+        // Release v6.4.2: fitur surat keterangan dalam perawatan.
+        if (defined('DBDRIVER') && DBDRIVER == 'sqlite') {
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_surat_perawatan` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT,
+                `nomor_surat` TEXT DEFAULT NULL,
+                `no_rawat` TEXT DEFAULT NULL,
+                `no_rkm_medis` TEXT DEFAULT NULL,
+                `nm_pasien` TEXT DEFAULT NULL,
+                `tgl_lahir` TEXT DEFAULT NULL,
+                `umur` TEXT DEFAULT NULL,
+                `jk` TEXT DEFAULT NULL,
+                `alamat` TEXT DEFAULT NULL,
+                `tanggal_perawatan` TEXT DEFAULT NULL,
+                `diagnosa` TEXT DEFAULT NULL,
+                `keperluan` TEXT DEFAULT NULL,
+                `dokter` TEXT DEFAULT NULL,
+                `petugas` TEXT DEFAULT NULL
+            );");
+        } else {
+            $this->core->db()->pdo()->exec("CREATE TABLE IF NOT EXISTS `mlite_surat_perawatan` (
+                `id` int(11) NOT NULL AUTO_INCREMENT,
+                `nomor_surat` varchar(100) DEFAULT NULL,
+                `no_rawat` varchar(100) DEFAULT NULL,
+                `no_rkm_medis` varchar(100) DEFAULT NULL,
+                `nm_pasien` varchar(100) DEFAULT NULL,
+                `tgl_lahir` varchar(100) DEFAULT NULL,
+                `umur` varchar(100) DEFAULT NULL,
+                `jk` varchar(100) DEFAULT NULL,
+                `alamat` varchar(1000) DEFAULT NULL,
+                `tanggal_perawatan` varchar(100) DEFAULT NULL,
+                `diagnosa` varchar(100) DEFAULT NULL,
+                `keperluan` varchar(250) DEFAULT NULL,
+                `dokter` varchar(100) DEFAULT NULL,
+                `petugas` varchar(100) DEFAULT NULL,
+                PRIMARY KEY (`id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=latin1;");
+        }
+
+        $return = '6.4.2';
+        break;
+
+    case '6.4.2':
+        // Release v6.4.3: migrasi farmasi ini dinaikkan ke 6.4.3 sehingga
+        // instalasi 6.4.2 ikut tersinkron. Langkahnya idempoten: CREATE TABLE
+        // IF NOT EXISTS, penambahan kolom dicek dulu, backfill INSERT IGNORE/
+        // OR IGNORE yang dijaga unique key uq_batch, setting dicek dulu. Aman diulang.
+        // - Tabel ledger batch `mlite_farmasi_obat_batch` (harga beli + expire per batch).
+        // - Kolom harga_beli / no_batch / expire pada penerimaan obat.
+        // - Backfill ledger dari stok gudangbarang yang sudah ada.
+        $pdoBatch = $this->core->db()->pdo();
+        $isSqliteBatch = defined('DBDRIVER') && DBDRIVER == 'sqlite';
+
+        // Instalasi lama bisa belum punya tabel penerimaan obat. Tanpa penjaga,
+        // ALTER TABLE di bawah akan melempar exception.
+        $adaTabelPenerimaan = false;
+        try {
+            if ($isSqliteBatch) {
+                $cekTabel = $pdoBatch->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'mlite_farmasi_penerimaan_obat'");
+            } else {
+                $cekTabel = $pdoBatch->query("SHOW TABLES LIKE 'mlite_farmasi_penerimaan_obat'");
+            }
+            $adaTabelPenerimaan = (bool) $cekTabel->fetchColumn();
+        } catch (\Exception $e) {
+        }
+
+        if ($isSqliteBatch) {
+            $pdoBatch->exec("CREATE TABLE IF NOT EXISTS `mlite_farmasi_obat_batch` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT,
+                `kode_brng` TEXT NOT NULL,
+                `kd_bangsal` TEXT NOT NULL,
+                `no_batch` TEXT NOT NULL DEFAULT '0',
+                `no_faktur` TEXT NOT NULL DEFAULT '0',
+                `h_beli` REAL NOT NULL DEFAULT 0,
+                `expire` TEXT,
+                `stok` REAL NOT NULL DEFAULT 0,
+                `created_at` TEXT NOT NULL,
+                `updated_at` TEXT,
+                CONSTRAINT uq_batch UNIQUE (kode_brng, kd_bangsal, no_batch, no_faktur)
+            )");
+            // Tambah kolom penerimaan bila belum ada (dan tabelnya memang ada)
+            if ($adaTabelPenerimaan) {
+                try {
+                    $cekCol = $pdoBatch->query("PRAGMA table_info(`mlite_farmasi_penerimaan_obat`)")->fetchAll(\PDO::FETCH_ASSOC);
+                    $kolomAda = array_column($cekCol, 'name');
+                    if (!in_array('harga_beli', $kolomAda)) {
+                        $pdoBatch->exec("ALTER TABLE `mlite_farmasi_penerimaan_obat` ADD COLUMN `harga_beli` REAL DEFAULT 0");
+                    }
+                    if (!in_array('no_batch', $kolomAda)) {
+                        $pdoBatch->exec("ALTER TABLE `mlite_farmasi_penerimaan_obat` ADD COLUMN `no_batch` TEXT DEFAULT '0'");
+                    }
+                    if (!in_array('expire', $kolomAda)) {
+                        $pdoBatch->exec("ALTER TABLE `mlite_farmasi_penerimaan_obat` ADD COLUMN `expire` TEXT");
+                    }
+                } catch (\Exception $e) {
+                }
+            }
+            // Backfill ledger dari stok yang sudah ada
+            try {
+                $pdoBatch->exec("INSERT OR IGNORE INTO `mlite_farmasi_obat_batch`
+                (`kode_brng`, `kd_bangsal`, `no_batch`, `no_faktur`, `h_beli`, `stok`, `created_at`, `updated_at`)
+                SELECT g.kode_brng, g.kd_bangsal, g.no_batch, g.no_faktur,
+                    COALESCE(NULLIF(d.h_beli, 0), NULLIF(d.dasar, 0), 0),
+                    g.stok, datetime('now'), datetime('now')
+                FROM gudangbarang g
+                LEFT JOIN databarang d ON d.kode_brng = g.kode_brng
+                WHERE g.stok <> 0");
+            } catch (\Exception $e) {
+            }
+        } else {
+            $pdoBatch->exec("CREATE TABLE IF NOT EXISTS `mlite_farmasi_obat_batch` (
+                `id` int(11) NOT NULL AUTO_INCREMENT,
+                `kode_brng` varchar(15) NOT NULL,
+                `kd_bangsal` char(5) NOT NULL,
+                `no_batch` varchar(30) NOT NULL DEFAULT '0',
+                `no_faktur` varchar(30) NOT NULL DEFAULT '0',
+                `h_beli` double NOT NULL DEFAULT 0,
+                `expire` date DEFAULT NULL,
+                `stok` double NOT NULL DEFAULT 0,
+                `created_at` datetime NOT NULL,
+                `updated_at` datetime DEFAULT NULL,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uq_batch` (`kode_brng`,`kd_bangsal`,`no_batch`,`no_faktur`),
+                KEY `idx_bill_expire` (`kode_brng`,`kd_bangsal`,`expire`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC");
+            if ($adaTabelPenerimaan) {
+                try {
+                    $kolomAda = [];
+                    try {
+                        $cekCol = $pdoBatch->query("SHOW COLUMNS FROM `mlite_farmasi_penerimaan_obat`")->fetchAll(\PDO::FETCH_ASSOC);
+                        $kolomAda = array_column($cekCol, 'Field');
+                    } catch (\Exception $e) {}
+                    if (!in_array('harga_beli', $kolomAda)) {
+                        $pdoBatch->exec("ALTER TABLE `mlite_farmasi_penerimaan_obat` ADD COLUMN `harga_beli` double DEFAULT 0");
+                    }
+                    if (!in_array('no_batch', $kolomAda)) {
+                        $pdoBatch->exec("ALTER TABLE `mlite_farmasi_penerimaan_obat` ADD COLUMN `no_batch` varchar(30) DEFAULT '0'");
+                    }
+                    if (!in_array('expire', $kolomAda)) {
+                        $pdoBatch->exec("ALTER TABLE `mlite_farmasi_penerimaan_obat` ADD COLUMN `expire` date DEFAULT NULL");
+                    }
+                } catch (\Exception $e) {
+                }
+            }
+            // Backfill ledger dari stok yang sudah ada
+            try {
+                $pdoBatch->exec("INSERT IGNORE INTO `mlite_farmasi_obat_batch`
+                (`kode_brng`, `kd_bangsal`, `no_batch`, `no_faktur`, `h_beli`, `stok`, `created_at`, `updated_at`)
+                SELECT g.kode_brng, g.kd_bangsal, g.no_batch, g.no_faktur,
+                    COALESCE(NULLIF(d.h_beli, 0), NULLIF(d.dasar, 0), 0),
+                    g.stok, NOW(), NOW()
+                FROM gudangbarang g
+                LEFT JOIN databarang d ON d.kode_brng = g.kode_brng
+                WHERE g.stok <> 0");
+            } catch (\Exception $e) {
+            }
+        }
+
+        // Pengaturan "Terapkan Nomor Batch" (default Iya)
+        try {
+            if (defined('DBDRIVER') && DBDRIVER == 'sqlite') {
+                $cek = $pdoBatch->prepare("SELECT COUNT(*) FROM mlite_settings WHERE module = 'farmasi' AND field = 'terapkan_no_batch'");
+                $cek->execute();
+                if (!$cek->fetchColumn()) {
+                    $ins = $pdoBatch->prepare("INSERT INTO mlite_settings (module, field, value) VALUES ('farmasi', 'terapkan_no_batch', 'Iya')");
+                    $ins->execute();
+                }
+            } else {
+                $pdoBatch->exec("INSERT IGNORE INTO `mlite_settings` (`module`, `field`, `value`) VALUES ('farmasi', 'terapkan_no_batch', 'Iya')");
+            }
+        } catch (\Exception $e) {}
+
+        $return = '6.4.3';
+        break;
+
+    case '6.4.3':
+        // Release v6.4.4: odontogram menyimpan no_rawat per kunjungan, dan
+        // peta mukosa rongga mulut mendapat kolom catatan serta regio.
+        // Tabel peta mukosa dibuat lebih dulu untuk instalasi lama yang belum
+        // memilikinya. Seluruh langkah idempoten (IF NOT EXISTS dan ALTER yang
+        // dibungkus try/catch) sehingga aman dijalankan berulang pada MySQL
+        // maupun SQLite.
+        $pdoOdo = $this->core->db()->pdo();
+        $isSqliteOdo = defined('DBDRIVER') && DBDRIVER == 'sqlite';
+
+        if ($isSqliteOdo) {
+            try {
+                $pdoOdo->exec("CREATE TABLE IF NOT EXISTS `mlite_peta_mukosa_rongga_mulut` (
+                    `no_rawat` TEXT NOT NULL,
+                    `tanggal` TEXT NOT NULL,
+                    `kelainan` TEXT,
+                    `gambar` TEXT,
+                    `catatan` TEXT,
+                    `regio` TEXT,
+                    `nip` TEXT NOT NULL,
+                    PRIMARY KEY (`no_rawat`)
+                )");
+            } catch (\Throwable $e) {}
+        } else {
+            try {
+                $pdoOdo->exec("CREATE TABLE IF NOT EXISTS `mlite_peta_mukosa_rongga_mulut` (
+                `no_rawat` varchar(17) NOT NULL,
+                `tanggal` datetime NOT NULL,
+                `kelainan` text,
+                `gambar` text,
+                `catatan` text,
+                `regio` text,
+                `nip` varchar(20) NOT NULL,
+                PRIMARY KEY (`no_rawat`),
+                KEY `nip` (`nip`),
+                CONSTRAINT `mlite_peta_mukosa_rongga_mulut_ibfk_1` FOREIGN KEY (`no_rawat`) REFERENCES `reg_periksa` (`no_rawat`) ON DELETE CASCADE ON UPDATE CASCADE,
+                CONSTRAINT `mlite_peta_mukosa_rongga_mulut_ibfk_2` FOREIGN KEY (`nip`) REFERENCES `petugas` (`nip`) ON DELETE CASCADE ON UPDATE CASCADE
+              ) ENGINE=InnoDB DEFAULT CHARSET=latin1;");
+            } catch (\Throwable $e) {}
+        }
+
+        try { $pdoOdo->exec("ALTER TABLE `mlite_odontogram` ADD COLUMN `no_rawat` varchar(17) NULL DEFAULT NULL"); } catch (\Throwable $e) {}
+        try { $pdoOdo->exec("ALTER TABLE `mlite_peta_mukosa_rongga_mulut` ADD COLUMN `catatan` text NULL"); } catch (\Throwable $e) {}
+        try { $pdoOdo->exec("ALTER TABLE `mlite_peta_mukosa_rongga_mulut` ADD COLUMN `regio` text NULL"); } catch (\Throwable $e) {}
+        if ($isSqliteOdo) {
+            try { $pdoOdo->exec("CREATE INDEX IF NOT EXISTS `mlite_odontogram_no_rawat` ON `mlite_odontogram` (`no_rawat`)"); } catch (\Throwable $e) {}
+        } else {
+            try { $pdoOdo->exec("ALTER TABLE `mlite_odontogram` ADD KEY `no_rawat` (`no_rawat`)"); } catch (\Throwable $e) {}
+        }
+        $return = '6.4.4';
+        break;
+
+    case '6.4.4':
+        // Release v6.4.5: tidak ada perubahan skema. Rilis ini mengamankan
+        // berkas .env agar tidak tercommit (guard CI) dan menambahkan aset
+        // mlite-<tag>.zip pada setiap GitHub Release. Case ini ada agar
+        // instalasi 6.4.4 tetap bisa naik lewat menu Pembaruan.
+        $return = '6.4.5';
+        break;
+
+    case '6.4.5':
+        // Release v6.5.0: paket built-in server Windows dengan PHP 8.3,
+        // perbaikan php.ini (zip/openssl) dan updater, serta impor SQLite
+        // yang dipakai bersama oleh installer dan pembuatan paket.
+        // Tidak ada perubahan skema.
+        $return = '6.5.0';
+        break;
+
+    case '6.5.0':
+        // Release v6.5.1: bootstrap aplikasi membuat tmp/ dan admin/tmp bila
+        // belum ada, sehingga pembaruan dari 6.4.5 tidak lagi berhenti karena
+        // updater lama gagal membuka tmp/latest.zip. Tidak ada perubahan skema.
+        $return = '6.5.1';
+        break;
+
+    case '6.5.1':
+        // Release v6.5.2: Router hanya membuang prefix direktori admin bila
+        // benar-benar ada di awal PATH_INFO, sehingga parameter yang memuat
+        // "/admin" (slug admin_modern/admin_lite) tidak lagi terpotong dan
+        // pemasangan tema dari Toko Modul & Tema berjalan. Tidak ada perubahan
+        // skema.
+        $return = '6.5.2';
+        break;
     }
 
     if (!isset($return) || !$return) {
-        $return = '6.3.3';
+        $return = '6.5.2';
     }
 
 return $return;

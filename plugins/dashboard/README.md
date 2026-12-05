@@ -1,15 +1,15 @@
-# Plugin Dashboard
+### Plugin Dashboard
 
 Dokumentasi singkat penggunaan modul **Dashboard** di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Dashboard tampil otomatis sebagai halaman pertama setelah login.
 - Pilih submenu sesuai kebutuhan:
   - Main (halaman utama/beranda)
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Dashboard adalah halaman pertama yang dilihat setiap pengguna setelah login:
 
@@ -29,7 +29,7 @@ Dashboard adalah halaman pertama yang dilihat setiap pengguna setelah login:
    - Klik modul yang diinginkan untuk berpindah ke modul tersebut.
    - Admin dengan akses **"all"** dapat melihat seluruh modul yang terpasang.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Pengaturan Akses Modul per Pengguna**
    - Hak akses modul diatur di manajemen pengguna mLITE.
@@ -43,7 +43,7 @@ Dashboard adalah halaman pertama yang dilihat setiap pengguna setelah login:
 3. **Upload dan Geolokasi**
    - Dashboard mendukung fitur upload file dan pencatatan geolokasi (digunakan oleh modul pendukung seperti Presensi).
 
-## Catatan
+#### Catatan
 
 - Dashboard tidak memiliki data master sendiri; semua informasi yang tampil diambil dari modul lain yang aktif.
 - Jika modul Presensi tidak terpasang, widget presensi tidak akan muncul dan halaman Main hanya menampilkan info tanggal dan menu modul.

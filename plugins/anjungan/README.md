@@ -1,8 +1,8 @@
-# Plugin Anjungan
+### Plugin Anjungan
 
 Dokumentasi singkat penggunaan modul **Anjungan Pasien Mandiri** di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Anjungan Pasien Mandiri**.
@@ -12,7 +12,7 @@ Dokumentasi singkat penggunaan modul **Anjungan Pasien Mandiri** di mLITE.
   - Pemanggil
   - Pengaturan
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Petugas loket, CS, dan apotek menggunakan fitur **Pemanggil** untuk memanggil nomor antrian pasien:
 
@@ -33,7 +33,7 @@ Petugas loket, CS, dan apotek menggunakan fitur **Pemanggil** untuk memanggil no
 4. **Display Informasi**
    - Buka submenu **Display** untuk menampilkan layar informasi antrian poliklinik, loket, laboratorium, dan apotek secara publik (dapat dipasang di monitor ruang tunggu).
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Pengaturan Anjungan**
    - Buka **Anjungan → Pengaturan**.
@@ -48,7 +48,7 @@ Petugas loket, CS, dan apotek menggunakan fitur **Pemanggil** untuk memanggil no
    - Gunakan fungsi reset antrian (Loket/CS/Apotek) di awal hari atau saat antrian perlu dimulai ulang.
    - Reset dapat dipicu melalui endpoint yang tersedia di Admin.php (`resetAnjunganLoket`, `resetAnjunganCS`, `resetAnjunganApotek`).
 
-## Catatan
+#### Catatan
 
 - Suara pemanggilan menggunakan file audio digit (0–9) di folder `plugins/anjungan/suara/`.
 - Layar Display dapat dibuka di browser terpisah atau monitor publik tanpa login admin.

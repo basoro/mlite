@@ -39,6 +39,13 @@
                         </select>
                     </div>
                     <div class="form-group">
+                      <label>Terapkan Nomor Batch</label>
+                      <select name="farmasi[terapkan_no_batch]" class="form-control">
+                        <option value="Iya" {if: isset_or($settings.farmasi.terapkan_no_batch, 'Iya') == 'Iya'}selected{/if}>Iya</option>
+                        <option value="Tidak" {if: isset_or($settings.farmasi.terapkan_no_batch, 'Iya') == 'Tidak'}selected{/if}>Tidak</option>
+                      </select>
+                    </div>
+                    <div class="form-group">
                       <label>Keterangan Etiket</label>
                       <input type="text" class="form-control" name="farmasi[keterangan_etiket]" value="{?=isset_or($settings.farmasi.keterangan_etiket, '')?}">
                     </div>
@@ -49,6 +56,11 @@
                     <div class="form-group">
                       <label>Tuslah</label>
                       <input type="text" class="form-control" name="farmasi[tuslah]" value="{?=isset_or($settings.farmasi.tuslah, '')?}">
+                    </div>
+                    <div class="form-group">
+                      <label>Pajak Obat (%)</label>
+                      <input type="number" step="0.01" min="0" max="100" class="form-control" name="farmasi[pajak_obat_persen]" value="{?=isset_or($settings.farmasi.pajak_obat_persen, '0')?}">
+                      <p class="help-block">Persentase pajak transaksi obat. Nilai ini dihitung otomatis pada harga obat dari `databarang` saat transaksi farmasi diproses.</p>
                     </div>
                     <input type="submit" name="save" class="btn btn-primary" value="Simpan" />
                 </div>

@@ -1,8 +1,8 @@
-# Plugin Sertisign
+### Plugin Sertisign
 
 Modul integrasi **Tanda Tangan Elektronik (TTE)** menggunakan layanan Sertisign di mLITE, mendukung TTE dengan QR visual maupun tanda tangan tak terlihat (invisible) pada dokumen PDF.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Sertisign**.
@@ -14,7 +14,7 @@ Modul integrasi **Tanda Tangan Elektronik (TTE)** menggunakan layanan Sertisign 
   - Tampil Webhook
   - Pengaturan
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **TTE QR Visual**
    - Buka **Sertisign → TTE QR Visual**.
@@ -43,7 +43,7 @@ Modul integrasi **Tanda Tangan Elektronik (TTE)** menggunakan layanan Sertisign 
    - Menampilkan daftar webhook yang diterima beserta transaction ID, payload, dan waktu terima.
    - Gunakan filter `transaction_id` (via parameter GET) untuk mencari webhook tertentu.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Pengaturan (Wajib dikonfigurasi pertama kali)**
    - Buka **Sertisign → Pengaturan** dan isi:
@@ -65,7 +65,7 @@ Modul integrasi **Tanda Tangan Elektronik (TTE)** menggunakan layanan Sertisign 
    - Data webhook yang masuk disimpan otomatis ke tabel `mlite_sertisign_webhook`.
    - Monitor data webhook melalui **Tampil Webhook** untuk memastikan callback diterima dengan benar.
 
-## Catatan
+#### Catatan
 
 - Format **Signer** harus berupa JSON string sesuai spesifikasi API Sertisign (bukan array PHP).
 - Ukuran QR default adalah 40×40 piksel; sesuaikan `w` dan `h` sesuai kebutuhan dokumen.

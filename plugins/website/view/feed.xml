@@ -1,4 +1,6 @@
-<?xml version="1.0" encoding="UTF-8" ?>
+{* Deklarasi <?xml sengaja tidak ditulis: mesin template merender berkas ini dua kali,
+   dan bila server menyalakan short_open_tag, deklarasi itu dibaca sebagai PHP.
+   RSS 2.0 valid tanpa deklarasi; charset dikirim lewat header. *}
 <rss version="2.0">
 <channel>
     <title>{$settings.title}</title>

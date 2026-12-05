@@ -1,0 +1,11 @@
+{
+    "name": "Admin Lite",
+    "version": "1.0.0",
+    "type": "admin_theme",
+    "requires": "",
+    "min_core": "6.4.5",
+    "author": "Basoro.ID",
+    "email": "info@mlite.id",
+    "description": "Versi ringan tampilan panel admin: layout klasik dengan warna yang lebih segar. Gratis dan selalu tersedia tanpa lisensi.",
+    "thumb": "preview.png"
+}

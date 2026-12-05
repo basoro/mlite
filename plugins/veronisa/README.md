@@ -1,8 +1,8 @@
-# Plugin Veronisa
+### Plugin Veronisa
 
 Dokumentasi singkat penggunaan modul **Veronisa** di mLITE untuk verifikasi dan pengiriman data obat kronis pasien JKN ke sistem Apotek Online BPJS.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Veronisa**.
@@ -15,7 +15,7 @@ Dokumentasi singkat penggunaan modul **Veronisa** di mLITE untuk verifikasi dan 
   - Monitoring Data Klaim
   - Pengaturan
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Index (Daftar Pasien Obat Kronis)**
    - Buka submenu **Index** untuk melihat daftar pasien rawat jalan yang memiliki data Veronisa (nosep tercatat).
@@ -41,7 +41,7 @@ Dokumentasi singkat penggunaan modul **Veronisa** di mLITE untuk verifikasi dan 
 5. **PDF Resep**
    - Dari halaman Index, klik ikon PDF untuk mencetak resume/resep pasien dalam format PDF.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Pengaturan**
    - Buka submenu **Pengaturan** untuk mengisi konfigurasi koneksi API BPJS Veronisa:
@@ -62,7 +62,7 @@ Dokumentasi singkat penggunaan modul **Veronisa** di mLITE untuk verifikasi dan 
    - Gunakan fitur referensi untuk mencari kode obat DPHO BPJS saat melakukan mapping.
    - Data referensi diambil dari API BPJS secara langsung.
 
-## Catatan
+#### Catatan
 
 - Plugin ini memerlukan koneksi internet aktif ke server API BPJS.
 - Pastikan semua obat kronis yang diresepkan sudah di-mapping ke kode DPHO sebelum pengiriman ke Apotek Online.

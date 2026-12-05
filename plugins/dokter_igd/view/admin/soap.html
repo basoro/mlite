@@ -10,6 +10,9 @@
   {include: ../plugins/dokter_igd/view/admin/display.icd.html}
 </div>
 <h4>Rincian Riwayat</h4>
+{if: !empty($pemeriksaan[0]['no_rawat'])}
+<div class="m-b-md">{?= \Systems\Lib\Event::render('dokter_igd.soap_actions', [$pemeriksaan[0]]) ?}</div>
+{/if}
 <div class="table-responsive no-margin">
   <table class="table table-bordered no-padding" width="100%">
     <thead>
@@ -225,13 +228,13 @@
               data-instruksi="{?=isset_or($data.instruksi)?}"
               data-evaluasi="{?=isset_or($data.evaluasi)?}"
               data-spo2="{?=isset_or($data.spo2)?}"
-              {if: $this->core->getUserInfo('username', $_SESSION['mlite_user']) != $value.nip}disabled{/if}
+              {if: $this->core->getUserInfo('username', $_SESSION['mlite_user']) != $data.nip}disabled{/if}
               ><span class="fa fa-edit"></span><span class="hidden-xs"> Edit</span></button>
             <button type="button" name="button" class="btn btn-danger btn-xs hapus_soap"
               data-no_rawat="{?=isset_or($data.no_rawat)?}"
               data-tgl_perawatan="{?=isset_or($data.tgl_perawatan)?}"
               data-jam_rawat="{?=isset_or($data.jam_rawat)?}"
-              {if: $this->core->getUserInfo('username', $_SESSION['mlite_user']) != $value.nip}disabled{/if}
+              {if: $this->core->getUserInfo('username', $_SESSION['mlite_user']) != $data.nip}disabled{/if}
               ><span class="fa fa-trash"></span><span class="hidden-xs"> Hapus</span></button>
           </div>
         </td>

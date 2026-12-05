@@ -1,8 +1,8 @@
-# Plugin BPJS E-Medical Records
+### Plugin BPJS E-Medical Records
 
 Dokumentasi singkat penggunaan modul **BPJS E-Medical Records** di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **BPJS E-Medical Records**.
@@ -11,7 +11,7 @@ Dokumentasi singkat penggunaan modul **BPJS E-Medical Records** di mLITE.
   - Pemetaan
   - Pengaturan
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Petugas rekam medis menggunakan menu **Data BPJS EMR** untuk mengirimkan data rekam medis elektronik ke BPJS:
 
@@ -31,7 +31,7 @@ Petugas rekam medis menggunakan menu **Data BPJS EMR** untuk mengirimkan data re
 4. **Melihat Log Respons**
    - Buka submenu **Data BPJS EMR** dan cek kolom respons untuk melihat hasil pengiriman sebelumnya.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Pengaturan Koneksi API**
    - Buka **BPJS E-Medical Records → Pengaturan**.
@@ -51,7 +51,7 @@ Petugas rekam medis menggunakan menu **Data BPJS EMR** untuk mengirimkan data re
    - Gunakan fitur **Fetch AI Focal** untuk mendapatkan saran **nama perangkat medis** dan **aksi** pada `focalDevice`. Setelah AI mengisi nama dan aksi, isi **ID Resource Device** secara manual dengan `id` dari resource `Device` FHIR yang sesuai (contoh: `0901R001-1180006-12-ddd99da0-3916-446e-8429-207c22738496`). ID ini digunakan sebagai referensi `Device/{id}` pada field `manipulated.reference`.
    - Simpan pemetaan agar data yang dikirim ke BPJS EMR menggunakan kode standar internasional.
 
-## Catatan
+#### Catatan
 
 - Data yang dikirim menggunakan format **FHIR Bundle** sesuai standar HL7 FHIR yang ditetapkan BPJS Kesehatan.
 - Pastikan pemetaan LOINC/SNOMED/focalDevice sudah lengkap sebelum mengirim data agar tidak terjadi penolakan dari server BPJS.

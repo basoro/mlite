@@ -1,8 +1,8 @@
-# Plugin Inventaris
+### Plugin Inventaris
 
 Dokumentasi singkat penggunaan modul **Inventaris** di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Inventaris**.
@@ -19,7 +19,7 @@ Dokumentasi singkat penggunaan modul **Inventaris** di mLITE.
   - Permintaan Perbaikan
   - Peminjaman
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Permintaan Perbaikan**
    - Buka submenu **Manage**, lalu klik tombol **Permintaan Perbaikan Baru**.
@@ -41,7 +41,7 @@ Dokumentasi singkat penggunaan modul **Inventaris** di mLITE.
    - Dari daftar **Permintaan Perbaikan**, klik tombol **Perbaikan** pada baris permintaan yang sudah diproses.
    - Isi data tindakan perbaikan, biaya, dan tanggal selesai, lalu simpan.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Data Aset**
    - Kelola daftar aset milik fasilitas (tambah, ubah, hapus).
@@ -55,7 +55,7 @@ Dokumentasi singkat penggunaan modul **Inventaris** di mLITE.
    - Daftarkan terlebih dahulu data master sebelum menginput aset atau barang.
    - Buka masing-masing submenu (**Jenis**, **Kategori**, **Merk**, **Produsen**, **Ruang**), klik **Tambah**, isi data, dan simpan.
 
-## Catatan
+#### Catatan
 
 - Daftarkan seluruh master data (jenis, kategori, merk, produsen, ruang) sebelum menginput aset atau barang agar referensi tersedia.
 - Nomor inventaris dan nomor permintaan dibuat otomatis oleh sistem.

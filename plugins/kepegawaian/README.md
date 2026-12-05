@@ -1,8 +1,8 @@
-# Plugin Kepegawaian
+### Plugin Kepegawaian
 
 Dokumentasi singkat penggunaan modul **Kepegawaian** di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Kepegawaian**.
@@ -11,7 +11,7 @@ Dokumentasi singkat penggunaan modul **Kepegawaian** di mLITE.
   - Data Pegawai
   - Tambah Baru
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Melihat Data Pegawai**
    - Buka submenu **Data Pegawai** untuk menampilkan daftar seluruh pegawai.
@@ -21,7 +21,7 @@ Dokumentasi singkat penggunaan modul **Kepegawaian** di mLITE.
 2. **Cetak Daftar Pegawai**
    - Dari halaman **Data Pegawai**, klik tombol **Cetak** untuk mencetak atau mengekspor daftar seluruh pegawai dalam format PDF.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Tambah Pegawai Baru**
    - Buka submenu **Tambah Baru**.
@@ -42,7 +42,7 @@ Dokumentasi singkat penggunaan modul **Kepegawaian** di mLITE.
    - Sebelum menambah pegawai, pastikan tabel referensi sudah terisi: **jnj_jabatan** (jenjang jabatan), **kelompok_jabatan**, **resiko_kerja**, **departemen**, **bidang**, **stts_wp**, **stts_kerja**, **pendidikan**, **bank**, dan **emergency_index**.
    - Data referensi ini dikelola melalui modul atau tabel database terkait.
 
-## Catatan
+#### Catatan
 
 - NIP pegawai bersifat unik; sistem menolak penyimpanan jika NIP sudah terdaftar.
 - Foto pegawai disimpan di direktori `webapps/penggajian/pages/pegawai/photo/` dengan nama file menggunakan NIP pegawai.

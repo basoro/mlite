@@ -8,6 +8,50 @@ class Admin extends AdminModule
   private $_uploads = WEBAPPS_PATH . '/berkasrawat/pages/upload';
   protected $assign = [];
 
+  // Tabel yang mereferensi no_rkm_medis dan ikut dipindah saat penggabungan No. RM
+  private const GABUNG_NRM_TABLES = [
+    'reg_periksa',
+    'skdp_bpjs',
+    'booking_periksa_diterima',
+    'mlite_antrian_loket',
+    'mlite_antrian_referensi',
+    'mlite_bridging_pcare',
+    'mlite_duitku',
+    'mlite_notifications',
+    'mlite_odontogram',
+    'mlite_ohis',
+    'mlite_pendaftaran_oral_diagnostic',
+    'mlite_pengaduan',
+    'mlite_pengaduan_detail',
+    'mlite_surat_rujukan',
+    'mlite_surat_sakit',
+    'mlite_surat_sehat',
+    'mlite_triase_igd',
+    'mlite_vedika',
+    'mlite_veronisa',
+    'booking_registrasi',
+    'personal_pasien',
+  ];
+
+  // Field data pasien tujuan yang boleh diisi dari data pasien sumber jika masih kosong
+  private const GABUNG_NRM_FILL_FIELDS = [
+    'no_ktp',
+    'no_tlp',
+    'alamat',
+    'email',
+    'no_peserta',
+    'tmp_lahir',
+    'tgl_lahir',
+    'nm_ibu',
+    'namakeluarga',
+    'pekerjaanpj',
+    'alamatpj',
+    'kelurahanpj',
+    'kecamatanpj',
+    'kabupatenpj',
+    'propinsipj',
+  ];
+
   public function navigation()
   {
     return [
@@ -55,9 +99,9 @@ class Admin extends AdminModule
       'cek_vclaim' => htmlspecialchars_array($cek_vclaim),
       'cek_pcare' => $cek_pcare,
       'offset' => $offset,
-      'admin_mode' => $this->settings->get('settings.admin_mode'),
-      'mlite_crud_permissions' => $this->core->loadCrudPermissions('pasien'),
-      'token' => $_SESSION['token']
+      'admin_mode' => htmlspecialchars_array($this->settings->get('settings.admin_mode')),
+      'mlite_crud_permissions' => htmlspecialchars_array($this->core->loadCrudPermissions('pasien')),
+      'token' => htmlspecialchars_array($_SESSION['token'])
     ]);
   }
 
@@ -73,12 +117,41 @@ class Admin extends AdminModule
     $agama = array('ISLAM', 'KRISTEN', 'PROTESTAN', 'HINDU', 'BUDHA', 'KONGHUCU', 'KEPERCAYAAN');
     $pnd = array('TS', 'TK', 'SD', 'SMP', 'SMA', 'SLTA/SEDERAJAT', 'D1', 'D2', 'D3', 'D4', 'S1', 'S2', 'S3', '-');
     $keluarga = array('AYAH', 'IBU', 'ISTRI', 'SUAMI', 'SAUDARA', 'ANAK');
+    $propinsi = $this->db('propinsi')->asc('kd_prop')->toArray();
+    $isSqlite = defined('DBDRIVER') && DBDRIVER == 'sqlite';
+    $__filterKabByKdProp = function($kd_p) use ($isSqlite) {
+      $kd_p = (string)$kd_p;
+      if ($isSqlite) {
+        return $this->db()->pdo()->query("SELECT kd_kab, nm_kab FROM kabupaten WHERE SUBSTR(CAST(kd_kab AS TEXT), 1, " . strlen($kd_p) . ") = " . $this->db()->pdo()->quote($kd_p) . " ORDER BY CAST(kd_kab AS INTEGER)")->fetchAll(\PDO::FETCH_ASSOC);
+      } else {
+        return $this->db()->pdo()->query("SELECT kd_kab, nm_kab FROM kabupaten WHERE LEFT(CAST(kd_kab AS CHAR), " . strlen($kd_p) . ") = " . $this->db()->pdo()->quote($kd_p) . " ORDER BY CAST(kd_kab AS UNSIGNED)")->fetchAll(\PDO::FETCH_ASSOC);
+      }
+    };
+    $__filterKecByKdKab = function($kd_k) use ($isSqlite) {
+      $kd_k = (string)$kd_k;
+      if ($isSqlite) {
+        return $this->db()->pdo()->query("SELECT kd_kec, nm_kec FROM kecamatan WHERE SUBSTR(CAST(kd_kec AS TEXT), 1, " . strlen($kd_k) . ") = " . $this->db()->pdo()->quote($kd_k) . " ORDER BY CAST(kd_kec AS INTEGER)")->fetchAll(\PDO::FETCH_ASSOC);
+      } else {
+        return $this->db()->pdo()->query("SELECT kd_kec, nm_kec FROM kecamatan WHERE LEFT(CAST(kd_kec AS CHAR), " . strlen($kd_k) . ") = " . $this->db()->pdo()->quote($kd_k) . " ORDER BY CAST(kd_kec AS UNSIGNED)")->fetchAll(\PDO::FETCH_ASSOC);
+      }
+    };
+    $__filterKelByKdKec = function($kd_k) use ($isSqlite) {
+      $kd_k = (string)$kd_k;
+      if ($isSqlite) {
+        return $this->db()->pdo()->query("SELECT kd_kel, nm_kel FROM kelurahan WHERE SUBSTR(CAST(kd_kel AS TEXT), 1, " . strlen($kd_k) . ") = " . $this->db()->pdo()->quote($kd_k) . " ORDER BY kd_kel")->fetchAll(\PDO::FETCH_ASSOC);
+      } else {
+        return $this->db()->pdo()->query("SELECT kd_kel, nm_kel FROM kelurahan WHERE LEFT(CAST(kd_kel AS CHAR), " . strlen($kd_k) . ") = " . $this->db()->pdo()->quote($kd_k) . " ORDER BY kd_kel")->fetchAll(\PDO::FETCH_ASSOC);
+      }
+    };
     if (isset($_POST['no_rkm_medis'])) {
       $pasien = $this->db('pasien')->where('no_rkm_medis', $_POST['no_rkm_medis'])->oneArray();
       $pasien['propinsi'] = $this->db('propinsi')->where('kd_prop', $pasien['kd_prop'])->oneArray();
       $pasien['kabupaten'] = $this->db('kabupaten')->where('kd_kab', $pasien['kd_kab'])->oneArray();
       $pasien['kecamatan'] = $this->db('kecamatan')->where('kd_kec', $pasien['kd_kec'])->oneArray();
       $pasien['kelurahan'] = $this->db('kelurahan')->where('kd_kel', $pasien['kd_kel'])->oneArray();
+      $kabupaten = $__filterKabByKdProp($pasien['kd_prop']);
+      $kecamatan = $__filterKecByKdKab($pasien['kd_kab']);
+      $kelurahan = $__filterKelByKdKec($pasien['kd_kec']);
       echo $this->draw('form.html', [
         'pasien' => htmlspecialchars_array($pasien),
         'penjab' => htmlspecialchars_array($penjab),
@@ -86,6 +159,10 @@ class Admin extends AdminModule
         'agama' => htmlspecialchars_array($agama),
         'pnd' => htmlspecialchars_array($pnd),
         'keluarga' => htmlspecialchars_array($keluarga),
+        'propinsi' => htmlspecialchars_array($propinsi),
+        'kabupaten' => htmlspecialchars_array($kabupaten),
+        'kecamatan' => htmlspecialchars_array($kecamatan),
+        'kelurahan' => htmlspecialchars_array($kelurahan),
         'no_rkm_medis_baru' => htmlspecialchars($this->core->setNoRM(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
         'waapitoken' => htmlspecialchars($this->settings->get('wagateway.token'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
         'waapiphonenumber' => htmlspecialchars($this->settings->get('wagateway.phonenumber'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
@@ -117,9 +194,9 @@ class Admin extends AdminModule
         'namakeluarga' => '-',
         'kd_pj' => '',
         'no_peserta' => '',
-        'kd_kel' => '1',
-        'kd_kec' => '1',
-        'kd_kab' => '1',
+        'kd_kel' => '',
+        'kd_kec' => '',
+        'kd_kab' => '',
         'pekerjaanpj' => '',
         'alamatpj' => '',
         'kelurahanpj' => '',
@@ -131,13 +208,16 @@ class Admin extends AdminModule
         'cacat_fisik' => '',
         'email' => '-',
         'nip' => '',
-        'kd_prop' => '1',
+        'kd_prop' => '',
         'propinsipj' => '',
         'propinsi' => ['nm_prop' => '-'],
         'kabupaten' => ['nm_kab' => '-'],
         'kecamatan' => ['nm_kec' => '-'],
         'kelurahan' => ['nm_kel' => '-']
       ];
+      $kabupaten = [];
+      $kecamatan = [];
+      $kelurahan = [];
       echo $this->draw('form.html', [
         'pasien' => $pasien,
         'penjab' => $penjab,
@@ -145,6 +225,10 @@ class Admin extends AdminModule
         'agama' => $agama,
         'pnd' => $pnd,
         'keluarga' => $keluarga,
+        'propinsi' => $propinsi,
+        'kabupaten' => $kabupaten,
+        'kecamatan' => $kecamatan,
+        'kelurahan' => $kelurahan,
         'no_rkm_medis_baru' => $this->core->setNoRM(),
         'waapitoken' => $this->settings->get('wagateway.token'),
         'waapiphonenumber' => $this->settings->get('wagateway.phonenumber'),
@@ -162,6 +246,140 @@ class Admin extends AdminModule
   {
     echo $this->core->setNoRM();
     exit();
+  }
+
+  private function _isSafeUrl($url) {
+      $parsed = parse_url($url);
+      if (!$parsed || !isset($parsed['scheme'])) {
+          return false;
+      }
+      $scheme = strtolower($parsed['scheme']);
+      if ($scheme !== 'https' && $scheme !== 'http') {
+          return false;
+      }
+      $host = $parsed['host'] ?? '';
+      if ($host === '' || $host === 'localhost' || $host === '127.0.0.1') {
+          return $scheme === 'http' || $scheme === 'https';
+      }
+      if ($scheme === 'https') {
+          return true;
+      }
+      $ips = gethostbynamel($host);
+      if (!$ips) {
+          return false;
+      }
+      foreach ($ips as $ip) {
+          if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+              return true;
+          }
+      }
+      return false;
+  }
+
+  public function postKirimwa()
+  {
+      header('Content-Type: application/json; charset=utf-8');
+
+      $waapitoken = (string)$this->settings->get('wagateway.token');
+      $waapiphonenumber = (string)$this->settings->get('wagateway.phonenumber');
+      $waapiserver = (string)$this->settings->get('wagateway.server');
+
+      if ($waapitoken === '' || $waapiphonenumber === '' || $waapiserver === '') {
+          echo json_encode([
+              'status' => false,
+              'msg' => 'Pengaturan WhatsApp Gateway belum lengkap (token/nomor/server). Silakan atur terlebih dahulu di Pengaturan WA Gateway.'
+          ]);
+          exit();
+      }
+
+      $number = trim((string)($_POST['number'] ?? ''));
+      $message = (string)($_POST['message'] ?? '');
+
+      if ($number === '') {
+          echo json_encode(['status' => false, 'msg' => 'Nomor WhatsApp tujuan tidak boleh kosong.']);
+          exit();
+      }
+      if (trim($message) === '') {
+          echo json_encode(['status' => false, 'msg' => 'Isi pesan tidak boleh kosong.']);
+          exit();
+      }
+
+      $url = rtrim($waapiserver, '/') . '/wagateway/kirimpesan';
+
+      if (!$this->_isSafeUrl($url)) {
+          echo json_encode([
+              'status' => false,
+              'msg' => 'URL WA Gateway tidak valid atau tidak aman ('.$url.').'
+          ]);
+          exit();
+      }
+
+      $scheme = strtolower(parse_url($url, PHP_URL_SCHEME) ?? 'https');
+
+      try {
+          $curlHandle = curl_init();
+          curl_setopt($curlHandle, CURLOPT_URL, $url);
+          if ($scheme === 'https') {
+              curl_setopt($curlHandle, CURLOPT_PROTOCOLS, CURLPROTO_HTTPS);
+              curl_setopt($curlHandle, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTPS);
+              curl_setopt($curlHandle, CURLOPT_SSL_VERIFYPEER, true);
+          } else {
+              curl_setopt($curlHandle, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+              curl_setopt($curlHandle, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+              curl_setopt($curlHandle, CURLOPT_SSL_VERIFYPEER, false);
+          }
+          curl_setopt($curlHandle, CURLOPT_FOLLOWLOCATION, false);
+          curl_setopt($curlHandle, CURLOPT_POSTFIELDS, http_build_query([
+              'type' => 'text',
+              'sender' => $waapiphonenumber,
+              'number' => $number,
+              'message' => $message,
+              'api_key' => $waapitoken
+          ]));
+          curl_setopt($curlHandle, CURLOPT_HEADER, 0);
+          curl_setopt($curlHandle, CURLOPT_RETURNTRANSFER, 1);
+          curl_setopt($curlHandle, CURLOPT_TIMEOUT, 30);
+          curl_setopt($curlHandle, CURLOPT_POST, 1);
+
+          $response = curl_exec($curlHandle);
+          $httpCode = curl_getinfo($curlHandle, CURLINFO_HTTP_CODE);
+          $curlError = curl_error($curlHandle);
+          curl_close($curlHandle);
+
+          if ($response === false || $response === '') {
+              echo json_encode([
+                  'status' => false,
+                  'msg' => 'Gagal terhubung ke WA Gateway. ' . ($curlError ? 'Curl error: ' . $curlError : 'Respons kosong.')
+              ]);
+              exit();
+          }
+
+          $decoded = json_decode($response, true);
+          if (!is_array($decoded)) {
+              $preview = mb_substr($response, 0, 200);
+              echo json_encode([
+                  'status' => false,
+                  'msg' => 'Respons WA Gateway tidak valid (bukan JSON). HTTP ' . $httpCode . '. Preview: ' . $preview
+              ]);
+              exit();
+          }
+
+          $status = $decoded['status'] ?? false;
+          $isSuccess = ($status === true || $status === 'true' || $status === 1 || $status === '1');
+          $pesan = (string)($decoded['msg'] ?? $decoded['message'] ?? ($isSuccess ? 'Pesan berhasil dikirim.' : 'Pesan gagal dikirim.'));
+
+          echo json_encode([
+              'status' => $isSuccess,
+              'msg' => $pesan,
+              'raw' => $decoded
+          ]);
+      } catch (\Throwable $e) {
+          echo json_encode([
+              'status' => false,
+              'msg' => 'Kesalahan sistem saat mengirim WA: ' . $e->getMessage()
+          ]);
+      }
+      exit();
   }
 
   public function postSave()
@@ -397,6 +615,252 @@ class Admin extends AdminModule
     exit();
   }
 
+  private function gabungNrmTableExists(string $table): bool
+  {
+    $isSqlite = defined('DBDRIVER') && DBDRIVER == 'sqlite';
+    $pdo = $this->db()->pdo();
+    if ($isSqlite) {
+      $stmt = $pdo->prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?");
+    } else {
+      $stmt = $pdo->prepare("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?");
+    }
+    $stmt->execute([$table]);
+    return (bool) $stmt->fetchColumn();
+  }
+
+  private function gabungNrmCount(string $table, string $noRm): int
+  {
+    $pdo = $this->db()->pdo();
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM `{$table}` WHERE no_rkm_medis = ?");
+    $stmt->execute([$noRm]);
+    return (int) $stmt->fetchColumn();
+  }
+
+  public function getGabungnrminfo()
+  {
+    $mlite_crud_permissions = $this->core->loadCrudPermissions('pasien');
+    if ($mlite_crud_permissions['can_update'] == 'false' || $mlite_crud_permissions['can_delete'] == 'false') {
+      echo json_encode(['status' => 'error', 'message' => 'Anda tidak memiliki hak akses untuk menggabungkan data pasien!']);
+      exit();
+    }
+
+    header('Content-Type: application/json');
+    $sumber = trim((string) ($_GET['no_rkm_medis'] ?? ''));
+    $tujuan = trim((string) ($_GET['no_rkm_medis_tujuan'] ?? ''));
+
+    if ($sumber === '' || $tujuan === '') {
+      echo json_encode(['status' => 'error', 'message' => 'No. RM sumber dan No. RM tujuan wajib diisi.']);
+      exit();
+    }
+    if ($sumber === $tujuan) {
+      echo json_encode(['status' => 'error', 'message' => 'No. RM sumber dan No. RM tujuan tidak boleh sama.']);
+      exit();
+    }
+
+    $pasienSumber = $this->db('pasien')->where('no_rkm_medis', $sumber)->oneArray();
+    $pasienTujuan = $this->db('pasien')->where('no_rkm_medis', $tujuan)->oneArray();
+
+    if (!$pasienSumber && !$pasienTujuan) {
+      echo json_encode(['status' => 'error', 'message' => "Pasien No. RM {$sumber} dan No. RM {$tujuan} tidak ditemukan."]);
+      exit();
+    }
+    if (!$pasienSumber) {
+      echo json_encode(['status' => 'error', 'message' => "Pasien No. RM {$sumber} (sumber) tidak ditemukan."]);
+      exit();
+    }
+    if (!$pasienTujuan) {
+      echo json_encode(['status' => 'error', 'message' => "Pasien No. RM {$tujuan} (tujuan) tidak ditemukan."]);
+      exit();
+    }
+
+    $riwayat = [];
+    foreach (self::GABUNG_NRM_TABLES as $table) {
+      if (!$this->gabungNrmTableExists($table)) {
+        continue;
+      }
+      $count = $this->gabungNrmCount($table, $sumber);
+      if ($count > 0) {
+        $riwayat[$table] = $count;
+      }
+    }
+
+    echo json_encode([
+      'status' => 'success',
+      'sumber' => [
+        'no_rkm_medis' => $pasienSumber['no_rkm_medis'],
+        'nm_pasien' => (string) $pasienSumber['nm_pasien'],
+      ],
+      'tujuan' => [
+        'no_rkm_medis' => $pasienTujuan['no_rkm_medis'],
+        'nm_pasien' => (string) $pasienTujuan['nm_pasien'],
+      ],
+      'riwayat' => $riwayat,
+    ]);
+    exit();
+  }
+
+  public function postGabungnrm()
+  {
+    $mlite_crud_permissions = $this->core->loadCrudPermissions('pasien');
+    if ($mlite_crud_permissions['can_update'] == 'false' || $mlite_crud_permissions['can_delete'] == 'false') {
+      echo json_encode(['status' => 'error', 'message' => 'Anda tidak memiliki hak akses untuk menggabungkan data pasien!']);
+      exit();
+    }
+
+    header('Content-Type: application/json');
+    $sumber = trim((string) ($_POST['no_rkm_medis'] ?? ''));
+    $tujuan = trim((string) ($_POST['no_rkm_medis_tujuan'] ?? ''));
+
+    if ($sumber === '' || $tujuan === '') {
+      echo json_encode(['status' => 'error', 'message' => 'No. RM sumber dan No. RM tujuan wajib diisi.']);
+      exit();
+    }
+    if ($sumber === $tujuan) {
+      echo json_encode(['status' => 'error', 'message' => 'No. RM sumber dan No. RM tujuan tidak boleh sama.']);
+      exit();
+    }
+
+    $pasienSumber = $this->db('pasien')->where('no_rkm_medis', $sumber)->oneArray();
+    $pasienTujuan = $this->db('pasien')->where('no_rkm_medis', $tujuan)->oneArray();
+
+    if (!$pasienSumber) {
+      echo json_encode(['status' => 'error', 'message' => "Pasien No. RM {$sumber} (sumber) tidak ditemukan."]);
+      exit();
+    }
+    if (!$pasienTujuan) {
+      echo json_encode(['status' => 'error', 'message' => "Pasien No. RM {$tujuan} (tujuan) tidak ditemukan."]);
+      exit();
+    }
+
+    $pdo = $this->db()->pdo();
+    $detail = [
+      'pindah' => [],
+      'konflik_dihapus' => [],
+      'field_diisi' => [],
+      'pasien_sumber_dihapus' => false,
+    ];
+
+    try {
+      $pdo->beginTransaction();
+
+      // 1. Pindahkan riwayat di tabel biasa (PK bukan no_rkm_medis)
+      foreach (self::GABUNG_NRM_TABLES as $table) {
+        if ($table == 'booking_registrasi' || $table == 'personal_pasien') {
+          continue; // ditangani khusus di bawah karena PK-nya memuat no_rkm_medis
+        }
+        if (!$this->gabungNrmTableExists($table)) {
+          continue;
+        }
+        $stmt = $pdo->prepare("UPDATE `{$table}` SET no_rkm_medis = ? WHERE no_rkm_medis = ?");
+        $stmt->execute([$tujuan, $sumber]);
+        $moved = $stmt->rowCount();
+        if ($moved > 0) {
+          $detail['pindah'][$table] = $moved;
+        }
+      }
+
+      // 2. booking_registrasi (PK: no_rkm_medis + tanggal_periksa) —
+      //    buang booking sumber yang bentrok dengan tanggal booking tujuan, sisanya dipindah
+      $deletedBooking = 0;
+      $movedBooking = 0;
+      if ($this->gabungNrmTableExists('booking_registrasi')) {
+        $stmtTanggal = $pdo->prepare("SELECT tanggal_periksa FROM booking_registrasi WHERE no_rkm_medis = ?");
+        $stmtTanggal->execute([$sumber]);
+        $tglSumber = $stmtTanggal->fetchAll(\PDO::FETCH_COLUMN) ?: [];
+        $stmtTanggal->execute([$tujuan]);
+        $tglTujuan = $stmtTanggal->fetchAll(\PDO::FETCH_COLUMN) ?: [];
+        $conflictDates = array_values(array_intersect($tglSumber, $tglTujuan));
+        if (!empty($conflictDates)) {
+          $placeholders = implode(',', array_fill(0, count($conflictDates), '?'));
+          $stmtHapus = $pdo->prepare("DELETE FROM booking_registrasi WHERE no_rkm_medis = ? AND tanggal_periksa IN ({$placeholders})");
+          $stmtHapus->execute(array_merge([$sumber], $conflictDates));
+          $deletedBooking = $stmtHapus->rowCount();
+        }
+        $stmtBooking = $pdo->prepare("UPDATE booking_registrasi SET no_rkm_medis = ? WHERE no_rkm_medis = ?");
+        $stmtBooking->execute([$tujuan, $sumber]);
+        $movedBooking = $stmtBooking->rowCount();
+      }
+      if ($deletedBooking > 0) {
+        $detail['konflik_dihapus']['booking_registrasi'] = $deletedBooking;
+      }
+      if ($movedBooking > 0) {
+        $detail['pindah']['booking_registrasi'] = $movedBooking;
+      }
+
+      // 3. personal_pasien (PK: no_rkm_medis) —
+      //    jika tujuan sudah punya baris, baris sumber dihapus; jika tidak, dipindah
+      $deletedPersonal = 0;
+      $movedPersonal = 0;
+      if ($this->gabungNrmTableExists('personal_pasien')) {
+        $stmtPersonal = $pdo->prepare("SELECT COUNT(*) FROM personal_pasien WHERE no_rkm_medis = ?");
+        $stmtPersonal->execute([$tujuan]);
+        if ((int) $stmtPersonal->fetchColumn() > 0) {
+          $stmtHapus = $pdo->prepare("DELETE FROM personal_pasien WHERE no_rkm_medis = ?");
+          $stmtHapus->execute([$sumber]);
+          $deletedPersonal = $stmtHapus->rowCount();
+        } else {
+          $stmtPindah = $pdo->prepare("UPDATE personal_pasien SET no_rkm_medis = ? WHERE no_rkm_medis = ?");
+          $stmtPindah->execute([$tujuan, $sumber]);
+          $movedPersonal = $stmtPindah->rowCount();
+        }
+      }
+      if ($deletedPersonal > 0) {
+        $detail['konflik_dihapus']['personal_pasien'] = $deletedPersonal;
+      }
+      if ($movedPersonal > 0) {
+        $detail['pindah']['personal_pasien'] = $movedPersonal;
+      }
+
+      // 4. Isi field data pasien tujuan yang masih kosong dari data pasien sumber
+      $updates = [];
+      $fillValues = [];
+      foreach (self::GABUNG_NRM_FILL_FIELDS as $field) {
+        $valSumber = $pasienSumber[$field] ?? null;
+        $valTujuan = $pasienTujuan[$field] ?? null;
+        if (($valTujuan === null || $valTujuan === '') && $valSumber !== null && $valSumber !== '') {
+          $updates[] = "`{$field}` = ?";
+          $fillValues[] = $valSumber;
+          $detail['field_diisi'][] = $field;
+        }
+      }
+      if (!empty($updates) && in_array('tgl_lahir', $detail['field_diisi'], true)) {
+        $umurTujuan = $pasienTujuan['umur'] ?? '';
+        if ($umurTujuan === null || $umurTujuan === '') {
+          $updates[] = "`umur` = ?";
+          $fillValues[] = $this->hitungUmur($pasienSumber['tgl_lahir']);
+          $detail['field_diisi'][] = 'umur';
+        }
+      }
+      if (!empty($updates)) {
+        $sqlUpdatePasien = "UPDATE pasien SET " . implode(', ', $updates) . " WHERE no_rkm_medis = ?";
+        $fillValues[] = $tujuan;
+        $pdo->prepare($sqlUpdatePasien)->execute($fillValues);
+      }
+
+      // 5. Hapus baris pasien sumber
+      $pdo->prepare("DELETE FROM pasien WHERE no_rkm_medis = ?")->execute([$sumber]);
+      $detail['pasien_sumber_dihapus'] = true;
+
+      $pdo->commit();
+
+      echo json_encode([
+        'status' => 'success',
+        'message' => "Riwayat No. RM {$sumber} berhasil digabung ke No. RM {$tujuan}.",
+        'detail' => $detail,
+      ]);
+    } catch (\Throwable $e) {
+      if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+      }
+      $message = preg_replace('/`[^`]+`\./', '', $e->getMessage());
+      echo json_encode([
+        'status' => 'error',
+        'message' => 'Gagal menggabungkan data: ' . $message,
+      ]);
+    }
+    exit();
+  }
+
   public function getCetakKartu($no_rkm_medis)
   {
     $kartu = [
@@ -408,7 +872,7 @@ class Admin extends AdminModule
 
     // Render HTML langsung (tanpa echo & tmp)
     $html = $this->draw('kartu.html', [
-      'kartu' => $kartu
+      'kartu' => htmlspecialchars_array($kartu)
     ]);
 
     $mpdf = new \Mpdf\Mpdf([
@@ -454,11 +918,21 @@ class Admin extends AdminModule
         ->toArray();
     }
     $master_berkas_digital = $this->db('master_berkas_digital')->toArray();
-    return $this->draw('folder.html', ['pasien' => $pasien, 'reg_periksa' => $reg_periksa, 'berkas_digital_perawatan' => $berkas_digital_perawatan, 'master_berkas_digital' => htmlspecialchars_array($master_berkas_digital)]);
+    return $this->draw('folder.html', ['pasien' => htmlspecialchars_array($pasien), 'reg_periksa' => htmlspecialchars_array($reg_periksa), 'berkas_digital_perawatan' => htmlspecialchars_array($berkas_digital_perawatan), 'master_berkas_digital' => htmlspecialchars_array($master_berkas_digital)]);
   }
 
   public function postSaveBerkasDigital()
   {
+    $cekUpload = validateUploadedFile(
+      $_FILES['file'] ?? [],
+      ['jpg', 'jpeg', 'png', 'pdf'],
+      ['image/jpeg', 'image/png', 'application/pdf'],
+      5 * 1024 * 1024 // maks 5MB per berkas digital pasien
+    );
+    if (isset($cekUpload['error'])) {
+      echo htmlspecialchars($cekUpload['error'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+      exit();
+    }
 
     if (MULTI_APP) {
 
@@ -470,7 +944,8 @@ class Admin extends AdminModule
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_ENCODING => '',
         CURLOPT_MAXREDIRS => 10,
-        CURLOPT_TIMEOUT => 0,
+        CURLOPT_TIMEOUT => 45,
+        CURLOPT_CONNECTTIMEOUT => 10,
         CURLOPT_FOLLOWLOCATION => true,
         CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
         CURLOPT_CUSTOMREQUEST => 'POST',
@@ -479,13 +954,14 @@ class Admin extends AdminModule
       ));
 
       $response = curl_exec($curl);
+      $curlError = curl_error($curl);
 
       curl_close($curl);
       $json = json_decode($response, true);
       if ($json['status'] == 'Success') {
         echo '<br><img src="' . WEBAPPS_URL . '/berkasrawat/' . $json['msg'] . '" width="150" />';
       } else {
-        echo 'Gagal menambahkan gambar';
+        echo 'Gagal menambahkan gambar' . ($curlError !== '' ? ' (Transport: ' . $curlError . ')' : '');
       }
 
     } else {
@@ -493,14 +969,7 @@ class Admin extends AdminModule
       $cntr = 0;
 
       $id = convertNorawat($_POST['no_rawat']);
-      $temp = explode(".", $_FILES["file"]["name"]);
-      $extension = strtolower(end($temp));
-      $allowed_extensions = ['jpg', 'jpeg', 'png', 'pdf'];
-
-      if (!in_array($extension, $allowed_extensions)) {
-        echo 'Format file tidak diizinkan';
-        exit();
-      }
+      $extension = $cekUpload['extension'];
 
       $imgName = time() . $cntr++;
       $lokasi_file = 'pages/upload/' . $id . '_' . $imgName . '.' . $extension;
@@ -810,6 +1279,52 @@ class Admin extends AdminModule
         $html .= $emptyRow(3);
       $html .= '</table>';
 
+      /* ===== ODONTOGRAM ===== */
+      if (!empty($r['mlite_odontogram'])) {
+        $html .= '<b>Riwayat Odontogram</b><table>
+              <tr><th>Tanggal</th><th>Elemen Gigi</th><th>Kondisi</th><th>Catatan</th></tr>';
+        foreach ($r['mlite_odontogram'] as $odt) {
+          $html .= '<tr>
+                      <td>' . $odt['tgl_input'] . '</td>
+                      <td>' . str_replace('gg_', 'Gigi ', $odt['pemeriksaan']) . '</td>
+                      <td>' . $odt['kondisi'] . '</td>
+                      <td>' . $odt['catatan'] . '</td>
+                  </tr>';
+        }
+        $html .= '</table>';
+      }
+
+      /* ===== PETA MUKOSA ===== */
+      if (!empty($r['mlite_peta_mukosa'])) {
+        $html .= '<b>Peta Mukosa Rongga Mulut</b><table>
+              <tr><th>Tanggal</th><th>Kelainan</th><th>Regio</th><th>Catatan</th></tr>';
+        foreach ($r['mlite_peta_mukosa'] as $mukosa) {
+          $html .= '<tr>
+                      <td>' . $mukosa['tanggal'] . '</td>
+                      <td>' . $mukosa['kelainan'] . '</td>
+                      <td>' . $mukosa['regio'] . '</td>
+                      <td>' . $mukosa['catatan'] . '</td>
+                  </tr>';
+        }
+        $html .= '</table>';
+      }
+
+      /* ===== OHIS ===== */
+      if (!empty($r['mlite_ohis'])) {
+        $html .= '<b>Indeks Kebersihan Mulut (OHIS)</b><table>
+              <tr><th>Tanggal</th><th>Debris Index</th><th>Calculus Index</th><th>Nilai OHIS</th><th>Kriteria</th></tr>';
+        foreach ($r['mlite_ohis'] as $ohis) {
+          $html .= '<tr>
+                      <td>' . $ohis['tgl_input'] . '</td>
+                      <td>' . $ohis['debris'] . '</td>
+                      <td>' . $ohis['calculus'] . '</td>
+                      <td>' . $ohis['nilai'] . '</td>
+                      <td>' . $ohis['kriteria'] . '</td>
+                  </tr>';
+        }
+        $html .= '</table>';
+      }
+
       /* ===== RESUME ===== */
       if (!empty($r['resume_pasien'])) {
         foreach ($r['resume_pasien'] as $res) {
@@ -856,6 +1371,10 @@ class Admin extends AdminModule
     if ($no_rawat && empty($data['reg_periksa'])) {
       return ['status' => 'error', 'message' => 'No rawat not found'];
     }
+
+    // Modul lain (mis. Form RME) dapat melengkapi respons lewat hook, sehingga
+    // plugin ini tidak bergantung pada modul berbayar mana pun.
+    \Systems\Lib\Event::call('pasien.riwayat_perawatan_api', [$data['pasien'], &$data, $detail]);
 
     return ['status' => 'success', 'data' => $data];
   }
@@ -1146,6 +1665,16 @@ class Admin extends AdminModule
         ->desc('tgl_input')
         ->toArray();
 
+      $row['mlite_ohis'] = $this->db('mlite_ohis')
+        ->where('no_rkm_medis', $no_rkm_medis)
+        ->where('tgl_input', $row['tgl_registrasi'])
+        ->desc('tgl_input')
+        ->toArray();
+
+      $row['mlite_peta_mukosa'] = $this->db('mlite_peta_mukosa_rongga_mulut')
+        ->where('no_rawat', $row['no_rawat'])
+        ->toArray();
+
       $rsgm_tables = [];
       $row['rsgm_data'] = [];
       if (DBDRIVER == 'mysql') {
@@ -1225,14 +1754,57 @@ class Admin extends AdminModule
   public function anyWilayah()
   {
     $show = isset($_GET['show']) ? $_GET['show'] : "";
+    $isSqlite = defined('DBDRIVER') && DBDRIVER == 'sqlite';
     switch ($show) {
       default:
+        break;
+      case "listkabupaten":
+        $kd_prop = isset_or($_REQUEST['kd_prop']) ? $_REQUEST['kd_prop'] : (isset_or($_POST['kd_prop']) ? $_POST['kd_prop'] : "");
+        $out = [];
+        if ($kd_prop !== "") {
+          if ($isSqlite) {
+            $rows = $this->db()->pdo()->query("SELECT kd_kab, nm_kab FROM kabupaten WHERE SUBSTR(CAST(kd_kab AS TEXT), 1, " . strlen($kd_prop) . ") = " . $this->db()->pdo()->quote($kd_prop) . " ORDER BY CAST(kd_kab AS INTEGER)")->fetchAll(\PDO::FETCH_ASSOC);
+          } else {
+            $rows = $this->db()->pdo()->query("SELECT kd_kab, nm_kab FROM kabupaten WHERE LEFT(CAST(kd_kab AS CHAR), " . strlen($kd_prop) . ") = " . $this->db()->pdo()->quote($kd_prop) . " ORDER BY CAST(kd_kab AS UNSIGNED)")->fetchAll(\PDO::FETCH_ASSOC);
+          }
+          foreach ($rows as $r) $out[] = ['kd' => $r['kd_kab'], 'nm' => $r['nm_kab']];
+        }
+        header('Content-Type: application/json');
+        echo json_encode($out);
+        break;
+      case "listkecamatan":
+        $kd_kab = isset_or($_REQUEST['kd_kab']) ? $_REQUEST['kd_kab'] : (isset_or($_POST['kd_kab']) ? $_POST['kd_kab'] : "");
+        $out = [];
+        if ($kd_kab !== "") {
+          if ($isSqlite) {
+            $rows = $this->db()->pdo()->query("SELECT kd_kec, nm_kec FROM kecamatan WHERE SUBSTR(CAST(kd_kec AS TEXT), 1, " . strlen($kd_kab) . ") = " . $this->db()->pdo()->quote($kd_kab) . " ORDER BY CAST(kd_kec AS INTEGER)")->fetchAll(\PDO::FETCH_ASSOC);
+          } else {
+            $rows = $this->db()->pdo()->query("SELECT kd_kec, nm_kec FROM kecamatan WHERE LEFT(CAST(kd_kec AS CHAR), " . strlen($kd_kab) . ") = " . $this->db()->pdo()->quote($kd_kab) . " ORDER BY CAST(kd_kec AS UNSIGNED)")->fetchAll(\PDO::FETCH_ASSOC);
+          }
+          foreach ($rows as $r) $out[] = ['kd' => $r['kd_kec'], 'nm' => $r['nm_kec']];
+        }
+        header('Content-Type: application/json');
+        echo json_encode($out);
+        break;
+      case "listkelurahan":
+        $kd_kec = isset_or($_REQUEST['kd_kec']) ? $_REQUEST['kd_kec'] : (isset_or($_POST['kd_kec']) ? $_POST['kd_kec'] : "");
+        $out = [];
+        if ($kd_kec !== "") {
+          if ($isSqlite) {
+            $rows = $this->db()->pdo()->query("SELECT kd_kel, nm_kel FROM kelurahan WHERE SUBSTR(CAST(kd_kel AS TEXT), 1, " . strlen($kd_kec) . ") = " . $this->db()->pdo()->quote($kd_kec) . " ORDER BY kd_kel")->fetchAll(\PDO::FETCH_ASSOC);
+          } else {
+            $rows = $this->db()->pdo()->query("SELECT kd_kel, nm_kel FROM kelurahan WHERE LEFT(CAST(kd_kel AS CHAR), " . strlen($kd_kec) . ") = " . $this->db()->pdo()->quote($kd_kec) . " ORDER BY kd_kel")->fetchAll(\PDO::FETCH_ASSOC);
+          }
+          foreach ($rows as $r) $out[] = ['kd' => $r['kd_kel'], 'nm' => $r['nm_kel']];
+        }
+        header('Content-Type: application/json');
+        echo json_encode($out);
         break;
       case "caripropinsi":
         if (isset($_POST["query"])) {
           $output = '';
           $key = "%" . $_POST["query"] . "%";
-          $rows = $this->db('propinsi')->like('nm_prop', $key)->asc('kd_prop')->limit(10)->toArray();
+          $rows = $this->db('propinsi')->like('nm_prop', $key)->asc('kd_prop')->limit(50)->toArray();
           $output = '';
           if (count($rows)) {
             foreach ($rows as $row) {
@@ -1246,7 +1818,7 @@ class Admin extends AdminModule
         if (isset($_POST["query"])) {
           $output = '';
           $key = "%" . $_POST["query"] . "%";
-          $rows = $this->db('kabupaten')->like('nm_kab', $key)->asc('kd_kab')->limit(10)->toArray();
+          $rows = $this->db('kabupaten')->like('nm_kab', $key)->asc('kd_kab')->limit(50)->toArray();
           $output = '';
           if (count($rows)) {
             foreach ($rows as $row) {
@@ -1260,7 +1832,7 @@ class Admin extends AdminModule
         if (isset($_POST["query"])) {
           $output = '';
           $key = "%" . $_POST["query"] . "%";
-          $rows = $this->db('kecamatan')->like('nm_kec', $key)->asc('kd_kec')->limit(10)->toArray();
+          $rows = $this->db('kecamatan')->like('nm_kec', $key)->asc('kd_kec')->limit(50)->toArray();
           $output = '';
           if (count($rows)) {
             foreach ($rows as $row) {
@@ -1274,7 +1846,7 @@ class Admin extends AdminModule
         if (isset($_POST["query"])) {
           $output = '';
           $key = "%" . $_POST["query"] . "%";
-          $rows = $this->db('kelurahan')->like('nm_kel', $key)->asc('kd_kel')->limit(10)->toArray();
+          $rows = $this->db('kelurahan')->like('nm_kel', $key)->asc('kd_kel')->limit(50)->toArray();
           $output = '';
           if (count($rows)) {
             foreach ($rows as $row) {
@@ -1328,7 +1900,7 @@ class Admin extends AdminModule
 
     // Render HTML langsung
     $html = $this->draw('pasien.export.pdf.html', [
-      'pasien' => $rows
+      'pasien' => htmlspecialchars_array($rows)
     ]);
 
     $mpdf = new \Mpdf\Mpdf([
@@ -1384,7 +1956,7 @@ class Admin extends AdminModule
         redirect(url([ADMIN, 'pasien', 'uploadphoto']));
     }
     $set_no_rkm_medis = $this->db('set_no_rkm_medis')->oneArray();
-    return $this->draw('settings.html', ['set_no_rkm_medis' => $set_no_rkm_medis]);
+    return $this->draw('settings.html', ['set_no_rkm_medis' => htmlspecialchars_array($set_no_rkm_medis)]);
   }
 
   public function postSaveSettings()
@@ -1443,45 +2015,61 @@ class Admin extends AdminModule
     exit;
   }
 
-  public function getCetakRiwayatMpdf()
+  public function getCetakRiwayatMpdf($no_rkm_medis = null)
   {
-    $mpdf = new \Mpdf\Mpdf([
-      'mode' => 'utf-8',
-      'orientation' => 'L'
-    ]);
+    try {
+      $username = $this->core->checkAuth('GET');
+      if (!$this->core->checkPermission($username, 'can_read', 'pasien')) {
+        http_response_code(403);
+        echo 'Forbidden';
+        exit;
+      }
 
-    $css = '
-      <style>
-        del { 
-          display: none;
-        }
-        table {
-          padding-top: 1cm;
-          padding-bottom: 1cm;
-          font-size: 10px;
-        }
-        td, th {
-          border-bottom: 1px solid #dddddd;
-          padding: 5px;
-        }        
-        tr:nth-child(even) {
-          background-color: #ffffff;
-        }
-      </style>
-      ';
+      if (empty($no_rkm_medis)) {
+        $no_rkm_medis = isset($_GET['no_rkm_medis']) ? trim((string) $_GET['no_rkm_medis']) : '';
+      }
+      if (empty($no_rkm_medis)) {
+        http_response_code(400);
+        echo 'Parameter no_rkm_medis tidak ditemukan. Pastikan anda membuka halaman Riwayat Perawatan Pasien dulu sebelum klik Cetak PDF.';
+        exit;
+      }
 
-    // $mpdf->SetHTMLHeader($this->core->setPrintHeader());
-    // $mpdf->SetHTMLFooter($this->core->setPrintFooter());
+      $data = $this->_getRiwayatData($no_rkm_medis, null, true);
+      if (empty($data['pasien'])) {
+        http_response_code(404);
+        echo 'Data pasien dengan No RM ' . htmlspecialchars($no_rkm_medis) . ' tidak ditemukan.';
+        exit;
+      }
 
-    $url = url(ADMIN . '/tmp/riwayat.perawatan.html');
-    $html = file_get_contents($url);
-    $mpdf->WriteHTML($this->core->setPrintCss(), \Mpdf\HTMLParserMode::HEADER_CSS);
-    $mpdf->WriteHTML($css);
-    $mpdf->WriteHTML($html);
+      $mpdf = new \Mpdf\Mpdf([
+        'mode' => 'utf-8',
+        'format' => 'A4-L',
+        'margin_left' => 10,
+        'margin_right' => 10,
+        'margin_top' => 15,
+        'margin_bottom' => 15
+      ]);
 
-    // Output a PDF file directly to the browser
-    $mpdf->Output();
-    exit();
+      $html = $this->_renderHtmlRiwayat($data);
+      $mpdf->WriteHTML($html);
+
+      $safeRm = preg_replace('/[^A-Za-z0-9]/', '', (string) $no_rkm_medis);
+      $fileName = 'Riwayat_Perawatan_' . $safeRm . '.pdf';
+
+      header('Content-Type: application/pdf');
+      header('Content-Disposition: inline; filename="' . $fileName . '"');
+      $mpdf->Output();
+      exit;
+    } catch (\Throwable $e) {
+      http_response_code(500);
+      header('Content-Type: text/plain; charset=utf-8');
+      echo 'Error generate PDF: ' . $e->getMessage() . "\n";
+      if (defined('DEV_MODE') && DEV_MODE) {
+        echo "\nFile: " . $e->getFile() . ' Line: ' . $e->getLine() . "\n";
+        echo "\nTrace:\n" . $e->getTraceAsString() . "\n";
+      }
+      exit;
+    }
   }
 
   public function getExcel()

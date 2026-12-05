@@ -1,8 +1,8 @@
-# Plugin Dokter Ralan
+### Plugin Dokter Ralan
 
 Modul antarmuka dokter untuk pengelolaan rekam medis pasien rawat jalan di semua poliklinik (di luar IGD).
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Dokter Ralan**.
@@ -11,7 +11,7 @@ Modul antarmuka dokter untuk pengelolaan rekam medis pasien rawat jalan di semua
   - Dokter Ralan
   - Pengaturan
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Dokter/perawat rawat jalan menggunakan modul ini untuk mencatat seluruh proses pemeriksaan:
 
@@ -51,10 +51,13 @@ Dokter/perawat rawat jalan menggunakan modul ini untuk mencatat seluruh proses p
    - Isi form catatan medis ralan (anamnesis, pemeriksaan, tindakan medis).
    - Simpan atau hapus catatan medis.
 
-9. **Odontogram & OHIS**
+9. **Odontogram, Peta Mukosa & OHIS**
    - Untuk pasien poli gigi: isi kondisi gigi pada diagram odontogram.
+   - Tandai kelainan mukosa rongga mulut pada peta mukosa (tersimpan otomatis, lengkap dengan riwayat dan catatan).
    - Catat skor OHIS (Oral Hygiene Index Simplified).
    - Simpan atau hapus data odontogram/OHIS.
+   - Cetak **PDF** berisi identitas pasien, peta odontogram, peta mukosa, dan indeks OHIS lewat tombol *Cetak PDF* di modal odontogram.
+   - PDF memuat blok **Tanda Tangan Elektronik (TTE)** dengan QR verifikasi bila dokumen sudah ditandatangani lewat tombol *Tanda Tangani* (plugin e-Signature, `ref_type` = `odontogram`, `ref_id` = no. rawat). Bila belum ditandatangani, PDF menampilkan kolom tanda tangan dokter pemeriksa.
 
 10. **Surat Keterangan**
     - Buat dan cetak **Surat Rujukan** ke fasilitas kesehatan lain.
@@ -71,7 +74,7 @@ Dokter/perawat rawat jalan menggunakan modul ini untuk mencatat seluruh proses p
     - Gunakan fitur **AI SNOMED mapping** untuk membantu pencarian kode ICD dari istilah klinis.
     - Hapus kode diagnosis yang tidak sesuai.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Pengaturan Modul Dokter Ralan**
    - Buka submenu **Pengaturan**.
@@ -91,7 +94,7 @@ Dokter/perawat rawat jalan menggunakan modul ini untuk mencatat seluruh proses p
 5. **Integrasi vClaim BPJS**
    - Jika plugin vClaim terpasang dan aktif, fitur SEP/BPJS otomatis muncul di halaman Dokter Ralan.
 
-## Catatan
+#### Catatan
 
 - Modul ini menampilkan semua pasien rawat jalan di luar poliklinik IGD (difilter menggunakan kode `settings.igd`).
 - Data SOAP, rincian, obat, laboratorium, dan radiologi terintegrasi langsung dengan modul billing.

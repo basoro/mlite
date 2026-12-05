@@ -43,6 +43,8 @@ class Admin extends Main
         $this->assign['logo'] = $this->settings->get('settings.logo');
         $this->assign['wallpaper'] = $this->settings->get('settings.wallpaper');
         $this->assign['theme_admin'] = $this->settings->get('settings.theme_admin');
+        $this->assign['admin_theme'] = \Systems\Lib\AdminTheme::dir();
+        $this->assign['admin_theme_locked'] = \Systems\Lib\AdminTheme::reason() === 'license';
         $this->assign['version']       = $this->settings->get('settings.version');
         $this->assign['websocket'] = $this->settings->get('settings.websocket');
         $this->assign['websocket_proxy'] = $this->settings->get('settings.websocket_proxy');
@@ -81,7 +83,7 @@ class Admin extends Main
         $this->assign['presensi'] = $this->db('mlite_modules')->where('dir', 'presensi')->oneArray();
 
         $this->tpl->set('mlite', $this->assign);
-        echo $this->tpl->draw(THEMES.'/admin/'.$file, true);
+        echo $this->tpl->draw(THEMES.'/'.$this->assign['admin_theme'].'/'.$file, true);
     }
 
     public function loadModule($name, $method, $params = [])
@@ -91,6 +93,18 @@ class Admin extends Main
         $userAccessList = array_filter(explode(',', $userAccess));
 
         if ($row && ($details = $this->getModuleInfo($name))) {
+            // Modul berbayar hanya berjalan bila tercantum di lisensi.
+            if (!empty($details['requires']) && !\Systems\Lib\License::can($name)) {
+                http_response_code(403);
+                $this->setNotify('failure', "Modul '%s' belum termasuk dalam lisensi Anda.", $name);
+                $this->tpl->set('module', [
+                    'name' => 'Lisensi Diperlukan',
+                    'dir' => $name,
+                    'content' => '<div class="alert alert-danger">Modul <b>' . htmlspecialchars($name) . '</b> memerlukan lisensi aktif. Buka <b>Pengaturan &rarr; Umum &rarr; Status Aplikasi</b> untuk memasukkan token lisensi.</div>',
+                ]);
+                return;
+            }
+
             if (($userAccess === 'all') || in_array($name, $userAccessList, true)) {
                 $anyMethod = 'any'.ucfirst($method);
                 $method = strtolower($_SERVER['REQUEST_METHOD']).ucfirst($method);

@@ -11,6 +11,80 @@ class Admin extends AdminModule
 {
   protected array $assign = [];
 
+  protected function isBillingParsialEnabled()
+  {
+    $val = $this->settings->get('settings.billing_parsial');
+    if ($val === null || $val === '') {
+      return true;
+    }
+    return ((string) $val) === 'true';
+  }
+
+  protected function getParsialPaidMap($noRawat, $kelompok, $refModul)
+  {
+    try {
+      $pdo = $this->core->db()->pdo();
+      $stmt = $pdo->prepare("SELECT d.kd_jenis_prw, d.tgl_periksa, d.jam, d.status_periksa, SUM(d.jumlah_alokasi) AS total
+        FROM mlite_billing_pembayaran_detail d
+        INNER JOIN mlite_billing_pembayaran h ON h.id = d.pembayaran_id
+        WHERE h.no_rawat = ? AND d.kelompok = ? AND d.ref_modul = ?
+        GROUP BY d.kd_jenis_prw, d.tgl_periksa, d.jam, d.status_periksa");
+      $stmt->execute([$noRawat, $kelompok, $refModul]);
+      $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+      $map = [];
+      foreach ($rows as $r) {
+        $k = (string) ($r['kd_jenis_prw'] ?? '');
+        $tgl = (string) ($r['tgl_periksa'] ?? '');
+        $jam = (string) ($r['jam'] ?? '');
+        $st = (string) ($r['status_periksa'] ?? '');
+        if ($k === '' || $tgl === '' || $jam === '' || $st === '') {
+          continue;
+        }
+        $map[$k.'|'.$tgl.'|'.$jam.'|'.$st] = (float) ($r['total'] ?? 0);
+      }
+      return $map;
+    } catch (\Exception $e) {
+      return [];
+    }
+  }
+
+  protected function setOrderPaidStatusRadiologi($noRawat, $kdJenisPrw, $status, $tglPeriksa, $jamPeriksa, $isPaid)
+  {
+    try {
+      $noorder = $this->db('permintaan_radiologi')
+        ->where('no_rawat', $noRawat)
+        ->where('status', strtolower($status))
+        ->where('tgl_permintaan', $tglPeriksa)
+        ->where('jam_permintaan', $jamPeriksa)
+        ->oneArray()['noorder'] ?? '';
+      if ($noorder === '') {
+        return;
+      }
+      $this->db('permintaan_pemeriksaan_radiologi')
+        ->where('noorder', $noorder)
+        ->where('kd_jenis_prw', $kdJenisPrw)
+        ->save(['stts_bayar' => $isPaid ? 'Sudah Bayar' : 'Belum Bayar']);
+    } catch (\Exception $e) {
+    }
+  }
+
+  protected function getParsialHistory($noRawat)
+  {
+    try {
+      $pdo = $this->core->db()->pdo();
+      $stmt = $pdo->prepare("SELECT h.id, h.tgl_bayar, h.jam_bayar, h.metode, h.jumlah_bayar, h.id_user, h.keterangan
+        FROM mlite_billing_pembayaran h
+        INNER JOIN mlite_billing_pembayaran_detail d ON d.pembayaran_id = h.id
+        WHERE h.no_rawat = ? AND d.kelompok = 'RAD' AND d.ref_modul = 'radiologi'
+        GROUP BY h.id
+        ORDER BY h.tgl_bayar DESC, h.jam_bayar DESC, h.id DESC");
+      $stmt->execute([(string) $noRawat]);
+      return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+    } catch (\Exception $e) {
+      return [];
+    }
+  }
+
   public function navigation()
   {
     return [
@@ -58,13 +132,14 @@ class Admin extends AdminModule
                     JOIN poliklinik ON reg_periksa.kd_poli = poliklinik.kd_poli 
                     JOIN penjab ON reg_periksa.kd_pj = penjab.kd_pj 
                     WHERE permintaan_radiologi.tgl_permintaan BETWEEN ? AND ?";
-      $params[] = $tgl_kunjungan;
-      $params[] = $tgl_kunjungan_akhir;
+      // Parameter awal milik query reg_periksa, ganti dengan parameter query permintaan.
+      $params = [$tgl_kunjungan, $tgl_kunjungan_akhir];
 
       if ($status_periksa != '') {
         $sql .= " AND permintaan_radiologi.status = ?";
         $params[] = ucfirst(strtolower($status_periksa));
       }
+      $orderBy = "permintaan_radiologi.tgl_permintaan DESC, permintaan_radiologi.no_rawat DESC";
     } elseif ($type == 'ranap') {
       $sql = "SELECT kamar_inap.*, reg_periksa.*, pasien.nm_pasien, dokter.nm_dokter, poliklinik.nm_poli, penjab.png_jawab 
                     FROM kamar_inap 
@@ -571,6 +646,7 @@ class Admin extends AdminModule
 
   public function anyManage($type = "ralan")
   {
+    $page = 1;
     $tgl_kunjungan = date('Y-m-d');
     $tgl_kunjungan_akhir = date('Y-m-d');
     $status_periksa = '';
@@ -589,9 +665,42 @@ class Admin extends AdminModule
     if (isset($_POST['status_bayar'])) {
       $status_bayar = $_POST['status_bayar'];
     }
+    // Tautan paginasi membuka manage?tgl_awal=...&page=N
+    if (isset($_GET['tgl_awal']) && $_GET['tgl_awal'] != '') {
+      $tgl_kunjungan = $_GET['tgl_awal'];
+    }
+    if (isset($_GET['tgl_akhir']) && $_GET['tgl_akhir'] != '') {
+      $tgl_kunjungan_akhir = $_GET['tgl_akhir'];
+    }
+    if (isset($_GET['status_periksa'])) {
+      $status_periksa = $_GET['status_periksa'];
+    }
+    if (isset($_GET['status_bayar'])) {
+      $status_bayar = $_GET['status_bayar'];
+    }
+    if (isset($_GET['page'])) {
+      $page = (int) $_GET['page'];
+    }
     $cek_vclaim = $this->db('mlite_modules')->where('dir', 'vclaim')->oneArray();
-    $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, $status_pulang, $status_bayar, $type);
-    return $this->draw('manage.html', ['rawat_jalan' => htmlspecialchars_array($this->assign), 'cek_vclaim' => htmlspecialchars_array($cek_vclaim), 'type' => $type, 'no_rawat_baru' => '', 'no_reg_baru' => '']);
+    $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, $status_pulang, $status_bayar, $type, $page);
+
+    // Tautan dari modul lain dapat membawa ?no_rawat=... agar pasien langsung dibuka.
+    $this->assign['auto_no_rawat'] = '';
+    $this->assign['auto_no_rkm_medis'] = '';
+    $this->assign['auto_nm_pasien'] = '';
+    if (isset($_GET['no_rawat']) && $_GET['no_rawat'] !== '') {
+      $autoReg = $this->db('reg_periksa')
+        ->join('pasien', 'pasien.no_rkm_medis=reg_periksa.no_rkm_medis')
+        ->where('reg_periksa.no_rawat', $_GET['no_rawat'])
+        ->oneArray();
+      if (!empty($autoReg)) {
+        $this->assign['auto_no_rawat'] = $autoReg['no_rawat'];
+        $this->assign['auto_no_rkm_medis'] = $autoReg['no_rkm_medis'];
+        $this->assign['auto_nm_pasien'] = $autoReg['nm_pasien'];
+      }
+    }
+
+    return $this->draw('manage.html', ['rawat_jalan' => htmlspecialchars_array($this->assign), 'cek_vclaim' => htmlspecialchars_array($cek_vclaim), 'type' => htmlspecialchars_array($type), 'no_rawat_baru' => '', 'no_reg_baru' => '']);
   }
 
   public function anyDisplay()
@@ -613,13 +722,15 @@ class Admin extends AdminModule
       $status_periksa = $_POST['status_periksa'];
     }
     $cek_vclaim = $this->db('mlite_modules')->where('dir', 'vclaim')->oneArray();
-    $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, $status_pulang, $status_bayar, $type);
+    $page = isset($_POST['page']) ? (int) $_POST['page'] : (isset($_GET['page']) ? (int) $_GET['page'] : 1);
+    $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, $status_pulang, $status_bayar, $type, $page);
     echo $this->draw('display.html', ['rawat_jalan' => htmlspecialchars_array($this->assign), 'cek_vclaim' => htmlspecialchars_array($cek_vclaim), 'type' => $type, 'no_rawat_baru' => '', 'no_reg_baru' => '']);
     exit();
   }
 
-  public function _Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa = '', $status_pulang = '', $status_bayar = '', $type = '')
+  public function _Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa = '', $status_pulang = '', $status_bayar = '', $type = '', $page = 1)
   {
+    ini_set('memory_limit', '512M');
     $this->_addHeaderFiles();
 
     $this->assign['poliklinik'] = $this->db('poliklinik')->where('status', '1')->toArray();
@@ -657,6 +768,8 @@ class Admin extends AdminModule
       $sql .= " AND reg_periksa.status_bayar = 'Sudah Bayar'";
     }
 
+    $orderBy = "reg_periksa.tgl_registrasi DESC, reg_periksa.jam_reg DESC, reg_periksa.no_rawat DESC";
+
     if ($type == 'permintaan') {
       $sql = "SELECT permintaan_radiologi.*, reg_periksa.no_rkm_medis, pasien.nm_pasien, dokter.nm_dokter, poliklinik.nm_poli, penjab.png_jawab 
                     FROM permintaan_radiologi 
@@ -666,13 +779,14 @@ class Admin extends AdminModule
                     JOIN poliklinik ON reg_periksa.kd_poli = poliklinik.kd_poli 
                     JOIN penjab ON reg_periksa.kd_pj = penjab.kd_pj 
                     WHERE permintaan_radiologi.tgl_permintaan BETWEEN ? AND ?";
-      $params[] = $tgl_kunjungan;
-      $params[] = $tgl_kunjungan_akhir;
+      // Parameter awal milik query reg_periksa, ganti dengan parameter query permintaan.
+      $params = [$tgl_kunjungan, $tgl_kunjungan_akhir];
 
       if ($status_periksa != '') {
         $sql .= " AND permintaan_radiologi.status = ?";
         $params[] = ucfirst(strtolower($status_periksa));
       }
+      $orderBy = "permintaan_radiologi.tgl_permintaan DESC, permintaan_radiologi.no_rawat DESC";
     } elseif ($type == 'ranap') {
       $sql = "SELECT
               kamar_inap.*,
@@ -718,30 +832,82 @@ class Admin extends AdminModule
         $params[] = $tgl_kunjungan;
         $params[] = $tgl_kunjungan_akhir;
       }
+      $orderBy = "kamar_inap.tgl_masuk DESC, kamar_inap.jam_masuk DESC, kamar_inap.no_rawat DESC";
 
     }
 
-    $stmt = $this->db()->pdo()->prepare($sql);
+    $page = max(1, (int) $page);
+    $perpage = 50;
+    $countStmt = $this->db()->pdo()->prepare("SELECT COUNT(*) FROM ($sql) AS sub");
+    $countStmt->execute($params);
+    $totalRows = (int) $countStmt->fetchColumn();
+    $totalPages = max(1, (int) ceil($totalRows / $perpage));
+    if ($page > $totalPages) {
+      $page = $totalPages;
+    }
+    $offset = ($page - 1) * $perpage;
+
+    // Daftar dibatasi per halaman agar filter periode lebar tidak menghabiskan memori.
+    $stmt = $this->db()->pdo()->prepare($sql . " ORDER BY $orderBy" . ' LIMIT ' . $perpage . ' OFFSET ' . $offset);
     $stmt->execute($params);
     $rows = $stmt->fetchAll();
 
+    $this->assign['total_rows'] = $totalRows;
+    $this->assign['page'] = $page;
+    $this->assign['perpage'] = $perpage;
+    $this->assign['total_pages'] = $totalPages;
+
+    $pageBase = url(array_merge([ADMIN, 'radiologi', 'manage'], ($type !== '' && $type !== 'ralan') ? [$type] : []));
+    $pageQuery = [
+      'tgl_awal' => $tgl_kunjungan,
+      'tgl_akhir' => $tgl_kunjungan_akhir
+    ];
+    if ($status_periksa !== '') {
+      $pageQuery['status_periksa'] = $status_periksa;
+    }
+    if ($status_bayar !== '') {
+      $pageQuery['status_bayar'] = $status_bayar;
+    }
+    $pageUrl = function ($target) use ($pageBase, $pageQuery) {
+      return $pageBase . '&' . http_build_query(array_merge($pageQuery, ['page' => $target]));
+    };
+
+    $this->assign['page_links'] = [];
+    $this->assign['page_links'][] = ['label' => '«', 'url' => $page > 1 ? $pageUrl(1) : '#', 'disabled' => $page <= 1, 'active' => false];
+    $this->assign['page_links'][] = ['label' => '‹', 'url' => $page > 1 ? $pageUrl($page - 1) : '#', 'disabled' => $page <= 1, 'active' => false];
+    for ($i = max(1, $page - 2); $i <= min($totalPages, $page + 2); $i++) {
+      $this->assign['page_links'][] = ['label' => (string) $i, 'url' => $pageUrl($i), 'disabled' => false, 'active' => $i === $page];
+    }
+    $this->assign['page_links'][] = ['label' => '›', 'url' => $page < $totalPages ? $pageUrl($page + 1) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
+    $this->assign['page_links'][] = ['label' => '»', 'url' => $page < $totalPages ? $pageUrl($totalPages) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
+
+    // DPJP seluruh baris halaman ini diambil sekaligus agar tidak ada query di
+    // dalam loop daftar.
+    $dpjpMap = [];
+    $noRawatList = array_column($rows, 'no_rawat');
+    if (!empty($noRawatList)) {
+      foreach ($this->db('dpjp_ranap')
+        ->join('dokter', 'dokter.kd_dokter=dpjp_ranap.kd_dokter')
+        ->where('no_rawat', 'IN', $noRawatList)
+        ->toArray() as $dpjp) {
+        $dpjpMap[$dpjp['no_rawat']][] = $dpjp;
+      }
+    }
+
     $this->assign['list'] = [];
     foreach ($rows as $row) {
-      $dpjp_ranap = $this->db('dpjp_ranap')
-        ->join('dokter', 'dokter.kd_dokter=dpjp_ranap.kd_dokter')
-        ->where('no_rawat', $row['no_rawat'])
-        ->toArray();
-      $row['dokter'] = $dpjp_ranap;
+      $row['dokter'] = isset($dpjpMap[$row['no_rawat']]) ? $dpjpMap[$row['no_rawat']] : [];
       $this->assign['list'][] = $row;
     }
 
-    if (isset($_POST['no_rawat'])) {
+    $selectedNoRawat = isset($_POST['no_rawat']) ? $_POST['no_rawat'] : (isset($_GET['no_rawat']) ? $_GET['no_rawat'] : '');
+    if ($selectedNoRawat !== '') {
       $this->assign['reg_periksa'] = $this->db('reg_periksa')
         ->join('pasien', 'pasien.no_rkm_medis=reg_periksa.no_rkm_medis')
         ->join('poliklinik', 'poliklinik.kd_poli=reg_periksa.kd_poli')
         ->join('dokter', 'dokter.kd_dokter=reg_periksa.kd_dokter')
         ->join('penjab', 'penjab.kd_pj=reg_periksa.kd_pj')
-        ->where('no_rawat', $_POST['no_rawat'])
+        ->where('no_rawat', htmlspecialchars($selectedNoRawat, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'))
         ->oneArray();
       if ($type == 'permintaan') {
         $sql = "SELECT permintaan_radiologi.*, reg_periksa.no_rkm_medis, pasien.nm_pasien, dokter.nm_dokter, poliklinik.nm_poli, penjab.png_jawab 
@@ -767,7 +933,7 @@ class Admin extends AdminModule
           ->join('dpjp_ranap', 'dpjp_ranap.no_rawat=kamar_inap.no_rawat')
           ->join('dokter', 'dokter.kd_dokter=dpjp_ranap.kd_dokter')
           ->join('penjab', 'penjab.kd_pj=reg_periksa.kd_pj')
-          ->where('kamar_inap.no_rawat', $_POST['no_rawat'])
+          ->where('kamar_inap.no_rawat', htmlspecialchars($selectedNoRawat, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'))
           ->oneArray();
       }
     } else {
@@ -1141,7 +1307,7 @@ class Admin extends AdminModule
     echo $this->draw('cetakhasil.html', [
       'periksa_radiologi' => $periksa_radiologi,
       'hasil_radiologi' => $hasil_radiologi,
-      'gambar_radiologi' => $gambar_radiologi,
+      'gambar_radiologi' => htmlspecialchars_array($gambar_radiologi),
       'jumlah_total_radiologi' => $jumlah_total_radiologi,
       'qrCode' => $qrCode,
       'pj_radiologi' => $pj_radiologi['nm_dokter'],
@@ -1326,6 +1492,205 @@ class Admin extends AdminModule
     exit();
   }
 
+  public function postBayarParsial()
+  {
+    $username = $this->core->checkAuth('POST');
+    if (!$this->core->checkPermission($username, 'can_update', 'radiologi')) {
+      header('Content-Type: application/json');
+      echo json_encode(['status' => 'error', 'message' => 'Anda tidak punya izin untuk melakukan pembayaran.']);
+      exit();
+    }
+
+    if (!$this->isBillingParsialEnabled()) {
+      header('Content-Type: application/json');
+      echo json_encode(['status' => 'error', 'message' => 'Fitur billing parsial tidak diaktifkan.']);
+      exit();
+    }
+
+    $noRawat = trim((string) ($_POST['no_rawat'] ?? ''));
+    $kdJenisPrw = trim((string) ($_POST['kd_jenis_prw'] ?? ''));
+    $tglPeriksa = trim((string) ($_POST['tgl_periksa'] ?? ''));
+    $jamPeriksa = trim((string) ($_POST['jam'] ?? ''));
+    $status = trim((string) ($_POST['status'] ?? 'Ralan'));
+    $metode = trim((string) ($_POST['metode'] ?? 'Tunai'));
+    $jumlah = (float) str_replace(',', '.', (string) ($_POST['jumlah_bayar'] ?? 0));
+
+    if ($noRawat === '' || $kdJenisPrw === '' || $tglPeriksa === '' || $jamPeriksa === '' || $jumlah <= 0) {
+      header('Content-Type: application/json');
+      echo json_encode(['status' => 'error', 'message' => 'Data pembayaran tidak valid.']);
+      exit();
+    }
+
+    $total = 0;
+    try {
+      $row = $this->db('periksa_radiologi')
+        ->where('no_rawat', $noRawat)
+        ->where('kd_jenis_prw', $kdJenisPrw)
+        ->where('tgl_periksa', $tglPeriksa)
+        ->where('jam', $jamPeriksa)
+        ->where('status', $status)
+        ->oneArray();
+      $total = (float) ($row['biaya'] ?? 0);
+    } catch (\Exception $e) {
+      $total = 0;
+    }
+
+    if ($total <= 0) {
+      header('Content-Type: application/json');
+      echo json_encode(['status' => 'error', 'message' => 'Data tindakan radiologi tidak ditemukan.']);
+      exit();
+    }
+
+    $paidMap = $this->getParsialPaidMap($noRawat, 'RAD', 'radiologi');
+    $key = $kdJenisPrw.'|'.$tglPeriksa.'|'.$jamPeriksa.'|'.$status;
+    $paid = (float) ($paidMap[$key] ?? 0);
+    $remaining = $total - $paid;
+    if ($remaining < 0) {
+      $remaining = 0;
+    }
+    if ($remaining <= 0) {
+      header('Content-Type: application/json');
+      echo json_encode(['status' => 'error', 'message' => 'Tindakan radiologi ini sudah lunas.']);
+      exit();
+    }
+    if ($jumlah > $remaining) {
+      $jumlah = $remaining;
+    }
+
+    try {
+      $pdo = $this->core->db()->pdo();
+      $pdo->beginTransaction();
+
+      $stmt = $pdo->prepare("INSERT INTO mlite_billing_pembayaran (no_rawat, tgl_bayar, jam_bayar, metode, jumlah_bayar, id_user, keterangan)
+        VALUES (?, ?, ?, ?, ?, ?, ?)");
+      $stmt->execute([
+        $noRawat,
+        date('Y-m-d'),
+        date('H:i:s'),
+        $metode !== '' ? $metode : 'Tunai',
+        $jumlah,
+        (int) $this->core->getUserInfo('id'),
+        'Parsial Radiologi'
+      ]);
+      $pembayaranId = (int) $pdo->lastInsertId();
+
+      $stmt = $pdo->prepare("INSERT INTO mlite_billing_pembayaran_detail (pembayaran_id, kelompok, jumlah_alokasi, ref_modul, kd_jenis_prw, tgl_periksa, jam, status_periksa)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+      $stmt->execute([$pembayaranId, 'RAD', $jumlah, 'radiologi', $kdJenisPrw, $tglPeriksa, $jamPeriksa, $status]);
+
+      $pdo->commit();
+    } catch (\Exception $e) {
+      try { $this->core->db()->pdo()->rollBack(); } catch (\Exception $x) {}
+      header('Content-Type: application/json');
+      echo json_encode(['status' => 'error', 'message' => 'Gagal menyimpan pembayaran parsial.']);
+      exit();
+    }
+
+    $paidAfter = $paid + $jumlah;
+    $remainingAfter = $total - $paidAfter;
+    if ($remainingAfter < 0) {
+      $remainingAfter = 0;
+    }
+    $this->setOrderPaidStatusRadiologi($noRawat, $kdJenisPrw, $status, $tglPeriksa, $jamPeriksa, ($remainingAfter <= 0 && $total > 0));
+
+    header('Content-Type: application/json');
+    echo json_encode(['status' => 'success', 'message' => 'Pembayaran parsial berhasil disimpan.', 'pembayaran_id' => $pembayaranId]);
+    exit();
+  }
+
+  public function anyNotaParsial()
+  {
+    $username = $this->core->checkAuth('GET');
+    if (!$this->core->checkPermission($username, 'can_read', 'radiologi')) {
+      echo 'Anda tidak punya izin.';
+      exit();
+    }
+
+    if (!$this->isBillingParsialEnabled()) {
+      echo 'Fitur billing parsial tidak diaktifkan.';
+      exit();
+    }
+
+    $settings = $this->settings('settings');
+    $this->tpl->set('settings', $this->tpl->noParse_array(htmlspecialchars_array($settings)));
+
+    $pembayaranId = (int) ($_GET['pembayaran_id'] ?? 0);
+    if ($pembayaranId <= 0) {
+      echo 'ID pembayaran tidak valid.';
+      exit();
+    }
+
+    $pdo = $this->core->db()->pdo();
+
+    try {
+      $stmt = $pdo->prepare("SELECT h.id, h.no_rawat, h.tgl_bayar, h.jam_bayar, h.metode, h.jumlah_bayar, h.id_user, h.keterangan,
+        COALESCE(p.nama, u.fullname) AS nama_kasir
+        FROM mlite_billing_pembayaran h
+        LEFT JOIN mlite_users u ON u.id = h.id_user
+        LEFT JOIN pegawai p ON p.nik = u.username
+        WHERE h.id = ?");
+      $stmt->execute([$pembayaranId]);
+      $pembayaran = $stmt->fetch(\PDO::FETCH_ASSOC);
+    } catch (\Exception $e) {
+      $pembayaran = null;
+    }
+
+    if (!$pembayaran) {
+      echo 'Data pembayaran tidak ditemukan.';
+      exit();
+    }
+
+    $noRawat = (string) ($pembayaran['no_rawat'] ?? '');
+
+    try {
+      $stmt = $pdo->prepare("SELECT d.kd_jenis_prw, d.tgl_periksa, d.jam, d.status_periksa, d.jumlah_alokasi, pr.nm_perawatan
+        FROM mlite_billing_pembayaran_detail d
+        LEFT JOIN jns_perawatan_radiologi pr ON pr.kd_jenis_prw = d.kd_jenis_prw
+        WHERE d.pembayaran_id = ? AND d.kelompok = 'RAD' AND d.ref_modul = 'radiologi'
+        ORDER BY d.id ASC");
+      $stmt->execute([$pembayaranId]);
+      $detail = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+    } catch (\Exception $e) {
+      $detail = [];
+    }
+
+    $totalDetail = 0;
+    foreach ($detail as $d) {
+      $totalDetail += (float) ($d['jumlah_alokasi'] ?? 0);
+    }
+
+    $reg = $this->db('reg_periksa')->where('no_rawat', $noRawat)->oneArray();
+    $pasien = [];
+    if (!empty($reg['no_rkm_medis'])) {
+      $pasien = $this->db('pasien')->where('no_rkm_medis', $reg['no_rkm_medis'])->oneArray();
+    }
+
+    $namaKasir = trim((string) ($pembayaran['nama_kasir'] ?? ''));
+    if ($namaKasir === '') {
+      $namaKasir = $this->core->getUserInfo('fullname', null, true);
+    }
+
+    $show = isset($_GET['show']) ? (string) $_GET['show'] : 'kecil';
+    if ($show === 'besar') {
+      echo $this->draw('nota_parsial.besar.html', [
+        'pembayaran' => htmlspecialchars_array($pembayaran),
+        'detail' => htmlspecialchars_array($detail),
+        'pasien' => htmlspecialchars_array($pasien),
+        'nama_kasir' => htmlspecialchars($namaKasir, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+        'total_detail' => $totalDetail
+      ]);
+    } else {
+      echo $this->draw('nota_parsial.kecil.html', [
+        'pembayaran' => htmlspecialchars_array($pembayaran),
+        'detail' => htmlspecialchars_array($detail),
+        'pasien' => htmlspecialchars_array($pasien),
+        'nama_kasir' => htmlspecialchars($namaKasir, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+        'total_detail' => $totalDetail
+      ]);
+    }
+    exit();
+  }
+
   public function anyRincian()
   {
 
@@ -1404,10 +1769,18 @@ class Admin extends AdminModule
     $periksa_radiologi = [];
     $jumlah_total_radiologi = 0;
     $no_radiologi = 1;
+    $billingParsialEnabled = $this->isBillingParsialEnabled();
+    $parsialPaidMap = $billingParsialEnabled ? $this->getParsialPaidMap($_POST['no_rawat'], 'RAD', 'radiologi') : [];
     foreach ($rows_periksa_radiologi as $row) {
       $jumlah_total_radiologi += $row['biaya'];
       $row['nomor'] = $no_radiologi++;
       $row['status_periksa'] = $_POST['status'];
+      $key = ((string) ($row['kd_jenis_prw'] ?? '')).'|'.((string) ($row['tgl_periksa'] ?? '')).'|'.((string) ($row['jam'] ?? '')).'|'.((string) ($_POST['status'] ?? ''));
+      $row['parsial_paid'] = (float) ($parsialPaidMap[$key] ?? 0);
+      $row['parsial_remaining'] = (float) ($row['biaya'] ?? 0) - (float) ($row['parsial_paid'] ?? 0);
+      if ($row['parsial_remaining'] < 0) {
+        $row['parsial_remaining'] = 0;
+      }
       $row['periksa_radiologi'] = $this->db('periksa_radiologi')
         ->join('jns_perawatan_radiologi', 'jns_perawatan_radiologi.kd_jenis_prw=periksa_radiologi.kd_jenis_prw')
         ->where('periksa_radiologi.status', $_POST['status'])
@@ -1437,13 +1810,16 @@ class Admin extends AdminModule
         $mp['series'] = $series;
     }
     unset($mp);
+    $parsialHistory = $billingParsialEnabled ? $this->getParsialHistory($_POST['no_rawat']) : [];
 
     echo $this->draw('rincian.html', [
       'periksa_radiologi' => htmlspecialchars_array($periksa_radiologi), 
       'jumlah_total_radiologi' => $jumlah_total_radiologi, 
       'no_rawat' => htmlspecialchars($_POST['no_rawat'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), 
       'radiologi' => htmlspecialchars_array($radiologi),
-      'mini_pacs' => htmlspecialchars_array($mini_pacs)
+      'mini_pacs' => htmlspecialchars_array($mini_pacs),
+      'billing_parsial_enabled' => $billingParsialEnabled ? 'true' : 'false',
+      'parsial_history' => htmlspecialchars_array($parsialHistory)
     ]);
     exit();
   }

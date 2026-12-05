@@ -94,7 +94,8 @@ class Admin extends AdminModule
           CURLOPT_RETURNTRANSFER => true,
           CURLOPT_ENCODING => '',
           CURLOPT_MAXREDIRS => 10,
-          CURLOPT_TIMEOUT => 0,
+          CURLOPT_TIMEOUT => 45,
+          CURLOPT_CONNECTTIMEOUT => 10,
           CURLOPT_FOLLOWLOCATION => true,
           CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
           CURLOPT_CUSTOMREQUEST => 'POST',
@@ -103,13 +104,14 @@ class Admin extends AdminModule
         ));
 
         $response = curl_exec($curl);
+        $curlError = curl_error($curl);
 
         curl_close($curl);
         $json = json_decode($response, true);
         if($json['status'] == 'Success') {
           echo '<br><img src="'.WEBAPPS_URL.'/berkasrawat/'.$json['msg'].'" width="150" />';
         } else {
-          echo 'Gagal menambahkan gambar';
+          echo 'Gagal menambahkan gambar' . ($curlError !== '' ? ' (Transport: ' . $curlError . ')' : '');
         }
 
       } else { 
@@ -241,7 +243,7 @@ class Admin extends AdminModule
 
     $statusMap = [];
     $statusRows = $this->db('mlite_veronisa')
-      ->where('no_rawat', $noRawatList)
+      ->in('no_rawat', $noRawatList)
       ->desc('id')
       ->toArray();
     foreach ($statusRows as $st) {
@@ -249,13 +251,13 @@ class Admin extends AdminModule
     }
 
     $sepMap = [];
-    $sepRows = $this->db('bridging_sep')->where('no_rawat', $noRawatList)->toArray();
+    $sepRows = $this->db('bridging_sep')->in('no_rawat', $noRawatList)->toArray();
     foreach ($sepRows as $s) {
       $sepMap[$s['no_rawat']] = $s['no_sep'] ?? '';
     }
 
     $logRows = $this->db('mlite_apotek_online_resep_response_log')
-      ->where('no_rawat', $noRawatList)
+      ->in('no_rawat', $noRawatList)
       ->select('no_rawat')
       ->toArray();
     $logMap = array_flip(array_column($logRows, 'no_rawat'));
@@ -988,7 +990,7 @@ public function postHapusResepResponse()
     $this->_addHeaderFiles();
     $this->assign['row'] = $this->db('mlite_apotek_online_maping_obat')->toArray();
     $this->assign['obat'] = $this->db('databarang')->where('status', '1')->toArray();
-    return $this->draw('mappingobat.html', ['obat' => $this->assign['obat'], 'row' => $this->assign['row']]);
+    return $this->draw('mappingobat.html', ['obat' => htmlspecialchars_array($this->assign['obat']), 'row' => htmlspecialchars_array($this->assign['row'])]);
   }
 
   public function postSaveObat()
@@ -1635,8 +1637,10 @@ public function postHapusResepResponse()
     if (!empty($this->_getSEPInfo('no_sep', $no_rawat))) {
       $print_sep['bridging_sep'] = $this->db('bridging_sep')->where('no_sep', $this->_getSEPInfo('no_sep', $no_rawat))->oneArray();
       $print_sep['bpjs_prb'] = $this->db('bpjs_prb')->where('no_sep', $this->_getSEPInfo('no_sep', $no_rawat))->oneArray();
-      $batas_rujukan = $this->db('bridging_sep')->select('DATE_ADD(tglrujukan , INTERVAL 85 DAY) AS batas_rujukan')->where('no_sep', $id)->oneArray();
-      $print_sep['batas_rujukan'] = $batas_rujukan['batas_rujukan'];
+      $print_sep['batas_rujukan'] = '';
+      if (!empty($print_sep['bridging_sep']['tglrujukan'])) {
+          $print_sep['batas_rujukan'] = date('Y-m-d', strtotime($print_sep['bridging_sep']['tglrujukan'] . ' +85 days'));
+      }
       switch ($print_sep['bridging_sep']['klsnaik']) {
         case '2':
           $print_sep['kelas_naik'] = 'Kelas VIP';

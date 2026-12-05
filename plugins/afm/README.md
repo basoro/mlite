@@ -1,19 +1,19 @@
-# Plugin AFM
+### Plugin AFM
 
 Dokumentasi singkat penggunaan modul **AFM** di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **API AFM mLITE**.
 - Pilih submenu sesuai kebutuhan:
   - Kelola
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Plugin AFM bersifat konfigurasi teknis dan tidak memiliki alur operasional harian untuk petugas. Akses diberikan kepada admin teknis yang mengelola integrasi API.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Kelola (Pengaturan Token API)**
    - Buka menu **API AFM mLITE → Kelola**.
@@ -22,7 +22,7 @@ Plugin AFM bersifat konfigurasi teknis dan tidak memiliki alur operasional haria
    - Isi **X-Header-Token** sesuai nama header yang disepakati dengan sistem eksternal (default: `X-Header-Token`).
    - Klik **Simpan** untuk menyimpan konfigurasi.
 
-## Catatan
+#### Catatan
 
 - Token AFM bersifat rahasia; jangan bagikan ke pihak yang tidak berwenang.
 - Perubahan token memerlukan sinkronisasi ulang dengan sistem eksternal yang menggunakan API ini.

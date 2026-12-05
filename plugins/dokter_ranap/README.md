@@ -1,15 +1,15 @@
-# Plugin Dokter Ranap
+### Plugin Dokter Ranap
 
 Modul antarmuka dokter untuk pengelolaan rekam medis pasien rawat inap (opname).
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Dokter Ranap**.
 - Pilih submenu sesuai kebutuhan:
   - Kelola
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Dokter/perawat rawat inap menggunakan modul ini untuk mencatat seluruh proses perawatan selama opname:
 
@@ -60,7 +60,7 @@ Dokter/perawat rawat inap menggunakan modul ini untuk mencatat seluruh proses pe
 12. **Pemeriksaan Ralan Sebelumnya**
     - Lihat data pemeriksaan rawat jalan pasien sebelum masuk rawat inap sebagai referensi.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Data Master Pendukung**
    - Pastikan data **bangsal**, **dokter**, **penjab**, dan **kamar** sudah aktif di master data.
@@ -72,7 +72,7 @@ Dokter/perawat rawat inap menggunakan modul ini untuk mencatat seluruh proses pe
 3. **Integrasi vClaim BPJS**
    - Jika plugin vClaim terpasang, data SEP BPJS pasien rawat inap dapat diakses dari modul ini.
 
-## Catatan
+#### Catatan
 
 - Modul Dokter Ranap mengelola data pasien yang memiliki nomor registrasi rawat inap (berbeda dengan rawat jalan).
 - Assessment nyeri (penilaian_ulang_nyeri) terintegrasi dengan data perawat yang bertugas.

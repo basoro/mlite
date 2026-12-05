@@ -1,8 +1,8 @@
-# Plugin Pengaturan
+### Plugin Pengaturan
 
 Modul konfigurasi sistem mLITE, mencakup pengaturan umum instansi, manajemen tema tampilan, pembaruan sistem, serta backup dan restore database.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Pengaturan**.
@@ -12,12 +12,13 @@ Modul konfigurasi sistem mLITE, mencakup pengaturan umum instansi, manajemen tem
   - Tema
   - Pembaruan
   - Backup & Restore
+  - Modul Tambahan
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Plugin ini hanya diakses oleh Administrator sistem. Tidak ada operasional harian untuk petugas biasa.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Umum**
    - Isi identitas instansi: nama, alamat, kota, propinsi, nomor telepon, email, website.
@@ -28,13 +29,13 @@ Plugin ini hanya diakses oleh Administrator sistem. Tidak ada operasional harian
    - Pilih integrasi aktif: Pasien, IGD, Laboratorium, Radiologi, WhatsApp Gateway, Bridging SEP, Rawat Jalan, Presensi.
    - Lihat informasi sistem: versi PHP, versi database, dan status lisensi.
    - Aktifkan **Lisensi** dengan memasukkan kode validasi penggunaan.
-   - Klik **Simpan** — data instansi juga dikirim ke server mLITE untuk registrasi.
+   - Klik **Simpan**. Data instansi juga dikirim ke server mLITE untuk registrasi.
 
 2. **Tema**
    - Lihat daftar tema yang tersedia di direktori `themes/`.
    - Klik **Aktifkan** untuk mengganti tema tampilan publik yang aktif.
    - Klik nama file tema untuk membuka **editor kode** (MarkItUp) dan mengedit template HTML/CSS secara langsung.
-   - Simpan perubahan file tema — berlaku langsung tanpa restart.
+   - Simpan perubahan file tema, langsung berlaku tanpa restart.
 
 3. **Pembaruan**
    - Klik **Cek Pembaruan** untuk memeriksa versi terbaru dari GitHub (`basoro/mlite`).
@@ -51,10 +52,18 @@ Plugin ini hanya diakses oleh Administrator sistem. Tidak ada operasional harian
    - **Restore Database**: pulihkan database dari file backup yang diunggah.
    - Lakukan backup rutin sebelum melakukan update sistem atau perubahan konfigurasi besar.
 
-## Catatan
+5. **Modul Tambahan**
+   - Halaman ini menampilkan daftar modul yang bisa dipasang beserta status, harga, dan lisensinya.
+   - Klik **Muat ulang daftar modul** untuk mengambil daftar terbaru dari server lisensi.
+   - Isi **kode aktivasi** (format `XXXX-XXXX-XXXX-XXXX`) pada kolom di samping tombol **Pasang**, lalu klik tombolnya.
+   - Sistem mengaktifkan lisensi, mengunduh modul, memeriksa berkasnya, lalu memasangnya. Versi lama dicadangkan lebih dulu.
+   - Muat ulang halaman admin setelah pemasangan agar menu modul baru muncul.
+
+#### Catatan
 
 - Hanya administrator sistem yang boleh mengakses menu Pengaturan.
-- Saat update sistem, backup dilakukan otomatis — namun sangat disarankan untuk melakukan backup manual database terlebih dahulu melalui **Backup & Restore**.
+- Saat update sistem, backup dilakukan otomatis, namun sangat disarankan untuk melakukan backup manual database terlebih dahulu melalui **Backup & Restore**.
 - Jika `FILE_LOCK` aktif di konfigurasi server, pengeditan file tema melalui editor akan dinonaktifkan.
 - Update sistem memerlukan ekstensi PHP **ZipArchive** dan akses **curl** aktif di server.
+- Halaman **Modul Tambahan** memerlukan kunci verifikasi rilis (`RELEASE_PUBLIC_KEY` atau `LICENSE_PUBLIC_KEY`) pada `.env` dan folder `plugins/` yang dapat ditulis web server.
 - Setelah update, bersihkan cache browser untuk memastikan perubahan tampilan termuat dengan benar.

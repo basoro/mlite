@@ -51,6 +51,7 @@ use Plugins\Master\Src\PersonalPasien;
 use Plugins\Master\Src\LoincLab;
 use Plugins\Master\Src\LoincRad;
 use Plugins\Master\Src\Kfa;
+use Plugins\Master\Src\Ktpl;
 use Plugins\Master\Src\Snomed;
 use Plugins\Master\Src\MliteNotifications;
 
@@ -106,6 +107,7 @@ class Admin extends AdminModule
   protected $loinclab;
   protected $loincrad;
   protected $kfa;
+  protected $ktpl;
   protected $mlitenotifications;
 
     public function init()
@@ -159,6 +161,7 @@ class Admin extends AdminModule
         $this->loinclab = new LoincLab();
         $this->loincrad = new LoincRad();
         $this->kfa = new Kfa();
+        $this->ktpl = new Ktpl();
         $this->mlitenotifications = new MliteNotifications();
     }
 
@@ -196,6 +199,7 @@ class Admin extends AdminModule
             'LOINC Lab' => 'loinclab',
             'LOINC Radiologi' => 'loincrad',
             'KFA' => 'kfa',
+            'KTPL' => 'ktpl',
             'Kategori Perawatan' => 'kategoriperawatan',
             'Kode Satuan' => 'kodesatuan',
             'Master Aturan Pakai' => 'masteraturanpakai',
@@ -513,10 +517,11 @@ class Admin extends AdminModule
         ['name' => 'Status Wajib Pajak', 'url' => url([ADMIN, 'master', 'statuswp']), 'icon' => 'cubes', 'desc' => 'Master status wajib pajak'],
         ['name' => 'Metode Racik', 'url' => url([ADMIN, 'master', 'metoderacik']), 'icon' => 'cubes', 'desc' => 'Master metode racik'],
         ['name' => 'Ruang OK', 'url' => url([ADMIN, 'master', 'ruangok']), 'icon' => 'cubes', 'desc' => 'Master ruang OK'],
-        ['name' => 'Import SNOMED CT', 'url' => url([ADMIN, 'master', 'snomed']), 'icon' => 'download', 'desc' => 'Import master SNOMED CT dari apimed.mlite.id'],
-        ['name' => 'Import LOINC Lab', 'url' => url([ADMIN, 'master', 'loinclab']), 'icon' => 'download', 'desc' => 'Import master LOINC Lab dari apimed.mlite.id'],
-        ['name' => 'Import LOINC Radiologi', 'url' => url([ADMIN, 'master', 'loincrad']), 'icon' => 'download', 'desc' => 'Import master LOINC Radiologi dari apimed.mlite.id'],
-        ['name' => 'Import KFA', 'url' => url([ADMIN, 'master', 'kfa']), 'icon' => 'download', 'desc' => 'Import master KFA dari apimed.mlite.id'],
+        ['name' => 'SNOMED CT', 'url' => url([ADMIN, 'master', 'snomed']), 'icon' => 'cubes', 'desc' => 'Master SNOMED CT'],
+        ['name' => 'LOINC Lab', 'url' => url([ADMIN, 'master', 'loinclab']), 'icon' => 'cubes', 'desc' => 'Master LOINC Lab'],
+        ['name' => 'LOINC Radiologi', 'url' => url([ADMIN, 'master', 'loincrad']), 'icon' => 'cubes', 'desc' => 'Master LOINC Radiologi'],
+        ['name' => 'KFA', 'url' => url([ADMIN, 'master', 'kfa']), 'icon' => 'cubes', 'desc' => 'Master KFA'],
+        ['name' => 'KTPL', 'url' => url([ADMIN, 'master', 'ktpl']), 'icon' => 'cubes', 'desc' => 'Master KTPL'],
       ];
       return $this->draw('manage.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
     }
@@ -998,7 +1003,7 @@ class Admin extends AdminModule
       if($id_template !='') {
         $template = $this->db('template_laboratorium')->where('id_template', $id_template)->oneArray();
       }
-      echo $this->draw('jnsperawatanlab.template.form.html', ['kd_jenis_prw' => $kd_jenis_prw, 'id_template' => $id_template, 'template' => $template]);
+      echo $this->draw('jnsperawatanlab.template.form.html', ['kd_jenis_prw' => $kd_jenis_prw, 'id_template' => $id_template, 'template' => htmlspecialchars_array($template)]);
       exit();
     }
 
@@ -2784,56 +2789,34 @@ class Admin extends AdminModule
         set_time_limit(0);
         ini_set('memory_limit', '512M');
 
-        $url = 'https://apimed.mlite.id/icd10.json';
+        $url = 'https://basoro.id/downloads/mlite_inacbg_codes.csv';
         echo '['.date('d-m-Y H:i:s').'][info] --- Mengimpor ICD-10 dari ' . $url . '<br>';
 
-        $tempFile = sys_get_temp_dir() . '/icd10_temp.json';
-        
-        if (!file_exists($tempFile) || (time() - filemtime($tempFile) > 86400) || filesize($tempFile) == 0) {
-            echo '['.date('d-m-Y H:i:s').'][info] Mendownload file... (ini mungkin butuh waktu)<br>';
-            $fp = fopen($tempFile, 'w+');
-            $ch = curl_init($url);
-            curl_setopt($ch, CURLOPT_FILE, $fp);
-            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 300); // 5 menit
-            curl_exec($ch);
-            
-            if (curl_errno($ch)) {
-                echo '['.date('d-m-Y H:i:s').'][error] Download error: ' . curl_error($ch) . '<br>';
-            }
-            
-            curl_close($ch);
-            fclose($fp);
-            
-            if (filesize($tempFile) == 0) {
-                echo '['.date('d-m-Y H:i:s').'][error] File yang didownload kosong.<br>';
-                unlink($tempFile);
-                exit();
-            }
-            
-            echo '['.date('d-m-Y H:i:s').'][info] File didownload (' . round(filesize($tempFile) / 1024, 2) . ' KB).<br>';
-        } else {
-            echo '['.date('d-m-Y H:i:s').'][info] Menggunakan file cache lokal (' . round(filesize($tempFile) / 1024, 2) . ' KB).<br>';
+        $csvData = file_get_contents($url);
+        if (!$csvData) {
+            echo '['.date('d-m-Y H:i:s').'][error] Gagal mendownload file CSV.<br>';
+            exit();
         }
 
-        echo '['.date('d-m-Y H:i:s').'][info] Memulai proses import seamless...<br>';
+        $lines = explode(PHP_EOL, $csvData);
+        $pdo = $this->core->db()->pdo();
+        
+        $count = 0;
+        $batchSize = 1000;
+        $pdo->beginTransaction();
 
-        try {
-            $items = \JsonMachine\Items::fromFile($tempFile, ['decoder' => new \JsonMachine\JsonDecoder\ExtJsonDecoder(true)]);
-            $pdo = $this->core->db()->pdo();
+        $stmt = $pdo->prepare("REPLACE INTO penyakit 
+            (kd_penyakit, nm_penyakit, ciri_ciri, keterangan, kd_ktg, status) 
+            VALUES (?, ?, '', '', '-', 'Tidak Menular')");
+
+        foreach ($lines as $line) {
+            if (empty(trim($line))) continue;
+            $data = str_getcsv($line);
             
-            $count = 0;
-            $batchSize = 1000;
-
-            $pdo->beginTransaction();
-            $stmt = $pdo->prepare("REPLACE INTO penyakit 
-                (kd_penyakit, nm_penyakit, ciri_ciri, keterangan, kd_ktg, status) 
-                VALUES (?, ?, '', '', '-', 'Tidak Menular')");
-
-            foreach ($items as $item) {
-                // $item sudah berupa array karena decoder assoc=true
-                $kode = trim($item[0] ?? '');
-                $nama = trim($item[1] ?? '');
+            // Index 4 is the system type
+            if (isset($data[4]) && strpos($data[4], 'ICD_10') !== false) {
+                $kode = trim($data[1] ?? '');
+                $nama = trim($data[3] ?? '');
 
                 if ($kode === '') continue;
 
@@ -2843,25 +2826,17 @@ class Admin extends AdminModule
                 if ($count % $batchSize === 0) {
                     $pdo->commit();
                     $pdo->beginTransaction();
-                    echo '['.date('d-m-Y H:i:s').'][info] Berhasil mengimpor ' . $count . ' data...<br>';
+                    echo '['.date('d-m-Y H:i:s').'][info] Berhasil mengimpor ' . $count . ' data ICD-10...<br>';
                     if (ob_get_level() > 0) ob_flush();
                     flush();
                 }
             }
-
-            if ($pdo->inTransaction()) {
-                $pdo->commit();
-            }
-            echo '['.date('d-m-Y H:i:s').'][info] Impor selesai! Total: ' . $count . ' data.<br>';
-            
-            unlink($tempFile);
-
-        } catch (\Exception $e) {
-            if (isset($pdo) && $pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-            echo '['.date('d-m-Y H:i:s').'][error] Terjadi kesalahan: ' . $e->getMessage() . '<br>';
         }
+
+        if ($pdo->inTransaction()) {
+            $pdo->commit();
+        }
+        echo '['.date('d-m-Y H:i:s').'][info] Impor ICD-10 selesai! Total: ' . $count . ' data.<br>';
         exit();
     }
 
@@ -2916,56 +2891,34 @@ class Admin extends AdminModule
         set_time_limit(0);
         ini_set('memory_limit', '512M');
 
-        $url = 'https://apimed.mlite.id/icd9.json';
+        $url = 'https://basoro.id/downloads/mlite_inacbg_codes.csv';
         echo '['.date('d-m-Y H:i:s').'][info] --- Mengimpor ICD-9 dari ' . $url . '<br>';
 
-        $tempFile = sys_get_temp_dir() . '/icd9_temp.json';
-        
-        if (!file_exists($tempFile) || (time() - filemtime($tempFile) > 86400) || filesize($tempFile) == 0) {
-            echo '['.date('d-m-Y H:i:s').'][info] Mendownload file... (ini mungkin butuh waktu)<br>';
-            $fp = fopen($tempFile, 'w+');
-            $ch = curl_init($url);
-            curl_setopt($ch, CURLOPT_FILE, $fp);
-            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 300); // 5 menit
-            curl_exec($ch);
-
-            if (curl_errno($ch)) {
-                echo '['.date('d-m-Y H:i:s').'][error] Download error: ' . curl_error($ch) . '<br>';
-            }
-
-            curl_close($ch);
-            fclose($fp);
-
-            if (filesize($tempFile) == 0) {
-                echo '['.date('d-m-Y H:i:s').'][error] File yang didownload kosong.<br>';
-                unlink($tempFile);
-                exit();
-            }
-
-            echo '['.date('d-m-Y H:i:s').'][info] File didownload (' . round(filesize($tempFile) / 1024, 2) . ' KB).<br>';
-        } else {
-            echo '['.date('d-m-Y H:i:s').'][info] Menggunakan file cache lokal (' . round(filesize($tempFile) / 1024, 2) . ' KB).<br>';
+        $csvData = file_get_contents($url);
+        if (!$csvData) {
+            echo '['.date('d-m-Y H:i:s').'][error] Gagal mendownload file CSV.<br>';
+            exit();
         }
 
-        echo '['.date('d-m-Y H:i:s').'][info] Memulai proses import seamless...<br>';
+        $lines = explode(PHP_EOL, $csvData);
+        $pdo = $this->core->db()->pdo();
+        
+        $count = 0;
+        $batchSize = 1000;
+        $pdo->beginTransaction();
 
-        try {
-            $items = \JsonMachine\Items::fromFile($tempFile, ['decoder' => new \JsonMachine\JsonDecoder\ExtJsonDecoder(true)]);
-            $pdo = $this->core->db()->pdo();
+        $stmt = $pdo->prepare("REPLACE INTO icd9 
+            (kode, deskripsi_panjang, deskripsi_pendek) 
+            VALUES (?, ?, '')");
+
+        foreach ($lines as $line) {
+            if (empty(trim($line))) continue;
+            $data = str_getcsv($line);
             
-            $count = 0;
-            $batchSize = 1000;
-
-            $pdo->beginTransaction();
-            $stmt = $pdo->prepare("REPLACE INTO icd9 
-                (kode, deskripsi_panjang, deskripsi_pendek) 
-                VALUES (?, ?, '')");
-
-            foreach ($items as $item) {
-                // $item sudah berupa array karena decoder assoc=true
-                $kode = trim($item[0] ?? '');
-                $nama = trim($item[1] ?? '');
+            // Index 4 is the system type
+            if (isset($data[4]) && strpos($data[4], 'ICD_9') !== false) {
+                $kode = trim($data[1] ?? '');
+                $nama = trim($data[3] ?? '');
 
                 if ($kode === '') continue;
 
@@ -2975,25 +2928,17 @@ class Admin extends AdminModule
                 if ($count % $batchSize === 0) {
                     $pdo->commit();
                     $pdo->beginTransaction();
-                    echo '['.date('d-m-Y H:i:s').'][info] Berhasil mengimpor ' . $count . ' data...<br>';
+                    echo '['.date('d-m-Y H:i:s').'][info] Berhasil mengimpor ' . $count . ' data ICD-9...<br>';
                     if (ob_get_level() > 0) ob_flush();
                     flush();
                 }
             }
-
-            if ($pdo->inTransaction()) {
-                $pdo->commit();
-            }
-            echo '['.date('d-m-Y H:i:s').'][info] Impor selesai! Total: ' . $count . ' data.<br>';
-            
-            unlink($tempFile);
-
-        } catch (\Exception $e) {
-            if (isset($pdo) && $pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-            echo '['.date('d-m-Y H:i:s').'][error] Terjadi kesalahan: ' . $e->getMessage() . '<br>';
         }
+
+        if ($pdo->inTransaction()) {
+            $pdo->commit();
+        }
+        echo '['.date('d-m-Y H:i:s').'][info] Impor ICD-9 selesai! Total: ' . $count . ' data.<br>';
         exit();
     }
 
@@ -3065,7 +3010,7 @@ class Admin extends AdminModule
             $ch = curl_init($url);
             curl_setopt($ch, CURLOPT_FILE, $fp);
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 600); // 10 menit
+            curl_setopt($ch, CURLOPT_TIMEOUT, 600);
             curl_exec($ch);
 
             if (curl_errno($ch)) {
@@ -3092,9 +3037,6 @@ class Admin extends AdminModule
             $items = \JsonMachine\Items::fromFile($tempFile, ['decoder' => new \JsonMachine\JsonDecoder\ExtJsonDecoder(true)]);
             $pdo = $this->core->db()->pdo();
             
-            // Clear existing data? User didn't specify, but usually import means refresh.
-            // Let's use REPLACE INTO as I already did, it will update if code exists.
-
             $count = 0;
             $batchSize = 1000;
 
@@ -3102,7 +3044,6 @@ class Admin extends AdminModule
             $stmt = $pdo->prepare("REPLACE INTO mlite_snomed (kode, istilah) VALUES (?, ?)");
 
             foreach ($items as $item) {
-                // $item sudah berupa array karena decoder assoc=true
                 $kode = trim($item['c'] ?? '');
                 $istilah = trim($item['t'] ?? '');
 
@@ -3125,7 +3066,6 @@ class Admin extends AdminModule
             }
             echo '['.date('d-m-Y H:i:s').'][info] Impor selesai! Total: ' . $count . ' data.<br>';
             
-            // Hapus file temp setelah selesai
             unlink($tempFile);
 
         } catch (\Exception $e) {
@@ -3198,7 +3138,7 @@ class Admin extends AdminModule
             $ch = curl_init($url);
             curl_setopt($ch, CURLOPT_FILE, $fp);
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 300); // 5 menit
+            curl_setopt($ch, CURLOPT_TIMEOUT, 300);
             curl_exec($ch);
 
             if (curl_errno($ch)) {
@@ -3234,7 +3174,6 @@ class Admin extends AdminModule
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
 
             foreach ($items as $item) {
-                // $item sudah berupa array karena decoder assoc=true
                 $no = $item['No'] ?? null;
                 $kategori = $item['Kategori'] ?? '';
                 $nama_pemeriksaan = $item['Nama_Pemeriksaan'] ?? '';
@@ -3276,7 +3215,6 @@ class Admin extends AdminModule
             }
             echo '['.date('d-m-Y H:i:s').'][info] Impor selesai! Total: ' . $count . ' data.<br>';
             
-            // Hapus file temp setelah selesai
             unlink($tempFile);
 
         } catch (\Exception $e) {
@@ -3288,6 +3226,203 @@ class Admin extends AdminModule
         exit();
     }
     /* End LOINC Rad Section */
+
+    /* Start KTPL Section */
+    public function getKtpl()
+    {
+      $this->_addHeaderFiles();
+      $this->core->addJS(url([ADMIN, 'master', 'ktpljs']), 'footer');
+      $return = $this->ktpl->getIndex();
+      return $this->draw('ktpl.html', [
+        'ktpl' => $return
+      ]);
+    }
+
+    public function anyKtplForm()
+    {
+        $return = $this->ktpl->anyForm();
+        echo $this->draw('ktpl.form.html', ['ktpl' => $return]);
+        exit();
+    }
+
+    public function anyKtplDisplay()
+    {
+        $return = $this->ktpl->anyDisplay();
+        echo $this->draw('ktpl.display.html', ['ktpl' => $return]);
+        exit();
+    }
+
+    public function postKtplSave()
+    {
+      $this->ktpl->postSave();
+      exit();
+    }
+
+    public function postKtplHapus()
+    {
+      $this->ktpl->postHapus();
+      exit();
+    }
+
+    public function getKtplJS()
+    {
+        header('Content-type: text/javascript');
+        echo $this->draw(MODULES.'/master/js/admin/ktpl.js');
+        exit();
+    }
+
+    public function getImportKtpl()
+    {
+        set_time_limit(0);
+        ini_set('memory_limit', '512M');
+
+        $url = 'https://basoro.id/downloads/kptl_codes.csv';
+        echo '['.date('d-m-Y H:i:s').'][info] --- Mengimpor KTPL dari ' . $url . '<br>';
+
+        $tempFile = sys_get_temp_dir() . '/ktpl_temp.csv';
+
+        if (!file_exists($tempFile) || (time() - filemtime($tempFile) > 86400) || filesize($tempFile) == 0) {
+            echo '['.date('d-m-Y H:i:s').'][info] Mendownload file... (ini mungkin butuh waktu)<br>';
+            $fp = fopen($tempFile, 'w+');
+            $ch = curl_init($url);
+            curl_setopt($ch, CURLOPT_FILE, $fp);
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 300);
+            curl_exec($ch);
+
+            if (curl_errno($ch)) {
+                echo '['.date('d-m-Y H:i:s').'][error] Download error: ' . curl_error($ch) . '<br>';
+            }
+
+            curl_close($ch);
+            fclose($fp);
+
+            if (filesize($tempFile) == 0) {
+                echo '['.date('d-m-Y H:i:s').'][error] File yang didownload kosong.<br>';
+                unlink($tempFile);
+                exit();
+            }
+
+            echo '['.date('d-m-Y H:i:s').'][info] File didownload (' . round(filesize($tempFile) / 1024, 2) . ' KB).<br>';
+        } else {
+            echo '['.date('d-m-Y H:i:s').'][info] Menggunakan file cache lokal (' . round(filesize($tempFile) / 1024, 2) . ' KB).<br>';
+        }
+
+        echo '['.date('d-m-Y H:i:s').'][info] Memulai proses import...<br>';
+
+        try {
+            $pdo = $this->core->db()->pdo();
+            $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+
+            // Bersihkan data kosong dari import sebelumnya
+            $pdo->exec("DELETE FROM mlite_ktpl WHERE kode_ktpl = '' OR nama_ktpl = ''");
+            echo '['.date('d-m-Y H:i:s').'][info] Data kosong dari import sebelumnya telah dibersihkan.<br>';
+
+            $fp = fopen($tempFile, 'r');
+            if ($fp === false) {
+                echo '['.date('d-m-Y H:i:s').'][error] Gagal membuka file.<br>';
+                exit();
+            }
+
+            // Skip header
+            fgets($fp);
+
+            $count = 0;
+            $batchSize = 1000;
+
+            // Helper: parse CSV line, extract only first $maxFields fields
+            // This avoids binary embedding column breaking fgetcsv
+            $parseCsvFields = function($line, $maxFields = 6) {
+                $fields = [];
+                $field = '';
+                $inQuote = false;
+                $len = strlen($line);
+                for ($i = 0; $i < $len; $i++) {
+                    $ch = $line[$i];
+                    if ($inQuote) {
+                        if ($ch === '"') {
+                            if ($i + 1 < $len && $line[$i + 1] === '"') {
+                                $field .= '"';
+                                $i++;
+                            } else {
+                                $inQuote = false;
+                            }
+                        } else {
+                            $field .= $ch;
+                        }
+                    } else {
+                        if ($ch === '"') {
+                            $inQuote = true;
+                        } elseif ($ch === ',') {
+                            $fields[] = $field;
+                            $field = '';
+                            if (count($fields) >= $maxFields) break;
+                        } else {
+                            $field .= $ch;
+                        }
+                    }
+                }
+                $fields[] = $field;
+                return array_slice($fields, 0, $maxFields);
+            };
+
+            $pdo->beginTransaction();
+            $stmt = $pdo->prepare("REPLACE INTO mlite_ktpl
+                (kode_ktpl, nama_ktpl, has_modifier, modifier_count, status)
+                VALUES (?, ?, ?, ?, ?)");
+
+            while (($line = fgets($fp)) !== false) {
+                $line = rtrim($line, "\r\n");
+                if ($line === '') continue;
+
+                // Skip lines that look like continuation of binary data (no comma = not a CSV row)
+                if (strpos($line, ',') === false) continue;
+
+                $row = $parseCsvFields($line, 6);
+                if (count($row) < 3) continue;
+
+                $base_code = trim((string) ($row[1] ?? ''));
+                $name = trim((string) ($row[2] ?? ''));
+                $status = trim((string) ($row[3] ?? 'Aktif'));
+                $has_modifier = (int) ($row[4] ?? 0);
+                $modifier_count = (int) ($row[5] ?? 0);
+
+                if ($base_code === '' || !is_numeric($base_code)) continue;
+
+                $stmt->execute([
+                    $base_code, $name, $has_modifier, $modifier_count, $status
+                ]);
+                $count++;
+
+                if ($count % $batchSize === 0) {
+                    $pdo->commit();
+                    $pdo->beginTransaction();
+                    echo '['.date('d-m-Y H:i:s').'][info] Berhasil mengimpor ' . $count . ' data...<br>';
+                    if (ob_get_level() > 0) ob_flush();
+                    flush();
+                }
+            }
+
+            fclose($fp);
+
+            if ($pdo->inTransaction()) {
+                $pdo->commit();
+            }
+
+            if ($count === 0) {
+                echo '['.date('d-m-Y H:i:s').'][warning] Total 0. File CSV mungkin kosong atau format tidak sesuai.<br>';
+            }
+            echo '['.date('d-m-Y H:i:s').'][info] Impor selesai! Total: ' . $count . ' data.<br>';
+
+        } catch (\Exception $e) {
+            if (isset($pdo) && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            echo '['.date('d-m-Y H:i:s').'][error] Terjadi kesalahan: ' . $e->getMessage() . '<br>';
+        }
+        exit();
+    }
+    /* End KTPL Section */
 
     /* Start KFA Section */
     public function getKfa()
@@ -3349,7 +3484,7 @@ class Admin extends AdminModule
             $ch = curl_init($url);
             curl_setopt($ch, CURLOPT_FILE, $fp);
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 300); // 5 menit
+            curl_setopt($ch, CURLOPT_TIMEOUT, 300);
             curl_exec($ch);
 
             if (curl_errno($ch)) {
@@ -3385,19 +3520,19 @@ class Admin extends AdminModule
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
 
             foreach ($items as $item) {
-                // $item sudah berupa array karena decoder assoc=true
-                $kode_kfa = trim($item['kode_kfa'] ?? '');
-                $nama_kfa = $item['nama_kfa'] ?? '';
-                $kode_bahan = $item['kode_bahan'] ?? '';
-                $nama_bahan = $item['nama_bahan'] ?? '';
-                $numerator = $item['numerator'] ?? '';
-                $satuan_num = $item['satuan_num'] ?? '';
-                $denominator = $item['denominator'] ?? '';
-                $satuan_den = $item['satuan_den'] ?? '';
-                $nama_satuan_den = $item['nama_satuan_den'] ?? '';
-                $kode_sediaan = $item['kode_sediaan'] ?? '';
-                $nama_sediaan = $item['nama_sediaan'] ?? '';
-                $type = $item['type'] ?? 'obat';
+                $item = (array) $item;
+                $kode_kfa = trim((string) ($item['kode_kfa'] ?? $item['Kode_KFA'] ?? ''));
+                $nama_kfa = (string) ($item['nama_kfa'] ?? $item['Display_Name'] ?? '');
+                $kode_bahan = (string) ($item['kode_bahan'] ?? $item['Bahan_Baku_Aktif_Kode_KFA'] ?? '');
+                $nama_bahan = (string) ($item['nama_bahan'] ?? $item['Bahan_Baku_Aktif_Display_Name'] ?? '');
+                $numerator = (string) ($item['numerator'] ?? $item['Bahan_Baku_Aktif_Numerator'] ?? '');
+                $satuan_num = (string) ($item['satuan_num'] ?? $item['Bahan_Baku_Aktif_Satuan_Numerator'] ?? '');
+                $denominator = (string) ($item['denominator'] ?? $item['Bahan_Baku_Aktif_Denominator.1'] ?? $item['Bahan_Baku_Aktif_Denominator'] ?? '');
+                $satuan_den = (string) ($item['satuan_den'] ?? $item['Bahan_Baku_Aktif_Satuan_Denominator'] ?? '');
+                $nama_satuan_den = (string) ($item['nama_satuan_den'] ?? $item['Bahan_Baku_Aktif_Nama_Satuan_Denominator'] ?? '');
+                $kode_sediaan = (string) ($item['kode_sediaan'] ?? $item['Bentuk_Sediaan_Kode'] ?? '');
+                $nama_sediaan = (string) ($item['nama_sediaan'] ?? $item['Bentuk_Sediaan_Display_Name'] ?? '');
+                $type = (string) ($item['type'] ?? 'obat');
 
                 if ($kode_kfa === '') continue;
 
@@ -3418,10 +3553,10 @@ class Admin extends AdminModule
             if ($pdo->inTransaction()) {
                 $pdo->commit();
             }
+            if ($count === 0) {
+                echo '['.date('d-m-Y H:i:s').'][warning] Total 0. Struktur field JSON KFA mungkin berbeda dari yang dipakai importer.<br>';
+            }
             echo '['.date('d-m-Y H:i:s').'][info] Impor selesai! Total: ' . $count . ' data.<br>';
-            
-            // Hapus file temp setelah selesai
-            unlink($tempFile);
 
         } catch (\Exception $e) {
             if (isset($pdo) && $pdo->inTransaction()) {
@@ -3494,7 +3629,7 @@ class Admin extends AdminModule
             $ch = curl_init($url);
             curl_setopt($ch, CURLOPT_FILE, $fp);
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 300); // 5 menit
+            curl_setopt($ch, CURLOPT_TIMEOUT, 300);
             curl_exec($ch);
 
             if (curl_errno($ch)) {
@@ -3530,7 +3665,6 @@ class Admin extends AdminModule
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
 
             foreach ($items as $item) {
-                // $item sudah berupa array karena decoder assoc=true
                 $no = $item['No'] ?? null;
                 $kategori = $item['Kategori'] ?? '';
                 $nama_pemeriksaan = $item['Nama_Pemeriksaan'] ?? '';
@@ -3572,7 +3706,6 @@ class Admin extends AdminModule
             }
             echo '['.date('d-m-Y H:i:s').'][info] Impor selesai! Total: ' . $count . ' data.<br>';
             
-            // Hapus file temp setelah selesai
             unlink($tempFile);
 
         } catch (\Exception $e) {

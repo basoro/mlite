@@ -1001,7 +1001,7 @@ class Admin extends AdminModule
       ['name' => 'User Vedika', 'url' => url([ADMIN, 'vedika', 'users']), 'icon' => 'code', 'desc' => 'User Vedika'],
       ['name' => 'Pengaturan', 'url' => url([ADMIN, 'vedika', 'settings']), 'icon' => 'code', 'desc' => 'Pengaturan Vedika'],
     ];
-    return $this->draw('manage.html', ['sub_modules' => htmlspecialchars_array($sub_modules), 'stats' => $stats, 'periode' => $date]);
+    return $this->draw('manage.html', ['sub_modules' => htmlspecialchars_array($sub_modules), 'stats' => htmlspecialchars_array($stats), 'periode' => htmlspecialchars_array($date)]);
   }
 
   public function Chart()
@@ -1065,6 +1065,14 @@ class Admin extends AdminModule
     }
 
     if (isset($_POST['simpanberkas'])) {
+      if (!empty($_FILES['files']['tmp_name'])) {
+        $cekUpload = validateUploadedFile($_FILES['files'], ['jpg', 'jpeg', 'png', 'gif', 'pdf'], ['image/jpeg', 'image/png', 'image/gif', 'application/pdf'], 5 * 1024 * 1024);
+        if (isset($cekUpload['error'])) {
+          echo htmlspecialchars($cekUpload['error'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+          exit();
+        }
+      }
+
       if(MULTI_APP) {
 
         $curl = curl_init();
@@ -1082,7 +1090,8 @@ class Admin extends AdminModule
           CURLOPT_RETURNTRANSFER => true,
           CURLOPT_ENCODING => '',
           CURLOPT_MAXREDIRS => 10,
-          CURLOPT_TIMEOUT => 0,
+          CURLOPT_TIMEOUT => 45,
+          CURLOPT_CONNECTTIMEOUT => 10,
           CURLOPT_FOLLOWLOCATION => true,
           CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
           CURLOPT_CUSTOMREQUEST => 'POST',
@@ -1091,13 +1100,14 @@ class Admin extends AdminModule
         ));
 
         $response = curl_exec($curl);
+        $curlError = curl_error($curl);
 
         curl_close($curl);
         $json = json_decode($response, true);
         if($json['status'] == 'Success') {
           echo '<br><img src="'.WEBAPPS_URL.'/berkasrawat/'.$json['msg'].'" width="150" />';
         } else {
-          echo 'Gagal menambahkan gambar';
+          echo 'Gagal menambahkan gambar' . ($curlError !== '' ? ' (Transport: ' . $curlError . ')' : '');
         }
 
       } else {
@@ -1259,7 +1269,7 @@ class Admin extends AdminModule
             ->where('no_rawat', $row['no_rawat'])
             ->toArray();
         }
-        $this->assign['list'][] = $row;
+        $this->assign['list'][] = htmlspecialchars_array($row);
       }
     }
 
@@ -1305,6 +1315,14 @@ class Admin extends AdminModule
     }
 
     if (isset($_POST['simpanberkas'])) {
+      if (!empty($_FILES['files']['tmp_name'])) {
+        $cekUpload = validateUploadedFile($_FILES['files'], ['jpg', 'jpeg', 'png', 'gif', 'pdf'], ['image/jpeg', 'image/png', 'image/gif', 'application/pdf'], 5 * 1024 * 1024);
+        if (isset($cekUpload['error'])) {
+          echo htmlspecialchars($cekUpload['error'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+          exit();
+        }
+      }
+
 
       if(MULTI_APP) {
 
@@ -1323,7 +1341,8 @@ class Admin extends AdminModule
           CURLOPT_RETURNTRANSFER => true,
           CURLOPT_ENCODING => '',
           CURLOPT_MAXREDIRS => 10,
-          CURLOPT_TIMEOUT => 0,
+          CURLOPT_TIMEOUT => 45,
+          CURLOPT_CONNECTTIMEOUT => 10,
           CURLOPT_FOLLOWLOCATION => true,
           CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
           CURLOPT_CUSTOMREQUEST => 'POST',
@@ -1332,13 +1351,14 @@ class Admin extends AdminModule
         ));
 
         $response = curl_exec($curl);
+        $curlError = curl_error($curl);
 
         curl_close($curl);
         $json = json_decode($response, true);
         if($json['status'] == 'Success') {
           echo '<br><img src="'.WEBAPPS_URL.'/berkasrawat/'.$json['msg'].'" width="150" />';
         } else {
-          echo 'Gagal menambahkan gambar';
+          echo 'Gagal menambahkan gambar' . ($curlError !== '' ? ' (Transport: ' . $curlError . ')' : '');
         }
 
       } else {      
@@ -1483,6 +1503,7 @@ class Admin extends AdminModule
         $row['berkasPasien'] = url([ADMIN, 'vedika', 'berkaspasien', $this->getRegPeriksaInfo('no_rkm_medis', $row['no_rawat'])]);
         $row['berkasPerawatan'] = url([ADMIN, 'vedika', 'berkasperawatan', $this->convertNorawat($row['no_rawat'])]);
         $row['pegawai'] = $this->db('mlite_vedika_feedback')->join('pegawai','pegawai.nik=mlite_vedika_feedback.username')->where('nosep', $this->_getSEPInfo('no_sep', $row['no_rawat']))->desc('mlite_vedika_feedback.id')->limit(1)->toArray();
+        $row['mlite_bpjs_emr_logs'] = $this->db('mlite_bpjs_emr_logs')->where('no_rawat', $row['no_rawat'])->where('no_sep', $row['no_sep'])->oneArray();
         //$row['pegawai'] = $this->core->getPegawaiInfo('nama', $row['username']);
         if ($row['status_lanjut'] == 'Ranap') {
           $_get_kamar_inap = $this->db('kamar_inap')->where('no_rawat', $row['no_rawat'])->limit(1)->desc('tgl_keluar')->toArray();
@@ -1496,7 +1517,7 @@ class Admin extends AdminModule
             ->where('no_rawat', $row['no_rawat'])
             ->toArray();
         }
-        $this->assign['list'][] = $row;
+        $this->assign['list'][] = htmlspecialchars_array($row);
       }
     }
 
@@ -1542,6 +1563,14 @@ class Admin extends AdminModule
     }
 
     if (isset($_POST['simpanberkas'])) {
+      if (!empty($_FILES['files']['tmp_name'])) {
+        $cekUpload = validateUploadedFile($_FILES['files'], ['jpg', 'jpeg', 'png', 'gif', 'pdf'], ['image/jpeg', 'image/png', 'image/gif', 'application/pdf'], 5 * 1024 * 1024);
+        if (isset($cekUpload['error'])) {
+          echo htmlspecialchars($cekUpload['error'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+          exit();
+        }
+      }
+
 
       if(MULTI_APP) {
 
@@ -1560,7 +1589,8 @@ class Admin extends AdminModule
           CURLOPT_RETURNTRANSFER => true,
           CURLOPT_ENCODING => '',
           CURLOPT_MAXREDIRS => 10,
-          CURLOPT_TIMEOUT => 0,
+          CURLOPT_TIMEOUT => 45,
+          CURLOPT_CONNECTTIMEOUT => 10,
           CURLOPT_FOLLOWLOCATION => true,
           CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
           CURLOPT_CUSTOMREQUEST => 'POST',
@@ -1569,13 +1599,14 @@ class Admin extends AdminModule
         ));
 
         $response = curl_exec($curl);
+        $curlError = curl_error($curl);
 
         curl_close($curl);
         $json = json_decode($response, true);
         if($json['status'] == 'Success') {
           echo '<br><img src="'.WEBAPPS_URL.'/berkasrawat/'.$json['msg'].'" width="150" />';
         } else {
-          echo 'Gagal menambahkan gambar';
+          echo 'Gagal menambahkan gambar' . ($curlError !== '' ? ' (Transport: ' . $curlError . ')' : '');
         }
 
       } else {      
@@ -1732,7 +1763,7 @@ class Admin extends AdminModule
             ->where('no_rawat', $row['no_rawat'])
             ->toArray();
         }
-        $this->assign['list'][] = $row;
+        $this->assign['list'][] = htmlspecialchars_array($row);
       }
     }
 
@@ -1901,6 +1932,14 @@ class Admin extends AdminModule
     }
 
     if (isset($_POST['simpanberkas'])) {
+      if (!empty($_FILES['files']['tmp_name'])) {
+        $cekUpload = validateUploadedFile($_FILES['files'], ['jpg', 'jpeg', 'png', 'gif', 'pdf'], ['image/jpeg', 'image/png', 'image/gif', 'application/pdf'], 5 * 1024 * 1024);
+        if (isset($cekUpload['error'])) {
+          echo htmlspecialchars($cekUpload['error'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+          exit();
+        }
+      }
+
 
       if(MULTI_APP) {
 
@@ -1919,7 +1958,8 @@ class Admin extends AdminModule
           CURLOPT_RETURNTRANSFER => true,
           CURLOPT_ENCODING => '',
           CURLOPT_MAXREDIRS => 10,
-          CURLOPT_TIMEOUT => 0,
+          CURLOPT_TIMEOUT => 45,
+          CURLOPT_CONNECTTIMEOUT => 10,
           CURLOPT_FOLLOWLOCATION => true,
           CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
           CURLOPT_CUSTOMREQUEST => 'POST',
@@ -1928,13 +1968,14 @@ class Admin extends AdminModule
         ));
 
         $response = curl_exec($curl);
+        $curlError = curl_error($curl);
 
         curl_close($curl);
         $json = json_decode($response, true);
         if($json['status'] == 'Success') {
           echo '<br><img src="'.WEBAPPS_URL.'/berkasrawat/'.$json['msg'].'" width="150" />';
         } else {
-          echo 'Gagal menambahkan gambar';
+          echo 'Gagal menambahkan gambar' . ($curlError !== '' ? ' (Transport: ' . $curlError . ')' : '');
         }
 
       } else {      
@@ -2084,7 +2125,7 @@ class Admin extends AdminModule
           $get_bangsal = $this->db('bangsal')->where('kd_bangsal', $get_kamar['kd_bangsal'])->oneArray();
           $row['nm_poli'] = $get_bangsal['nm_bangsal'].'/'.$get_kamar['kd_kamar'];
         }
-        $this->assign['list'][] = $row;
+        $this->assign['list'][] = htmlspecialchars_array($row);
       }
     }
 
@@ -2122,15 +2163,18 @@ class Admin extends AdminModule
       $lokasi_file = $berkasPerawatan['lokasi_file'];
       $fileLoc = WEBAPPS_PATH . '/berkasrawat/' . $lokasi_file;
       if (file_exists($fileLoc)) {
-        //unlink($fileLoc);
-        $query = $this->db('berkas_digital_perawatan')->where('no_rawat', revertNorawat($no_rawat))->where('lokasi_file', $lokasi_file)->delete();
-        if ($query) {
-          echo 'Hapus berkas sukses';
-        } else {
-          echo 'Hapus berkas gagal';
+        // hapus file fisik bersama catatan DB
+        if (!@unlink($fileLoc)) {
+          echo 'Hapus berkas gagal, file pada server tidak dapat dihapus.';
+          exit();
         }
+      }
+      // hapus catatan DB walau file fisik sudah tidak ada, agar baris tak jadi orphan
+      $query = $this->db('berkas_digital_perawatan')->where('no_rawat', $berkasPerawatan['no_rawat'])->where('lokasi_file', $lokasi_file)->delete();
+      if ($query) {
+        echo 'Hapus berkas sukses';
       } else {
-        echo 'Hapus berkas gagal, berkas tidak ditemukan.';
+        echo 'Hapus berkas gagal';
       }
     } else {
       echo 'Hapus berkas gagal, tidak ada data perawatan.';
@@ -2321,7 +2365,7 @@ class Admin extends AdminModule
     }
   }
 
-  public function getPDF($id)
+  public function getPdfData($id)
   {
     $berkas_digital = $this->db('berkas_digital_perawatan')
       ->join('master_berkas_digital', 'master_berkas_digital.kode=berkas_digital_perawatan.kode')
@@ -2329,12 +2373,20 @@ class Admin extends AdminModule
       ->asc('master_berkas_digital.nama')
       ->toArray();
 
+    $allowedImgExt = ['jpg','jpeg','png','gif','bmp','webp'];
+    $berkas_digital = array_values(array_filter($berkas_digital, function($b) use ($allowedImgExt) {
+        $lf = (string)($b['lokasi_file'] ?? '');
+        if ($lf === '') return false;
+        $ext = strtolower(pathinfo($lf, PATHINFO_EXTENSION));
+        return in_array($ext, $allowedImgExt, true);
+    }));
+
     $no_rawat = $this->revertNorawat($id);
 
     $rows = [];
     $total = '';
 
-    $this->tpl->set('total', $total);
+    $data['total'] = $total;
 
     $instansi['logo'] = $this->settings->get('settings.logo');
     $instansi['nama_instansi'] = $this->settings->get('settings.nama_instansi');
@@ -2344,13 +2396,13 @@ class Admin extends AdminModule
     $instansi['nomor_telepon'] = $this->settings->get('settings.nomor_telepon');
     $instansi['email'] = $this->settings->get('settings.email');
 
-    $this->tpl->set('billing', $rows);
+    $data['billing'] = $rows;
 
     /* Menggunakan billing bawaan mLITE */
 
     if($this->settings->get('vedika.billing') == 'mlite') {
         $settings = $this->settings('settings');
-        $this->tpl->set('settings', $this->tpl->noParse_array(htmlspecialchars_array($settings)));
+        $data['settings'] = $this->tpl->noParse_array(htmlspecialchars_array($settings));
 
        $reg_periksa = $this->db('reg_periksa')->where('no_rawat', $no_rawat)->oneArray();
        if($reg_periksa['status_lanjut'] == 'Ralan') {
@@ -2553,20 +2605,22 @@ class Admin extends AdminModule
 
        }
 
-       $this->tpl->set('billing', $result_detail);
+       $data['billing'] = $result_detail;
 
     }
 
     /* End menggunakan billing bawaan mlITE */
 
-    $this->tpl->set('instansi', $instansi);
+    $data['instansi'] = $instansi;
 
     $print_sep = array();
     if (!empty($this->_getSEPInfo('no_sep', $no_rawat))) {
       $print_sep['bridging_sep'] = $this->db('bridging_sep')->where('no_sep', $this->_getSEPInfo('no_sep', $no_rawat))->oneArray();
       $print_sep['bpjs_prb'] = $this->db('bpjs_prb')->where('no_sep', $this->_getSEPInfo('no_sep', $no_rawat))->oneArray();
-      $batas_rujukan = $this->db('bridging_sep')->select('DATE_ADD(tglrujukan , INTERVAL 85 DAY) AS batas_rujukan')->where('no_sep', $id)->oneArray();
-      $print_sep['batas_rujukan'] = isset($batas_rujukan['batas_rujukan']) ? $batas_rujukan['batas_rujukan'] : '';
+      $print_sep['batas_rujukan'] = '';
+      if (!empty($print_sep['bridging_sep']['tglrujukan'])) {
+          $print_sep['batas_rujukan'] = date('Y-m-d', strtotime($print_sep['bridging_sep']['tglrujukan'] . ' +85 days'));
+      }
       switch ($print_sep['bridging_sep']['klsnaik']) {
         case '2':
           $print_sep['kelas_naik'] = 'Kelas VIP';
@@ -2585,10 +2639,10 @@ class Admin extends AdminModule
     }
     $print_sep['nama_instansi'] = $this->settings->get('settings.nama_instansi');
     $print_sep['logoURL'] = url(MODULES . '/vclaim/img/bpjslogo.png');
-    $this->tpl->set('print_sep', $print_sep);
+    $data['print_sep'] = $print_sep;
 
     $cek_spri = $this->db('bridging_surat_pri_bpjs')->where('no_rawat', $this->revertNorawat($id))->oneArray();
-    $this->tpl->set('cek_spri', $cek_spri);
+    $data['cek_spri'] = $cek_spri;
 
     $print_spri = array();
     if (!empty($this->_getSPRIInfo('no_surat', $no_rawat))) {
@@ -2596,7 +2650,7 @@ class Admin extends AdminModule
     }
     $print_spri['nama_instansi'] = $this->settings->get('settings.nama_instansi');
     $print_spri['logoURL'] = url(MODULES . '/vclaim/img/bpjslogo.png');
-    $this->tpl->set('print_spri', $print_spri);
+    $data['print_spri'] = $print_spri;
 
     $resume_pasien = $this->db('resume_pasien')
       ->join('dokter', 'dokter.kd_dokter = resume_pasien.kd_dokter')
@@ -2608,7 +2662,7 @@ class Admin extends AdminModule
         ->where('no_rawat', $this->revertNorawat($id))
         ->oneArray();
     }
-    $this->tpl->set('resume_pasien', $resume_pasien);
+    $data['resume_pasien'] = $resume_pasien;
 
     $pasien = $this->db('pasien')
       ->join('kecamatan', 'kecamatan.kd_kec = pasien.kd_kec')
@@ -2742,36 +2796,45 @@ class Admin extends AdminModule
       ->where('no_rawat', $this->revertNorawat($id))
       ->oneArray();
 
-    $this->tpl->set('pasien', $pasien);
-    $this->tpl->set('reg_periksa', $reg_periksa);
-    //$this->tpl->set('rujukan_internal', $rujukan_internal);
-    $this->tpl->set('dpjp_ranap', $dpjp_ranap);
-    $this->tpl->set('diagnosa_pasien', $diagnosa_pasien);
-    $this->tpl->set('prosedur_pasien', $prosedur_pasien);
-    $this->tpl->set('pemeriksaan_ralan', $pemeriksaan_ralan);
-    $this->tpl->set('pemeriksaan_ranap', $pemeriksaan_ranap);
-    $this->tpl->set('rawat_jl_dr', $rawat_jl_dr);
-    $this->tpl->set('rawat_jl_pr', $rawat_jl_pr);
-    $this->tpl->set('rawat_jl_drpr', $rawat_jl_drpr);
-    $this->tpl->set('rawat_inap_dr', $rawat_inap_dr);
-    $this->tpl->set('rawat_inap_pr', $rawat_inap_pr);
-    $this->tpl->set('rawat_inap_drpr', $rawat_inap_drpr);
-    $this->tpl->set('kamar_inap', $kamar_inap);
-    $this->tpl->set('operasi', $operasi);
-    $this->tpl->set('tindakan_radiologi', $tindakan_radiologi);
-    $this->tpl->set('hasil_radiologi', $hasil_radiologi);
-    //$this->tpl->set('saran_rad', $saran_rad);
-    $this->tpl->set('pemeriksaan_laboratorium', $pemeriksaan_laboratorium);
-    $this->tpl->set('pemberian_obat', $pemberian_obat);
-    $this->tpl->set('obat_operasi', $obat_operasi);
-    $this->tpl->set('resep_pulang', $resep_pulang);
-    $this->tpl->set('laporan_operasi', $laporan_operasi);
+    $data['pasien'] = $pasien;
+    $data['reg_periksa'] = $reg_periksa;
+    //$data['rujukan_internal'] = $rujukan_internal;
+    $data['dpjp_ranap'] = $dpjp_ranap;
+    $data['diagnosa_pasien'] = $diagnosa_pasien;
+    $data['prosedur_pasien'] = $prosedur_pasien;
+    $data['pemeriksaan_ralan'] = $pemeriksaan_ralan;
+    $data['pemeriksaan_ranap'] = $pemeriksaan_ranap;
+    $data['rawat_jl_dr'] = $rawat_jl_dr;
+    $data['rawat_jl_pr'] = $rawat_jl_pr;
+    $data['rawat_jl_drpr'] = $rawat_jl_drpr;
+    $data['rawat_inap_dr'] = $rawat_inap_dr;
+    $data['rawat_inap_pr'] = $rawat_inap_pr;
+    $data['rawat_inap_drpr'] = $rawat_inap_drpr;
+    $data['kamar_inap'] = $kamar_inap;
+    $data['operasi'] = $operasi;
+    $data['tindakan_radiologi'] = $tindakan_radiologi;
+    $data['hasil_radiologi'] = $hasil_radiologi;
+    //$data['saran_rad'] = $saran_rad;
+    $data['pemeriksaan_laboratorium'] = $pemeriksaan_laboratorium;
+    $data['pemberian_obat'] = $pemberian_obat;
+    $data['obat_operasi'] = $obat_operasi;
+    $data['resep_pulang'] = $resep_pulang;
+    $data['laporan_operasi'] = $laporan_operasi;
 
-    $this->tpl->set('berkas_digital', $berkas_digital);
-    $this->tpl->set('hasil_radiologi', $this->db('hasil_radiologi')->where('no_rawat', $this->revertNorawat($id))->toArray());
-    $this->tpl->set('gambar_radiologi', $this->db('gambar_radiologi')->where('no_rawat', $this->revertNorawat($id))->toArray());
-    $this->tpl->set('vedika', htmlspecialchars_array($this->settings('vedika')));
-    $this->tpl->set('pengaturan_billing', $this->settings->get('vedika.billing'));
+    $data['berkas_digital'] = $berkas_digital;
+    $data['hasil_radiologi'] = $this->db('hasil_radiologi')->where('no_rawat', $this->revertNorawat($id))->toArray();
+    $data['gambar_radiologi'] = $this->db('gambar_radiologi')->where('no_rawat', $this->revertNorawat($id))->toArray();
+    $data['vedika'] = htmlspecialchars_array($this->settings('vedika'));
+    $data['pengaturan_billing'] = $this->settings->get('vedika.billing');
+    return $data;
+  }
+
+  public function getPDF($id)
+  {
+    $data = $this->getPdfData($id);
+    foreach ($data as $key => $value) {
+      $this->tpl->set($key, $value);
+    }
     echo $this->tpl->draw(MODULES . '/vedika/view/admin/pdf.html', true);
     exit();
   }
@@ -2814,6 +2877,16 @@ class Admin extends AdminModule
 
   public function postSaveBerkasDigital()
   {
+    $cekUpload = validateUploadedFile(
+      $_FILES['files'] ?? [],
+      ['jpg', 'jpeg', 'png', 'gif', 'pdf'],
+      ['image/jpeg', 'image/png', 'image/gif', 'application/pdf'],
+      5 * 1024 * 1024 // maks 5MB per berkas klaim
+    );
+    if (isset($cekUpload['error'])) {
+      echo htmlspecialchars($cekUpload['error'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+      exit();
+    }
 
     if(MULTI_APP) {
 
@@ -2825,7 +2898,8 @@ class Admin extends AdminModule
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_ENCODING => '',
         CURLOPT_MAXREDIRS => 10,
-        CURLOPT_TIMEOUT => 0,
+        CURLOPT_TIMEOUT => 45,
+        CURLOPT_CONNECTTIMEOUT => 10,
         CURLOPT_FOLLOWLOCATION => true,
         CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
         CURLOPT_CUSTOMREQUEST => 'POST',
@@ -2834,13 +2908,14 @@ class Admin extends AdminModule
       ));
 
       $response = curl_exec($curl);
+      $curlError = curl_error($curl);
 
       curl_close($curl);
       $json = json_decode($response, true);
       if($json['status'] == 'Success') {
         echo '<br><img src="'.WEBAPPS_URL.'/berkasrawat/'.$json['msg'].'" width="150" />';
       } else {
-        echo 'Gagal menambahkan gambar';
+        echo 'Gagal menambahkan gambar' . ($curlError !== '' ? ' (Transport: ' . $curlError . ')' : '');
       }
 
     } else {    
@@ -2961,6 +3036,12 @@ class Admin extends AdminModule
     redirect(url([ADMIN, 'vedika', 'bridgingeklaim']));
   }
 
+  // Slug navigasi 'uservedika' dipetakan ke getUservedika(), datanya sama dengan getUsers().
+  public function getUservedika()
+  {
+    return $this->getUsers();
+  }
+
   public function getUsers()
   {
     $rows = $this->db('mlite_users_vedika')->toArray();
@@ -2968,7 +3049,7 @@ class Admin extends AdminModule
         $row['editURL'] = url([ADMIN, 'vedika', 'useredit', $row['id']]);
         $row['delURL']  = url([ADMIN, 'vedika', 'userdelete', $row['id']]);
     }
-    return $this->draw('users.html', ['users' => $rows]);
+    return $this->draw('users.html', ['users' => htmlspecialchars_array($rows)]);
   }
 
   public function getUserAdd()
@@ -3103,20 +3184,20 @@ class Admin extends AdminModule
     if($status_lanjut == 'Ralan') {
       echo $this->draw('form.resume.html', [
         'status_lanjut' => $status_lanjut,
-        'reg_periksa' => $this->db('reg_periksa')->where('no_rawat', revertNoRawat($no_rawat))->oneArray(),
-        'diagnosa' => $this->db('diagnosa_pasien')->join('penyakit', 'penyakit.kd_penyakit=diagnosa_pasien.kd_penyakit')->where('no_rawat', revertNoRawat($no_rawat))->where('prioritas', 1)->where('diagnosa_pasien.status', 'Ralan')->oneArray(),
-        'prosedur' => $this->db('prosedur_pasien')->join('icd9', 'icd9.kode=prosedur_pasien.kode')->where('no_rawat', revertNoRawat($no_rawat))->where('prioritas', 1)->where('status', 'Ralan')->oneArray(),
-        'resume_pasien' => $this->db('resume_pasien')->where('no_rawat', revertNoRawat($no_rawat))->oneArray()
+        'reg_periksa' => htmlspecialchars_array($this->db('reg_periksa')->where('no_rawat', revertNoRawat($no_rawat))->oneArray()),
+        'diagnosa' => htmlspecialchars_array($this->db('diagnosa_pasien')->join('penyakit', 'penyakit.kd_penyakit=diagnosa_pasien.kd_penyakit')->where('no_rawat', revertNoRawat($no_rawat))->where('prioritas', 1)->where('diagnosa_pasien.status', 'Ralan')->oneArray()),
+        'prosedur' => htmlspecialchars_array($this->db('prosedur_pasien')->join('icd9', 'icd9.kode=prosedur_pasien.kode')->where('no_rawat', revertNoRawat($no_rawat))->where('prioritas', 1)->where('status', 'Ralan')->oneArray()),
+        'resume_pasien' => htmlspecialchars_array($this->db('resume_pasien')->where('no_rawat', revertNoRawat($no_rawat))->oneArray())
       ]);
     }
     if($status_lanjut == 'Ranap') {
       echo $this->draw('form.resume.ranap.html', [
         'status_lanjut' => $status_lanjut,
-        'reg_periksa' => $this->db('reg_periksa')->where('no_rawat', revertNoRawat($no_rawat))->oneArray(),
-        'kamar_inap' => $this->db('kamar_inap')->where('no_rawat', revertNoRawat($no_rawat))->oneArray(),
-        'diagnosa_utama' => $this->db('diagnosa_pasien')->join('penyakit', 'penyakit.kd_penyakit=diagnosa_pasien.kd_penyakit')->where('no_rawat', revertNoRawat($no_rawat))->where('prioritas', 1)->where('diagnosa_pasien.status', 'Ranap')->oneArray(),
-        'prosedur_utama' => $this->db('prosedur_pasien')->join('icd9', 'icd9.kode=prosedur_pasien.kode')->where('no_rawat', revertNoRawat($no_rawat))->where('prioritas', 1)->where('status', 'Ranap')->oneArray(),
-        'resume_pasien' => $this->db('resume_pasien_ranap')->where('no_rawat', revertNoRawat($no_rawat))->oneArray()
+        'reg_periksa' => htmlspecialchars_array($this->db('reg_periksa')->where('no_rawat', revertNoRawat($no_rawat))->oneArray()),
+        'kamar_inap' => htmlspecialchars_array($this->db('kamar_inap')->where('no_rawat', revertNoRawat($no_rawat))->oneArray()),
+        'diagnosa_utama' => htmlspecialchars_array($this->db('diagnosa_pasien')->join('penyakit', 'penyakit.kd_penyakit=diagnosa_pasien.kd_penyakit')->where('no_rawat', revertNoRawat($no_rawat))->where('prioritas', 1)->where('diagnosa_pasien.status', 'Ranap')->oneArray()),
+        'prosedur_utama' => htmlspecialchars_array($this->db('prosedur_pasien')->join('icd9', 'icd9.kode=prosedur_pasien.kode')->where('no_rawat', revertNoRawat($no_rawat))->where('prioritas', 1)->where('status', 'Ranap')->oneArray()),
+        'resume_pasien' => htmlspecialchars_array($this->db('resume_pasien_ranap')->where('no_rawat', revertNoRawat($no_rawat))->oneArray())
       ]);
     }
     exit();
@@ -3257,7 +3338,7 @@ class Admin extends AdminModule
   public function getDisplayResume($no_rawat)
   {
     $resume_pasien = $this->db('resume_pasien')->where('no_rawat', revertNoRawat($no_rawat))->oneArray();
-    echo $this->draw('display.resume.html', ['resume_pasien' => $resume_pasien]);
+    echo $this->draw('display.resume.html', ['resume_pasien' => htmlspecialchars_array($resume_pasien)]);
     exit();
   }
 
@@ -3363,7 +3444,7 @@ class Admin extends AdminModule
   public function getUbahDiagnosa($status_lanjut, $no_rawat)
   {
     $diagnosa_pasien = $this->db('diagnosa_pasien')->join('penyakit', 'penyakit.kd_penyakit = diagnosa_pasien.kd_penyakit')->where('diagnosa_pasien.no_rawat', revertNoRawat($no_rawat))->where('diagnosa_pasien.status', $status_lanjut)->asc('prioritas')->toArray();
-    echo $this->draw('ubah.diagnosa.html', ['no_rawat' => revertNoRawat($no_rawat), 'diagnosa_pasien' => htmlspecialchars_array($diagnosa_pasien), 'status_lanjut' => $status_lanjut]);
+    echo $this->draw('ubah.diagnosa.html', ['no_rawat' => htmlspecialchars_array(revertNoRawat($no_rawat)), 'diagnosa_pasien' => htmlspecialchars_array($diagnosa_pasien), 'status_lanjut' => htmlspecialchars_array($status_lanjut)]);
     exit();
   }
 
@@ -3384,7 +3465,7 @@ class Admin extends AdminModule
   public function getUbahProsedur($status_lanjut, $no_rawat)
   {
     $prosedur_pasien = $this->db('prosedur_pasien')->join('icd9', 'icd9.kode = prosedur_pasien.kode')->where('prosedur_pasien.no_rawat', revertNoRawat($no_rawat))->where('prosedur_pasien.status', $status_lanjut)->asc('prioritas')->toArray();
-    echo $this->draw('ubah.prosedur.html', ['no_rawat' => revertNoRawat($no_rawat), 'prosedur_pasien' => htmlspecialchars_array($prosedur_pasien), 'status_lanjut' => $status_lanjut]);
+    echo $this->draw('ubah.prosedur.html', ['no_rawat' => htmlspecialchars_array(revertNoRawat($no_rawat)), 'prosedur_pasien' => htmlspecialchars_array($prosedur_pasien), 'status_lanjut' => htmlspecialchars_array($status_lanjut)]);
     exit();
   }
 
@@ -4011,36 +4092,36 @@ class Admin extends AdminModule
     }
     //echo json_encode($adl, true);
     $hide_input_data = false;
-    if ($get_claim_data && $get_claim_data['response']['data']['grouper']['response_idrg']['status_cd'] == 'final') {
+    if ($get_claim_data && ($get_claim_data['response']['data']['grouper']['response_idrg']['status_cd'] ?? '') == 'final') {
       $hide_input_data = true;
     }
     echo $this->draw('inacbgs.html', [
-      'reg_periksa' => $reg_periksa,
-      'biaya_non_bedah' => $total_biaya_non_bedah,
-      'biaya_bedah' => $total_biaya_bedah,
-      'biaya_konsultasi' => $total_biaya_konsultasi,
-      'biaya_tenaga_ahli' => $total_biaya_tenaga_ahli,
-      'biaya_keperawatan' => $total_biaya_keperawatan,
-      'biaya_penunjang' => $total_biaya_penunjang,
-      'biaya_radiologi' => $total_biaya_radiologi,
-      'biaya_laboratorium' => $total_biaya_laboratorium,
-      'biaya_pelayanan_darah' => $total_biaya_pelayanan_darah,
-      'biaya_rehabilitasi' => $total_biaya_rehabilitasi,
-      'biaya_kamar' => $total_biaya_kamar,
-      'biaya_rawat_intensif' => $total_biaya_rawat_intensif,
-      'biaya_obat' => $total_biaya_obat,
-      'biaya_obat_kronis' => $total_biaya_obat_kronis,
-      'biaya_obat_kemoterapi' => $total_biaya_obat_kemoterapi,
-      'biaya_alkes' => $total_biaya_alkes,
-      'biaya_bmhp' => $total_biaya_bmhp,
-      'biaya_sewa_alat' => $total_biaya_sewa_alat,
-      'biaya_tarif_poli_eks' => $total_biaya_tarif_poli_eks,
-      'biaya_add_payment_pct' => $total_biaya_add_payment_pct,
-      'get_claim_data' => $get_claim_data,
-      'penyakit' => $penyakit,
+      'reg_periksa' => htmlspecialchars_array($reg_periksa),
+      'biaya_non_bedah' => htmlspecialchars_array($total_biaya_non_bedah),
+      'biaya_bedah' => htmlspecialchars_array($total_biaya_bedah),
+      'biaya_konsultasi' => htmlspecialchars_array($total_biaya_konsultasi),
+      'biaya_tenaga_ahli' => htmlspecialchars_array($total_biaya_tenaga_ahli),
+      'biaya_keperawatan' => htmlspecialchars_array($total_biaya_keperawatan),
+      'biaya_penunjang' => htmlspecialchars_array($total_biaya_penunjang),
+      'biaya_radiologi' => htmlspecialchars_array($total_biaya_radiologi),
+      'biaya_laboratorium' => htmlspecialchars_array($total_biaya_laboratorium),
+      'biaya_pelayanan_darah' => htmlspecialchars_array($total_biaya_pelayanan_darah),
+      'biaya_rehabilitasi' => htmlspecialchars_array($total_biaya_rehabilitasi),
+      'biaya_kamar' => htmlspecialchars_array($total_biaya_kamar),
+      'biaya_rawat_intensif' => htmlspecialchars_array($total_biaya_rawat_intensif),
+      'biaya_obat' => htmlspecialchars_array($total_biaya_obat),
+      'biaya_obat_kronis' => htmlspecialchars_array($total_biaya_obat_kronis),
+      'biaya_obat_kemoterapi' => htmlspecialchars_array($total_biaya_obat_kemoterapi),
+      'biaya_alkes' => htmlspecialchars_array($total_biaya_alkes),
+      'biaya_bmhp' => htmlspecialchars_array($total_biaya_bmhp),
+      'biaya_sewa_alat' => htmlspecialchars_array($total_biaya_sewa_alat),
+      'biaya_tarif_poli_eks' => htmlspecialchars_array($total_biaya_tarif_poli_eks),
+      'biaya_add_payment_pct' => htmlspecialchars_array($total_biaya_add_payment_pct),
+      'get_claim_data' => htmlspecialchars_array($get_claim_data),
+      'penyakit' => htmlspecialchars_array($penyakit),
       'prosedur' => htmlspecialchars_array($prosedur),
-      'adl' => $adl,
-      'hide_input_data' => $hide_input_data
+      'adl' => htmlspecialchars_array($adl),
+      'hide_input_data' => htmlspecialchars_array($hide_input_data)
     ]);
     exit();
   }
@@ -4209,10 +4290,10 @@ class Admin extends AdminModule
         'username' => $this->core->getUserInfo('username')
     ]);
     echo $this->draw('idrg.html', [
-      'reg_periksa' => $reg_periksa,
-      'noRawat' => revertNoRawat($no_rawat), 
-      'msg' => json_encode($msg),
-      'is_final' => $is_final
+      'reg_periksa' => htmlspecialchars_array($reg_periksa),
+      'noRawat' => htmlspecialchars_array(revertNoRawat($no_rawat)), 
+      'msg' => htmlspecialchars_array(json_encode($msg)),
+      'is_final' => htmlspecialchars_array($is_final)
     ]);
     exit();
   }
@@ -4466,6 +4547,13 @@ class Admin extends AdminModule
 
   public function postKirimDataCenter()
   {
+    if (!empty($_FILES['files']['tmp_name'])) {
+      $cekUpload = validateUploadedFile($_FILES['files'], ['jpg', 'jpeg', 'png', 'gif', 'pdf'], ['image/jpeg', 'image/png', 'image/gif', 'application/pdf'], 5 * 1024 * 1024);
+      if (isset($cekUpload['error'])) {
+        echo htmlspecialchars($cekUpload['error'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        exit();
+      }
+    }
     $nosep = $_POST['nosep'];
     $this->KirimKlaimIndividualKeDC($nosep);
     $cntr   = 0;
@@ -4492,7 +4580,8 @@ class Admin extends AdminModule
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_ENCODING => '',
             CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 0,
+            CURLOPT_TIMEOUT => 45,
+            CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
             CURLOPT_CUSTOMREQUEST => 'POST',
@@ -4501,13 +4590,14 @@ class Admin extends AdminModule
           ));
 
           $response = curl_exec($curl);
+          $curlError = curl_error($curl);
 
           curl_close($curl);
           $json = json_decode($response, true);
           if($json['status'] == 'Success') {
             echo '<br><img src="'.WEBAPPS_URL.'/berkasrawat/'.$json['msg'].'" width="150" />';
           } else {
-            echo 'Gagal menambahkan gambar';
+            echo 'Gagal menambahkan gambar' . ($curlError !== '' ? ' (Transport: ' . $curlError . ')' : '');
           }
 
       } else {
@@ -5034,21 +5124,34 @@ class Admin extends AdminModule
       }
   }
 
-  private function GroupingDRG($nomor_sep){	
+  public function postGroupingDRG()
+  {
+      $nomor_sep = $_POST['nomor_sep'];
+      $special_cmg = $_POST['special_cmg'] ?? '';
+      echo $this->GroupingDRG($nomor_sep, $special_cmg);
+      exit();
+  }
+
+  private function GroupingDRG($nomor_sep, $special_cmg = ''){	
+      $stage = ($special_cmg == '') ? "1" : "2";
       $request ='{
                       "metadata": {
                           "method":"grouper",
-                          "stage":"1",
+                          "stage":"'.$stage.'",
                           "grouper":"idrg"
                       },
                       "data": {
-                          "nomor_sep":"'.$nomor_sep.'"
+                          "nomor_sep":"'.$nomor_sep.'"';
+      if ($special_cmg != '') {
+          $request .= ', "special_cmg":"'.$special_cmg.'"';
+      }
+      $request .= '
                       }
                   }';
       $msg= $this->Request($request);
       $this->db('mlite_eklaim_logs')->save([
           'nomor_sep' => $nomor_sep,
-          'method' => "grouper_idrg", 
+          'method' => "grouper_idrg_stage_".$stage, 
           'request_data' => $request,
           'response_data' => json_encode($msg), 
           'created_at' => date('Y-m-d H:i:s'),
@@ -5262,6 +5365,36 @@ class Admin extends AdminModule
         ]);
     }    
     exit();    
+  }
+
+  public function postGetIdrCodesByCodes()
+  {
+    header('Content-Type: application/json');
+    $input = json_decode(file_get_contents('php://input'), true);
+    $codes = $input['codes'] ?? [];
+    
+    if (empty($codes)) { 
+        echo json_encode(['success' => true, 'data' => []]); 
+        exit(); 
+    }
+    
+    $placeholders = str_repeat('?,', count($codes) - 1) . '?';
+    $sql = "SELECT id, code, code2, description, `system`, validcode, accpdx, asterisk, im 
+            FROM mlite_idr_codes 
+            WHERE code IN ($placeholders) OR code2 IN ($placeholders)";
+    
+    // Duplicate codes for both IN clauses
+    $allParams = array_merge($codes, $codes);
+    
+    $stmt = $this->db()->pdo()->prepare($sql);
+    $stmt->execute($allParams);
+    $results = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+    
+    echo json_encode([
+        'success' => true, 
+        'data' => htmlspecialchars_array($results)
+    ]);
+    exit();
   }
 
   private function InacbgToDRG($nomor_sep,$diagnosainacbg,$procedureinacbg){	
@@ -5766,7 +5899,7 @@ class Admin extends AdminModule
       'filterUrl' => url([ADMIN, 'vedika', 'logseklaim']),
     ];
 
-    return $this->draw('logs.eklaim.html', ['logs' => $assign]);
+    return $this->draw('logs.eklaim.html', ['logs' => htmlspecialchars_array($assign)]);
   }
 
   public function getMliteEklaimLogs()
@@ -5872,21 +6005,28 @@ class Admin extends AdminModule
         $array[] = str_getcsv($line);
     }
 
-    foreach ($array as $data){   
-      $id = $data[0];
-      $code = $data[1];
-      $code2 = $data[2];
-      $description = $data[3];
-      $system = $data[4];
-      $validcode = $data[5];
-      $accpdx = $data[6];
-      $asterisk = $data[7];
-      $im = $data[8];
-      $value_query[] = "('".$id."','".$code."','".$code2."','".str_replace("'","\'",$description)."','".$system."','".$validcode."','".$accpdx."','".$asterisk."','".$im."')";
+    $value_query = [];
+    $pdo = $this->core->db()->pdo();
+    foreach ($array as $data){
+      if(!isset($data[8])) continue;
+      $id = $pdo->quote($data[0]);
+      $code = $pdo->quote($data[1]);
+      $code2 = $pdo->quote($data[2]);
+      $description = $pdo->quote($data[3]);
+      $system = $pdo->quote($data[4]);
+      $validcode = $pdo->quote($data[5]);
+      $accpdx = $pdo->quote($data[6]);
+      $asterisk = $pdo->quote($data[7]);
+      $im = $pdo->quote($data[8]);
+      $value_query[] = "($id,$code,$code2,$description,$system,$validcode,$accpdx,$asterisk,$im)";
+    }
+    if (empty($value_query)) {
+      echo '['.date('d-m-Y H:i:s').'][info] Tidak ada data untuk dimasukkan'."<br>";
+      exit();
     }
     $str = implode(",", $value_query);
     echo '['.date('d-m-Y H:i:s').'][info] Memasukkan data'."<br>";
-    $result = $this->core->db()->pdo()->exec("INSERT INTO mlite_idr_codes (id, code, code2, description, `system`, `validcode`, `accpdx`, `asterisk`, `im`) VALUES $str ON DUPLICATE KEY UPDATE id=VALUES(id)");
+    $result = $pdo->exec("REPLACE INTO mlite_idr_codes (id, code, code2, description, `system`, `validcode`, `accpdx`, `asterisk`, `im`) VALUES $str");
     if($result) {
       echo '['.date('d-m-Y H:i:s').'][info] Impor selesai'."<br>";
     } else {
@@ -5994,18 +6134,25 @@ class Admin extends AdminModule
         $array[] = str_getcsv($line);
     }
 
-    foreach ($array as $data){   
-      $id = $data[0];
-      $code = $data[1];
-      $code2 = $data[2];
-      $description = $data[3];
-      $system = $data[4];
-      $validcode = $data[5];
-      $value_query[] = "('".$id."','".$code."','".$code2."','".str_replace("'","\'",$description)."','".$system."','".$validcode."')";
+    $value_query = [];
+    $pdo = $this->core->db()->pdo();
+    foreach ($array as $data){
+      if(!isset($data[5])) continue;
+      $id = $pdo->quote($data[0]);
+      $code = $pdo->quote($data[1]);
+      $code2 = $pdo->quote($data[2]);
+      $description = $pdo->quote($data[3]);
+      $system = $pdo->quote($data[4]);
+      $validcode = $pdo->quote($data[5]);
+      $value_query[] = "($id,$code,$code2,$description,$system,$validcode)";
+    }
+    if (empty($value_query)) {
+      echo '['.date('d-m-Y H:i:s').'][info] Tidak ada data untuk dimasukkan'."<br>";
+      exit();
     }
     $str = implode(",", $value_query);
     echo '['.date('d-m-Y H:i:s').'][info] Memasukkan data'."<br>";
-    $result = $this->core->db()->pdo()->exec("INSERT INTO mlite_inacbg_codes (id, code, code2, description, `system`, `validcode`) VALUES $str ON DUPLICATE KEY UPDATE id=VALUES(id)");
+    $result = $pdo->exec("REPLACE INTO mlite_inacbg_codes (id, code, code2, description, `system`, `validcode`) VALUES $str");
     if($result) {
       echo '['.date('d-m-Y H:i:s').'][info] Impor selesai'."<br>";
     } else {

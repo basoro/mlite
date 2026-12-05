@@ -1,0 +1,142 @@
+<div class="row">
+    <div class="col-md-12">
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <h3 class="panel-title">Tampilan Admin
+                    <span class="label label-default pull-right">Aktif: {?=isset_or($active_dir)?}</span>
+                </h3>
+            </div>
+            <div class="panel-body">
+                {if: $license_ok}
+                <p>
+                    <span class="label label-success">Lisensi aktif</span>
+                    <code>{?=isset_or($license_id)?}</code>
+                    sampai {?=isset_or($license_exp)?}.
+                    Tema yang termasuk: {?=isset_or($license_modules)?}
+                </p>
+                {else}
+                <p>
+                    <span class="label label-danger">Lisensi belum aktif</span>
+                    Tema berbayar belum bisa dipakai. Masukkan token lisensi di
+                    <a href="{?=isset_or($url_general)?}">Pengaturan &rarr; Umum &rarr; Status Aplikasi</a>.
+                </p>
+                {/if}
+
+                {if: $locked}
+                <div class="alert alert-warning">
+                    Tema <code>{?=isset_or($requested_dir)?}</code> diminta lewat konfigurasi, tetapi
+                    belum termasuk lisensi Anda. Panel admin sementara memakai tema standar.
+                </div>
+                {/if}
+
+                <style>
+                    .theme-cards {
+                        display: flex;
+                        flex-wrap: wrap;
+                        margin: 0 -12px;
+                    }
+                    .theme-cards .theme-card {
+                        display: flex;
+                        width: 100%;
+                        padding: 0 12px;
+                        margin-bottom: 24px;
+                    }
+                    @media (min-width: 768px) {
+                        .theme-cards .theme-card { width: 50%; }
+                    }
+                    .theme-cards .panel {
+                        display: flex;
+                        flex-direction: column;
+                        width: 100%;
+                        margin-bottom: 0;
+                        overflow: hidden;
+                    }
+                    .theme-cards .panel-body {
+                        display: flex;
+                        flex-direction: column;
+                        flex: 1 1 auto;
+                    }
+                    .theme-preview {
+                        aspect-ratio: 16 / 10;
+                        overflow: hidden;
+                        border: 1px solid #e3e5e8;
+                        border-radius: 6px;
+                        background: #f4f5f7;
+                    }
+                    .theme-preview img {
+                        display: block;
+                        width: 100%;
+                        height: 100%;
+                        object-fit: cover;
+                        object-position: top left;
+                    }
+                    .theme-actions {
+                        margin-top: auto;
+                        padding-top: 12px;
+                        border-top: 1px solid #eceef1;
+                    }
+                </style>
+
+                <form method="post" action="{?=isset_or($url_save)?}">
+                    <div class="theme-cards">
+                        {loop: $layouts}
+                        <div class="theme-card">
+                            <div class="panel {if: $value.active}panel-primary{else}panel-default{/if}">
+                                <div class="panel-heading">
+                                    <h3 class="panel-title">
+                                        {?=isset_or($value.name)?}
+                                        <span class="label label-{if: $value.active}primary{else}default{/if} pull-right">{if: $value.active}Aktif{else}{?=isset_or($value.license_label)?}{/if}</span>
+                                    </h3>
+                                </div>
+                                <div class="panel-body">
+                                    <div class="theme-preview">
+                                        <img src="{?=isset_or($value.thumb_url)?}" alt="Pratinjau {?=isset_or($value.name)?}" loading="lazy">
+                                    </div>
+                                    <p class="text-muted small" style="margin-top:10px;">{?=isset_or($value.description)?}</p>
+                                    <p class="small" style="margin-bottom:0;">
+                                        Versi {?=isset_or($value.version)?}
+                                        {if: !empty($value.author)} &middot; {?=isset_or($value.author)?}{/if}
+                                    </p>
+                                    <div class="theme-actions">
+                                        <p>
+                                            {if: $value.free}
+                                            <span class="label label-success">Gratis</span>
+                                            {else}
+                                            {if: $value.owned}
+                                            <span class="label label-success">Termasuk lisensi</span>
+                                            {else}
+                                            <span class="label label-warning">Berbayar</span>
+                                            {/if}
+                                            {if: $value.price != ''}
+                                            <br><strong>{?=isset_or($value.price)?}</strong>
+                                            <br><span class="text-muted">{?=isset_or($value.price_yearly)?}</span>
+                                            {if: $value.price_note != ''}<br><span class="label label-success">{?=isset_or($value.price_note)?}</span>{/if}
+                                            {/if}
+                                            {/if}
+                                        </p>
+                                        <label style="font-weight:normal;margin-bottom:0;">
+                                            <input type="radio" name="layout" value="{?=isset_or($value.dir)?}"
+                                                {if: $value.active}checked{/if}
+                                                {if: !$value.owned}disabled{/if}>
+                                            Pakai tampilan ini
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {/loop}
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Simpan tampilan</button>
+                </form>
+
+                <p class="help-block" style="margin-top:15px;">
+                    Tema berbayar dipasang dari <a href="{?=url([ADMIN, 'settings', 'toko'])?}">Pengaturan &rarr; Toko</a>
+                    setelah lisensi aktif. Bila lisensi berakhir, panel admin otomatis kembali ke tema
+                    standar tanpa menghentikan aplikasi. Pilihan di sini disimpan di database,
+                    jadi tidak perlu menyunting <code>.env</code>.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>

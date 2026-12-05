@@ -1,8 +1,8 @@
-# Plugin UTD
+### Plugin UTD
 
 Dokumentasi singkat penggunaan modul **UTD** (Unit Transfusi Darah) di mLITE untuk pengelolaan pendonor, data donor, stok darah, dan komponen darah.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **UTD**.
@@ -13,7 +13,7 @@ Dokumentasi singkat penggunaan modul **UTD** (Unit Transfusi Darah) di mLITE unt
   - Stok Darah
   - Komponen Darah
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Data Pendonor**
    - Buka submenu **Data Pendonor**.
@@ -35,7 +35,7 @@ Dokumentasi singkat penggunaan modul **UTD** (Unit Transfusi Darah) di mLITE unt
    - Tambahkan kantong darah dengan mengisi nomor kantong, pilih komponen darah, golongan darah, tanggal ambil, dan tanggal kedaluwarsa.
    - Gunakan **Update** untuk memperbarui status kantong yang sudah dipakai atau **Hapus** untuk menghapus.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Komponen Darah**
    - Buka submenu **Komponen Darah**.
@@ -47,7 +47,7 @@ Dokumentasi singkat penggunaan modul **UTD** (Unit Transfusi Darah) di mLITE unt
    - Pada form Data Pendonor, tersedia pencarian live (AJAX) untuk propinsi, kabupaten, kecamatan, dan kelurahan.
    - Jika wilayah belum ada di database, sistem akan menambahkannya secara otomatis saat menyimpan data pendonor.
 
-## Catatan
+#### Catatan
 
 - Nomor pendonor dibuat otomatis oleh sistem dengan format `UTD` + 6 digit urut; tidak perlu diisi manual.
 - Cetak daftar pendonor menggunakan tombol **Cetak** di halaman Data Pendonor; data yang dicetak difilter berdasarkan kata kunci pencarian.

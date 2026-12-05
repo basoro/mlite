@@ -87,7 +87,21 @@ $("#form").on("click", "#simpan", function(event){
       kd_pj: kd_pj,
       stts_daftar: stts_daftar
     } ,function(data) {
-      $("#display").show().load(baseURL + '/radiologi/display?t=' + mlite.token);
+      var res = data;
+      try { if (typeof res === 'string') res = JSON.parse(res); } catch(e) { res = {}; }
+      if (res && (res.status == 'success' || res.status == 'error')) {
+        var audio = new Audio('{?=url()?}/assets/sound/' + res.status + '.mp3');
+        audio.play();
+      }
+      if(typeof ws != 'undefined' && typeof ws.readyState != 'undefined' && ws.readyState == 1){
+        let payload = {
+            'action' : 'simpan',
+            'modul' : 'radiologi'
+        }
+        ws.send(JSON.stringify(payload));
+      } else {
+        $("#display").show().load(baseURL + '/radiologi/display?t=' + mlite.token);
+      }
       //bersih();
       $("#status_pendaftaran").hide();
       $.post(baseURL + '/radiologi/cekwaktu?t=' + mlite.token, {
@@ -135,6 +149,66 @@ $("#rincian").on("click",".nota_lab", function(event){
   window.open(baseURL + '/radiologi/cetakpermintaan?no_rawat=' + no_rawat + '&status=' + status + '&t=' + mlite.token);
 });
 
+$("#rincian").on("keyup", ".parsial_amount_rad", function(event){
+  event.preventDefault();
+  var v = (this.value || '').replace(/[^0-9]/g, '');
+  this.value = v.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+});
+
+$("#rincian").on("click", ".bayar_parsial_rad", function(event){
+  var baseURL = mlite.url + '/' + mlite.admin;
+  event.preventDefault();
+  var no_rawat = $('input:text[name=no_rawat]').val();
+  var status = $('input:text[name=status]').val();
+  var kd_jenis_prw = $(this).attr("data-kd_jenis_prw");
+  var tgl_periksa = $(this).attr("data-tgl_periksa");
+  var jam = $(this).attr("data-jam");
+  var metode = $('#parsial_metode_rad').val() || 'Tunai';
+  var jumlah_bayar = $(this).closest('.input-group').find('.parsial_amount_rad').val();
+  jumlah_bayar = (jumlah_bayar || '0').replace(/[^0-9]/g,'');
+  if (Number(jumlah_bayar) <= 0) {
+    alert('Jumlah bayar wajib diisi.');
+    return;
+  }
+
+  bootbox.confirm("Simpan pembayaran parsial untuk tindakan radiologi ini?", function(result){
+    if (result) {
+      var url = baseURL + '/radiologi/bayarparsial?t=' + mlite.token;
+      $.post(url, {
+        no_rawat: no_rawat,
+        kd_jenis_prw: kd_jenis_prw,
+        tgl_periksa: tgl_periksa,
+        jam: jam,
+        status: status,
+        metode: metode,
+        jumlah_bayar: jumlah_bayar
+      }, function(data) {
+        var response = {};
+        try { response = (typeof data === 'string') ? JSON.parse(data) : data; } catch(e) { response = data; }
+        if (response && (response.status === 'success' || response.status === 'error')) {
+          var audio = new Audio('{?=url()?}/assets/sound/' + response.status + '.mp3');
+          audio.play();
+        }
+        if (response && response.status === 'error') {
+          alert(response.message || 'Gagal menyimpan pembayaran parsial.');
+          return;
+        }
+        if (response && response.pembayaran_id) {
+          window.open(baseURL + '/radiologi/notaparsial?show=kecil&pembayaran_id=' + response.pembayaran_id + '&t=' + mlite.token);
+        }
+        var refreshUrl = baseURL + '/radiologi/rincian?t=' + mlite.token;
+        $.post(refreshUrl, {no_rawat : no_rawat, status: status}, function(html) {
+          $("#rincian").html(html).show();
+        });
+        $('#notif').html("<div class=\"alert alert-success alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
+          (response && response.message ? response.message : "Pembayaran parsial berhasil disimpan.")+
+          "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+          "</div>").show();
+      });
+    }
+  });
+});
+
 $("#display").on("click",".riwayat_perawatan", function(event){
   var baseURL = mlite.url + '/' + mlite.admin;
   event.preventDefault();
@@ -177,12 +251,43 @@ $("#form").on("click","#hapus", function(event){
       $.post(url, {
         no_rawat: no_rawat
       } ,function(data) {
-        // sembunyikan form, tampilkan data yang sudah di perbaharui, tampilkan notif
-        $("#display").load(baseURL + '/radiologi/display?t=' + mlite.token);
+
+        // server mengirim HTML alert ketika penghapusan gagal (status tetap 200)
+        if (typeof data === 'string' && data.indexOf('alert-danger') !== -1) {
+          $('#notif').html(data).show();
+          return;
+        }
+        var res = data;
+        try { if (typeof res === 'string') res = JSON.parse(res); } catch(e) { res = {}; }
+        if (res && (res.status == 'success' || res.status == 'error')) {
+          var audio = new Audio('{?=url()?}/assets/sound/' + res.status + '.mp3');
+          audio.play();
+        }
+        if(typeof ws != 'undefined' && typeof ws.readyState != 'undefined' && ws.readyState == 1){
+          let payload = {
+              'action' : 'simpan',
+              'modul' : 'radiologi'
+          }
+          ws.send(JSON.stringify(payload));
+        } else {
+          // sembunyikan form, tampilkan data yang sudah di perbaharui, tampilkan notif
+          $("#display").load(baseURL + '/radiologi/display?t=' + mlite.token);
+        }
         bersih();
         $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
         "Data pasien telah dihapus!"+
         "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        "</div>").show();
+      }).fail(function(xhr) {
+        // permintaan ditolak server (mis. CSRF 403) atau error jaringan
+        var pesan = 'Data pasien gagal dihapus!';
+        try {
+          var res = JSON.parse(xhr.responseText);
+          if (res && res.message) { pesan = res.message; }
+        } catch (e) {}
+        $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
+        "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        $("<div>").text(pesan).html()+
         "</div>").show();
       });
     }
@@ -546,6 +651,19 @@ $("#rincian").on("click",".hasil_radiologi", function(event){
             jam_periksa: jam_periksa,
             hasil: hasil
           } ,function(data) {
+            var res = data;
+            try { if (typeof res === 'string') res = JSON.parse(res); } catch(e) { res = {}; }
+            if (res && (res.status == 'success' || res.status == 'error')) {
+              var audio = new Audio('{?=url()?}/assets/sound/' + res.status + '.mp3');
+              audio.play();
+            }
+            if(typeof ws != 'undefined' && typeof ws.readyState != 'undefined' && ws.readyState == 1){
+              let payload = {
+                  'action' : 'simpan',
+                  'modul' : 'radiologi'
+              }
+              ws.send(JSON.stringify(payload));
+            }
             // sembunyikan form, tampilkan data yang sudah di perbaharui, tampilkan notif
             //$("#display").load(baseURL + '/rawat_inap/display?t=' + mlite.token);
             var url = baseURL + '/radiologi/rincian?t=' + mlite.token;
@@ -758,6 +876,12 @@ $("#rincian").on("click",".hapus_radiologi", function(event){
         jam_rawat: jam_rawat,
         provider: provider
       } ,function(data) {
+
+        // server mengirim HTML alert ketika penghapusan gagal (status tetap 200)
+        if (typeof data === 'string' && data.indexOf('alert-danger') !== -1) {
+          $('#notif').html(data).show();
+          return;
+        }
         var url = baseURL + '/radiologi/rincian?t=' + mlite.token;
         $.post(url, {no_rawat : no_rawat, status : status
         }, function(data) {
@@ -767,6 +891,17 @@ $("#rincian").on("click",".hapus_radiologi", function(event){
         $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
         "Data rincian radiologi telah dihapus!"+
         "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        "</div>").show();
+      }).fail(function(xhr) {
+        // permintaan ditolak server (mis. CSRF 403) atau error jaringan
+        var pesan = 'Data rincian radiologi gagal dihapus!';
+        try {
+          var res = JSON.parse(xhr.responseText);
+          if (res && res.message) { pesan = res.message; }
+        } catch (e) {}
+        $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
+        "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        $("<div>").text(pesan).html()+
         "</div>").show();
       });
     }
@@ -793,6 +928,12 @@ $("#rincian").on("click",".hapus_hasil_radiologi", function(event){
         tgl_perawatan: tgl_perawatan,
         jam_rawat: jam_rawat
       } ,function(data) {
+
+        // server mengirim HTML alert ketika penghapusan gagal (status tetap 200)
+        if (typeof data === 'string' && data.indexOf('alert-danger') !== -1) {
+          $('#notif').html(data).show();
+          return;
+        }
         var url = baseURL + '/radiologi/rincian?t=' + mlite.token;
         $.post(url, {no_rawat : no_rawat, status : status
         }, function(data) {
@@ -802,6 +943,17 @@ $("#rincian").on("click",".hapus_hasil_radiologi", function(event){
         $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
         "Data rincian hasil radiologi telah dihapus!"+
         "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        "</div>").show();
+      }).fail(function(xhr) {
+        // permintaan ditolak server (mis. CSRF 403) atau error jaringan
+        var pesan = 'Data rincian hasil radiologi gagal dihapus!';
+        try {
+          var res = JSON.parse(xhr.responseText);
+          if (res && res.message) { pesan = res.message; }
+        } catch (e) {}
+        $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
+        "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        $("<div>").text(pesan).html()+
         "</div>").show();
       });
     }
@@ -899,10 +1051,22 @@ $("#form_rincian").on("click","#jam_reg", function(event){
     var URL_WEBSOCKET = "wss://<?php echo $_SERVER['HTTP_HOST'] ?>:3892";
   {/if}
 
-  var ws = new WebSocket(URL_WEBSOCKET);
+  var ws;
   var baseURL = mlite.url + '/' + mlite.admin;
-  
-  ws.onmessage = function(response){
+
+  function koneksiWebsocket() {
+    ws = new WebSocket(URL_WEBSOCKET);
+    ws.onmessage = ws_onmessage;
+
+    ws.onclose = function(){
+      // Jika terputus dari websocket server, maka mencoba terhubung kembali
+      // tiap 5 detik; onmessage dan onclose ikut terpasang ulang pada
+      // koneksi yang baru sehingga update tetap berjalan setelah reconnect.
+      setTimeout(koneksiWebsocket, 5000);
+    };
+  }
+
+  var ws_onmessage = function(response){
     try{
       output = JSON.parse(response.data);
       if(output['action'] == 'simpan'){
@@ -911,7 +1075,7 @@ $("#form_rincian").on("click","#jam_reg", function(event){
         }
       }
       if(output['action'] == 'permintaan_radiologi'){
-        if(output['modul'] == 'dokter_ralan'){
+        if(output['modul'] == 'dokter_ralan' || output['modul'] == 'dokter_ranap'){
           var audio = new Audio('{?=url()?}/assets/sound/alarm.mp3');
           audio.play();    
         }
@@ -922,18 +1086,27 @@ $("#form_rincian").on("click","#jam_reg", function(event){
   }
   
   
-  ws.onclose = function(){
-    // Jika terputus dari websocket server, maka mencoba terhubung kembali.
-    var interval_reconnect_ws = setInterval(function(){
-      if(ws.readyState != 0){
-        if(ws.readyState == 1){ // readyState = 1 (Open) , berarti sudah terhubung dengan websocket. Maka gak perlu interval lagi.
-          clearInterval(interval_reconnect_ws);
-        }else{
-          ws = new WebSocket(URL_WEBSOCKET);	
-        }
-      }
-      
-    },5000);
-  }   
+  koneksiWebsocket();
 
+{/if}
+
+// Buka data pasien otomatis bila halaman dibuka dengan ?no_rawat=... (mis. tautan dari modul lain).
+{if: $this->core->checkPermission($this->core->getUserInfo('username'), 'can_update', 'radiologi') == true}
+$(function () {
+  var $manage = $('#manage');
+  var noRawat = $manage.data('auto-no-rawat');
+
+  if (!noRawat) {
+    return;
+  }
+
+  var baseURL = mlite.url + '/' + mlite.admin;
+
+  $.post(baseURL + '/radiologi/form?t=' + mlite.token, {no_rawat: noRawat}, function (data) {
+    $('#form').html(data).show();
+    $.post(baseURL + '/radiologi/statusdaftar?t=' + mlite.token, {no_rawat: noRawat}, function (status) {
+      $('#stts_daftar').html(status).show();
+    });
+  });
+});
 {/if}

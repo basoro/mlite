@@ -62,7 +62,22 @@ class Settings
             throw new \Exception('Value cannot be empty');
         }
 
-        if ($this->core->db('mlite_settings')->where('module', $module)->where('field', $field)->save(['value' => $value])) {
+        // save() hanya meng-update baris yang sudah ada. Tanpa cabang insert,
+        // token lisensi (dan setting baru lain) dilaporkan tersimpan padahal
+        // tidak pernah masuk ke database.
+        $exists = $this->core->db('mlite_settings')->where('module', $module)->where('field', $field)->oneArray();
+
+        if ($exists) {
+            $saved = $this->core->db('mlite_settings')->where('module', $module)->where('field', $field)->save(['value' => $value]);
+        } else {
+            $saved = $this->core->db('mlite_settings')->save([
+                'module' => $module,
+                'field' => $field,
+                'value' => $value
+            ]);
+        }
+
+        if ($saved) {
             $this->cache[$module][$field] = $value;
             return true;
         }

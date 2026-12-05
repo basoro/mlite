@@ -212,6 +212,19 @@ $("#form_soap").on("click", "#simpan_soap", function(event){
     evaluasi : evaluasi,
     spo2 : spo2
     }, function(data) {
+      var res = data;
+      try { if (typeof res === 'string') res = JSON.parse(res); } catch(e) { res = {}; }
+      if (res && (res.status == 'success' || res.status == 'error')) {
+        var audio = new Audio('{?=url()?}/assets/sound/' + res.status + '.mp3');
+        audio.play();
+      }
+      if(typeof ws != 'undefined' && typeof ws.readyState != 'undefined' && ws.readyState == 1){
+        let payload = {
+            'action' : 'simpan',
+            'modul' : 'dokter_ranap'
+        }
+        ws.send(JSON.stringify(payload));
+      }
       // tampilkan data
       $("#display").hide();
       var url = baseURL + '/dokter_ranap/soap?t=' + mlite.token;
@@ -318,6 +331,25 @@ $("#soap").on("click",".hapus_soap", function(event){
         tgl_perawatan: tgl_perawatan,
         jam_rawat: jam_rawat
       } ,function(data) {
+
+        // server mengirim HTML alert ketika penghapusan gagal (status tetap 200)
+        if (typeof data === 'string' && data.indexOf('alert-danger') !== -1) {
+          $('#notif').html(data).show();
+          return;
+        }
+        var res = data;
+        try { if (typeof res === 'string') res = JSON.parse(res); } catch(e) { res = {}; }
+        if (res && (res.status == 'success' || res.status == 'error')) {
+          var audio = new Audio('{?=url()?}/assets/sound/' + res.status + '.mp3');
+          audio.play();
+        }
+        if(typeof ws != 'undefined' && typeof ws.readyState != 'undefined' && ws.readyState == 1){
+          let payload = {
+              'action' : 'simpan',
+              'modul' : 'dokter_ranap'
+          }
+          ws.send(JSON.stringify(payload));
+        }
         var url = baseURL + '/dokter_ranap/soap?t=' + mlite.token;
         $.post(url, {no_rawat : no_rawat,
         }, function(data) {
@@ -351,6 +383,17 @@ $("#soap").on("click",".hapus_soap", function(event){
         $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
         "Data rincian riwayat telah dihapus!"+
         "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        "</div>").show();
+      }).fail(function(xhr) {
+        // permintaan ditolak server (mis. CSRF 403) atau error jaringan
+        var pesan = 'Data rincian riwayat gagal dihapus!';
+        try {
+          var res = JSON.parse(xhr.responseText);
+          if (res && res.message) { pesan = res.message; }
+        } catch (e) {}
+        $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
+        "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        $("<div>").text(pesan).html()+
         "</div>").show();
       });
     }
@@ -777,6 +820,40 @@ $("#form_rincian").on("click", "#simpan_rincian", function(event){
   informasi_tambahan : informasi_tambahan,
   diagnosa_klinis      : diagnosa_klinis
   }, function(data) {
+    // server mengirim HTML alert ketika penyimpanan gagal (status tetap 200)
+    if (typeof data === 'string' && data.indexOf('alert-danger') !== -1) {
+      $('#notif').html(data).show();
+      return;
+    }
+    var res = data;
+    try { if (typeof res === 'string') res = JSON.parse(res); } catch(e) { res = {}; }
+    if (res && (res.status == 'success' || res.status == 'error')) {
+      var audio = new Audio('{?=url()?}/assets/sound/' + res.status + '.mp3');
+      audio.play();
+    }
+    if(typeof ws != 'undefined' && typeof ws.readyState != 'undefined' && ws.readyState == 1){
+      if(kat == 'obat' || kat == 'racikan') {
+        let payload = {
+            'action' : 'permintaan_resep',
+            'modul' : 'dokter_ranap'
+        }
+        ws.send(JSON.stringify(payload));
+      }
+      if(kat == 'laboratorium') {
+        let payload = {
+            'action' : 'permintaan_laboratorium',
+            'modul' : 'dokter_ranap'
+        }
+        ws.send(JSON.stringify(payload));
+      }
+      if(kat == 'radiologi') {
+        let payload = {
+            'action' : 'permintaan_radiologi',
+            'modul' : 'dokter_ranap'
+        }
+        ws.send(JSON.stringify(payload));
+      }
+    }
     // tampilkan data
     $("#display").hide();
     var url = baseURL + '/dokter_ranap/rincian?t=' + mlite.token;
@@ -807,9 +884,21 @@ $("#form_rincian").on("click", "#simpan_rincian", function(event){
     $('input:text[name=kandungan]').val("");
     $('.row_racikan').remove();
     $('input:text[name=jam_rawat]').last().val("");
-    $('#notif').html("<div class=\"alert alert-success alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
+    // peringatan master obat (mis. kapasitas 0) dari server menggantikan notif sukses
+    $('#notif').html((typeof data === 'string' && data.indexOf('alert-warning') !== -1) ? data : "<div class=\"alert alert-success alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
     "Data pasien telah disimpan!"+
     "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+    "</div>").show();
+  }).fail(function(xhr) {
+    // permintaan ditolak server (mis. CSRF 403) atau error jaringan
+    var pesan = 'Data rincian gagal disimpan!';
+    try {
+      var res = JSON.parse(xhr.responseText);
+      if (res && res.message) { pesan = res.message; }
+    } catch (e) {}
+    $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
+    "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+    $("<div>").text(pesan).html()+
     "</div>").show();
   });
 });
@@ -837,6 +926,12 @@ $("#rincian").on("click",".hapus_detail", function(event){
         jam_rawat: jam_rawat,
         provider: provider
       } ,function(data) {
+
+        // server mengirim HTML alert ketika penghapusan gagal (status tetap 200)
+        if (typeof data === 'string' && data.indexOf('alert-danger') !== -1) {
+          $('#notif').html(data).show();
+          return;
+        }
         var url = baseURL + '/dokter_ranap/rincian?t=' + mlite.token;
         $.post(url, {no_rawat : no_rawat,
         }, function(data) {
@@ -844,8 +939,19 @@ $("#rincian").on("click",".hapus_detail", function(event){
           $("#rincian").html(data).show();
         });
         $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
-        "Data rincian rawat jalan telah dihapus!"+
+        "Data rincian rawat inap telah dihapus!"+
         "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        "</div>").show();
+      }).fail(function(xhr) {
+        // permintaan ditolak server (mis. CSRF 403) atau error jaringan
+        var pesan = 'Data rincian rawat inap gagal dihapus!';
+        try {
+          var res = JSON.parse(xhr.responseText);
+          if (res && res.message) { pesan = res.message; }
+        } catch (e) {}
+        $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
+        "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        $("<div>").text(pesan).html()+
         "</div>").show();
       });
     }
@@ -869,6 +975,12 @@ $("#rincian").on("click",".hapus_permintaan_lab", function(event){
         noorder: noorder,
         no_rawat: no_rawat
       } ,function(data) {
+
+        // server mengirim HTML alert ketika penghapusan gagal (status tetap 200)
+        if (typeof data === 'string' && data.indexOf('alert-danger') !== -1) {
+          $('#notif').html(data).show();
+          return;
+        }
         var url = baseURL + '/dokter_ranap/rincian?t=' + mlite.token;
         $.post(url, {no_rawat : no_rawat,
         }, function(data) {
@@ -876,8 +988,19 @@ $("#rincian").on("click",".hapus_permintaan_lab", function(event){
           $("#rincian").html(data).show();
         });
         $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
-        "Data rincian rawat jalan telah dihapus!"+
+        "Permintaan laboratorium telah dihapus!"+
         "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        "</div>").show();
+      }).fail(function(xhr) {
+        // permintaan ditolak server (mis. CSRF 403) atau error jaringan
+        var pesan = 'Permintaan laboratorium gagal dihapus!';
+        try {
+          var res = JSON.parse(xhr.responseText);
+          if (res && res.message) { pesan = res.message; }
+        } catch (e) {}
+        $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
+        "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        $("<div>").text(pesan).html()+
         "</div>").show();
       });
     }
@@ -903,6 +1026,12 @@ $("#rincian").on("click",".hapus_permintaan_rad", function(event){
         no_rawat: no_rawat,
         dokter_perujuk: dokter_perujuk
       } ,function(data) {
+
+        // server mengirim HTML alert ketika penghapusan gagal (status tetap 200)
+        if (typeof data === 'string' && data.indexOf('alert-danger') !== -1) {
+          $('#notif').html(data).show();
+          return;
+        }
         var url = baseURL + '/dokter_ranap/rincian?t=' + mlite.token;
         $.post(url, {no_rawat : no_rawat,
         }, function(data) {
@@ -910,8 +1039,19 @@ $("#rincian").on("click",".hapus_permintaan_rad", function(event){
           $("#rincian").html(data).show();
         });
         $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
-        "Data rincian rawat jalan telah dihapus!"+
+        "Permintaan radiologi telah dihapus!"+
         "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        "</div>").show();
+      }).fail(function(xhr) {
+        // permintaan ditolak server (mis. CSRF 403) atau error jaringan
+        var pesan = 'Permintaan radiologi gagal dihapus!';
+        try {
+          var res = JSON.parse(xhr.responseText);
+          if (res && res.message) { pesan = res.message; }
+        } catch (e) {}
+        $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
+        "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        $("<div>").text(pesan).html()+
         "</div>").show();
       });
     }
@@ -940,6 +1080,12 @@ $("#rincian").on("click",".hapus_resep_obat", function(event){
         tgl_peresepan: tgl_peresepan,
         jam_peresepan: jam_peresepan
       } ,function(data) {
+
+        // server mengirim HTML alert ketika penghapusan gagal (status tetap 200)
+        if (typeof data === 'string' && data.indexOf('alert-danger') !== -1) {
+          $('#notif').html(data).show();
+          return;
+        }
         var url = baseURL + '/dokter_ranap/rincian?t=' + mlite.token;
         $.post(url, {no_rawat : no_rawat,
         }, function(data) {
@@ -947,8 +1093,19 @@ $("#rincian").on("click",".hapus_resep_obat", function(event){
           $("#rincian").html(data).show();
         });
         $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
-        "Data rincian rawat jalan telah dihapus!"+
+        "e-Resep telah dihapus!"+
         "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        "</div>").show();
+      }).fail(function(xhr) {
+        // permintaan ditolak server (mis. CSRF 403) atau error jaringan
+        var pesan = 'e-Resep gagal dihapus!';
+        try {
+          var res = JSON.parse(xhr.responseText);
+          if (res && res.message) { pesan = res.message; }
+        } catch (e) {}
+        $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
+        "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        $("<div>").text(pesan).html()+
         "</div>").show();
       });
     }
@@ -974,6 +1131,12 @@ $("#rincian").on("click",".hapus_resep_dokter", function(event){
         no_rawat: no_rawat,
         kd_jenis_prw: kd_jenis_prw
       } ,function(data) {
+
+        // server mengirim HTML alert ketika penghapusan gagal (status tetap 200)
+        if (typeof data === 'string' && data.indexOf('alert-danger') !== -1) {
+          $('#notif').html(data).show();
+          return;
+        }
         var url = baseURL + '/dokter_ranap/rincian?t=' + mlite.token;
         $.post(url, {no_rawat : no_rawat,
         }, function(data) {
@@ -981,8 +1144,19 @@ $("#rincian").on("click",".hapus_resep_dokter", function(event){
           $("#rincian").html(data).show();
         });
         $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
-        "Data rincian rawat jalan telah dihapus!"+
+        "Obat pada e-Resep telah dihapus!"+
         "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        "</div>").show();
+      }).fail(function(xhr) {
+        // permintaan ditolak server (mis. CSRF 403) atau error jaringan
+        var pesan = 'Obat pada e-Resep gagal dihapus!';
+        try {
+          var res = JSON.parse(xhr.responseText);
+          if (res && res.message) { pesan = res.message; }
+        } catch (e) {}
+        $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
+        "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        $("<div>").text(pesan).html()+
         "</div>").show();
       });
     }
@@ -1661,3 +1835,72 @@ function createVitalSignsChart(chartData) {
 function updateVitalSignsChart() {
   loadVitalSignsChart();
 }
+
+{if: $mlite.websocket == 'ya'}
+
+  {if: $mlite.websocket_proxy != ''}
+    var URL_WEBSOCKET = "{$mlite.websocket_proxy}";
+  {else}
+    var URL_WEBSOCKET = "wss://<?php echo $_SERVER['HTTP_HOST'] ?>:3892";
+  {/if}
+
+  var ws;
+  var baseURL = mlite.url + '/' + mlite.admin;
+
+  function koneksiWebsocket() {
+    ws = new WebSocket(URL_WEBSOCKET);
+    ws.onmessage = ws_onmessage;
+
+    ws.onclose = function(){
+      // Jika terputus dari websocket server, maka mencoba terhubung kembali
+      // tiap 5 detik; onmessage dan onclose ikut terpasang ulang pada
+      // koneksi yang baru sehingga update tetap berjalan setelah reconnect.
+      setTimeout(koneksiWebsocket, 5000);
+    };
+  }
+
+  var ws_onmessage = function(response){
+    try{
+      var output = JSON.parse(response.data);
+      if(output['action'] == 'simpan'){
+        if(output['modul'] == 'dokter_ranap'){
+          $("#dokter_ranap #display").show().load(baseURL + '/dokter_ranap/display?t=' + mlite.token);
+        }
+      }
+    }catch(e){
+      // console.log(e);
+    }
+  };
+
+  koneksiWebsocket();
+
+{/if}
+
+// Buka SOAP pasien otomatis bila halaman dibuka dengan ?no_rawat=... (mis. tautan dari modul lain).
+{if: $this->core->checkPermission($this->core->getUserInfo('username'), 'can_update', 'dokter_ranap') == true}
+$(function () {
+  var $manage = $('#manage');
+  var noRawat = $manage.data('auto-no-rawat');
+
+  if (!noRawat) {
+    return;
+  }
+
+  $('input:text[name=no_rawat]').val(noRawat);
+  $('input:text[name=no_rkm_medis]').val($manage.data('auto-no-rkm-medis'));
+  $('input:text[name=nm_pasien]').val($manage.data('auto-nm-pasien'));
+  $('input:text[name=umur]').val($manage.data('auto-umur'));
+  $('input:text[name=tgl_registrasi]').val($manage.data('auto-tgl-registrasi'));
+  $('#display').hide();
+
+  var baseURL = mlite.url + '/' + mlite.admin;
+
+  $.post(baseURL + '/dokter_ranap/soap?t=' + mlite.token, {no_rawat: noRawat}, function (data) {
+    $('#form_rincian').hide();
+    $('#form').hide();
+    $('#notif').hide();
+    $('#form_soap').show();
+    $('#soap').html(data).show();
+  });
+});
+{/if}

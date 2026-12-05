@@ -3,8 +3,11 @@
 namespace Plugins\Settings;
 
 use Systems\AdminModule;
+use Systems\Lib\AdminTheme;
 use Systems\Lib\License;
 use Systems\Lib\HttpRequest;
+use Systems\Lib\ModulePackage;
+use Systems\Lib\Updater;
 
 use ZipArchive;
 use RecursiveIteratorIterator;
@@ -23,6 +26,8 @@ class Admin extends AdminModule
         return [
             'Pengaturan'          => 'manage',
             'Umum'          => 'general',
+            'Toko' => 'toko',
+            'Tampilan Admin' => 'tampilan',
             'Tema' => 'theme',
             'Pembaruan'          => 'updates',
             'Backup & Restore'   => 'backuprestore',
@@ -33,6 +38,8 @@ class Admin extends AdminModule
     {
       $sub_modules = [
         ['name' => 'Pengaturan Umum', 'url' => url([ADMIN, 'settings', 'general']), 'icon' => 'wrench', 'desc' => 'Pengaturan umum mLITE'],
+        ['name' => 'Toko Modul & Tema', 'url' => url([ADMIN, 'settings', 'toko']), 'icon' => 'shopping-cart', 'desc' => 'Modul dan tema berbayar: harga, status, dan pemasangan'],
+        ['name' => 'Tampilan Admin', 'url' => url([ADMIN, 'settings', 'tampilan']), 'icon' => 'desktop', 'desc' => 'Pilih layout panel admin, termasuk tema berbayar'],
         ['name' => 'Tema Publik', 'url' => url([ADMIN, 'settings', 'theme']), 'icon' => 'cubes', 'desc' => 'Pengaturan tema tampilan publik'],
         ['name' => 'Pembaruan Sistem', 'url' => url([ADMIN, 'settings', 'updates']), 'icon' => 'cubes', 'desc' => 'Pembaruan sistem'],
         ['name' => 'Backup & Restore', 'url' => url([ADMIN, 'settings', 'backuprestore']), 'icon' => 'database', 'desc' => 'Backup dan restore database'],
@@ -87,6 +94,9 @@ class Admin extends AdminModule
                 break;
             case License::REGISTERED:
                 $settings['license']['name'] = 'Terdaftar';
+                break;
+            case License::EXPIRED:
+                $settings['license']['name'] = 'Kedaluwarsa';
                 break;
             default:
                 $settings['license']['name'] = 'Tidak Valid';
@@ -239,19 +249,60 @@ class Admin extends AdminModule
     public function anyLicense()
     {
         if (isset($_POST['license-key'])) {
-            $licenseKey = $_POST['license-key'];
+            $licenseKey = trim((string) $_POST['license-key']);
 
             $verify = License::verify($licenseKey);
             if ($verify != License::REGISTERED) {
-                $this->notify('failure', 'Kode validasi penggunaan tidak sesuai.');
+                $this->notify('failure', $this->_licenseFailureMessage($licenseKey));
             } else {
-                $this->notify('success', 'Kode validasi penggunaan berhasil diterima.');
+                // Simpan token agar gating modul berbayar langsung berlaku.
+                $this->settings('settings', 'license', $licenseKey);
+                $this->notify('success', 'Lisensi berhasil disimpan.');
             }
         } elseif (isset($_GET['downgrade'])) {
             $this->db('mlite_settings')->where('module', 'settings')->where('field', 'license')->save(['value' => '']);
         }
 
         redirect(url([ADMIN,'settings','general']));
+    }
+
+    /**
+     * Pesan kegagalan aktivasi yang menyebut penyebabnya, bukan sekadar
+     * "token tidak valid". Tanpa ini, token yang ditolak karena kunci publik
+     * berbeda terlihat sama dengan token yang salah ketik.
+     */
+    private function _licenseFailureMessage($licenseKey)
+    {
+        $reason = License::diagnose($licenseKey);
+        $parsed = License::isToken($licenseKey) ? License::parseToken($licenseKey) : false;
+        $host = isset($_SERVER['HTTP_HOST']) ? (string) $_SERVER['HTTP_HOST'] : '';
+
+        switch ($reason) {
+            case 'public_key':
+                return 'Kunci publik lisensi (LICENSE_PUBLIC_KEY) belum diisi di .env, sehingga token MLITE1 tidak bisa diperiksa. Isi dengan hasil <code>php tools/license.php pubkey</code> dari server lisensi.';
+
+            case 'format':
+                return 'Format token tidak dikenali. Token harus berbentuk MLITE1.&lt;payload&gt;.&lt;signature&gt; tanpa spasi atau baris tambahan.';
+
+            case 'signature':
+                return 'Token tidak cocok dengan kunci publik instalasi ini. Pastikan token diterbitkan oleh server lisensi yang kunci publiknya dipasang di LICENSE_PUBLIC_KEY (bukan kunci dari instalasi/server lain).';
+
+            case 'expired':
+                $exp = is_array($parsed) && isset($parsed['payload']['exp']) ? (int) $parsed['payload']['exp'] : 0;
+
+                return 'Token sudah kedaluwarsa' . ($exp > 0 ? ' pada ' . date('d-m-Y H:i', $exp) : '') . '. Minta perpanjangan ke penyedia lisensi.';
+
+            case 'domain':
+                $bound = is_array($parsed) && isset($parsed['payload']['domain']) ? (string) $parsed['payload']['domain'] : '';
+
+                return 'Token terikat domain <code>' . htmlspecialchars($bound, ENT_QUOTES, 'UTF-8') . '</code>, sedangkan aplikasi diakses dari <code>' . htmlspecialchars($host, ENT_QUOTES, 'UTF-8') . '</code>. Gunakan token untuk domain ini atau minta token tanpa ikatan domain.';
+
+            case 'legacy':
+                return 'Kode validasi lama tidak cocok dengan e-mail instalasi ini. Untuk fitur berbayar, gunakan token MLITE1 dari server lisensi.';
+
+            default:
+                return 'Token lisensi tidak valid, sudah kedaluwarsa, atau kode validasi tidak sesuai.';
+        }
     }
 
     public function anyTheme($theme = null, $file = null)
@@ -341,9 +392,33 @@ class Admin extends AdminModule
                 $this->settings('settings', 'update_changelog', $obj['body']);
                 $this->tpl->set('update_version', $obj['tag_name']);
             }
+        } elseif (isset($_POST['upgrade_local'])) {
+            $upgradeFile = BASE_DIR . '/systems/upgrade.php';
+            if (!is_file($upgradeFile)) {
+                $this->tpl->set('error', "File upgrade tidak ditemukan: systems/upgrade.php");
+                return $this->draw('update.html');
+            }
+
+            $version = $this->settings->get('settings.version');
+
+            define("UPGRADABLE", true);
+            $new_version = include($upgradeFile);
+
+            if ($new_version === true || $new_version === 1) {
+                // upgrade script didn't return a version number
+                $new_version = $version; 
+            }
+
+            $this->settings('settings', 'version', $new_version);
+            $this->settings('settings', 'update_check', time());
+
+            $this->notify('success', 'Upgrade lokal berhasil dijalankan.');
+            redirect(url([ADMIN, 'settings', 'updates']));
+
         } elseif (isset($_POST['update_nightly'])) {
             if (!class_exists("ZipArchive")) {
                 $this->tpl->set('error', "ZipArchive is required to update mLITE.");
+                return $this->draw('update.html');
             }
 
             $zipFile = BASE_DIR . '/tmp/latest.zip';
@@ -461,45 +536,67 @@ class Admin extends AdminModule
             redirect(url([ADMIN, 'settings', 'updates']));
 
         } elseif (isset($_POST['update'])) {
-            if (!class_exists("ZipArchive")) {
-                $this->tpl->set('error', "ZipArchive is required to update mLITE.");
+            if (!class_exists('ZipArchive')) {
+                $this->tpl->set(
+                    'error',
+                    'Ekstensi zip PHP tidak aktif, pembaruan otomatis tidak bisa dijalankan. '
+                    . 'Unduh paket terbaru dari https://github.com/basoro/mlite/releases lalu pasang manual.'
+                );
+                return $this->draw('update.html');
             }
 
-            $version = $this->settings->get('settings.update_version');
+            $tag = ltrim((string) $this->settings->get('settings.update_version'), 'vV');
+            if ($tag === '' || $tag === '0') {
+                $this->tpl->set('error', 'Versi pembaruan belum diketahui. Klik "Cek Update" terlebih dahulu.');
+                return $this->draw('update.html');
+            }
+
+            if (!is_dir(BASE_DIR . '/tmp')) {
+                mkdir(BASE_DIR . '/tmp', 0755, true);
+            }
             $zipFile = BASE_DIR . '/tmp/latest.zip';
 
             if (!isset($_GET['manual'])) {
+                $url = "https://github.com/basoro/mlite/archive/refs/tags/{$tag}.zip";
 
-                $url = "https://github.com/basoro/mlite/archive/refs/tags/{$version}.zip";
+                $fp = fopen($zipFile, 'w+');
+                if ($fp === false) {
+                    $this->tpl->set('error', "Gagal membuat file zip: $zipFile. Pastikan permissions folder benar.");
+                    return $this->draw('update.html');
+                }
 
                 $ch = curl_init($url);
-                $fp = fopen($zipFile, 'w+');
-
                 curl_setopt_array($ch, [
-                    CURLOPT_FILE            => $fp,
-                    CURLOPT_FOLLOWLOCATION  => true,
-                    CURLOPT_FAILONERROR     => true,
-                    CURLOPT_USERAGENT       => 'mlite-updater',
-                    CURLOPT_TIMEOUT         => 60,
+                    CURLOPT_FILE           => $fp,
+                    CURLOPT_FOLLOWLOCATION => true,
+                    CURLOPT_FAILONERROR    => true,
+                    CURLOPT_USERAGENT      => 'mlite-updater',
+                    CURLOPT_TIMEOUT        => 300,
                 ]);
 
-                $ok  = curl_exec($ch);
-                $err = curl_error($ch);
+                $ok        = curl_exec($ch);
+                $err       = curl_error($ch);
+                $http_code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
                 curl_close($ch);
                 fclose($fp);
 
-                if (!$ok || $err) {
-                    $this->tpl->set('error', "Download gagal: $err");
+                if (!$ok || $err || $http_code !== 200 || !is_file($zipFile) || filesize($zipFile) < 1) {
                     @unlink($zipFile);
+                    $this->tpl->set('error', "Download gagal: {$err} (HTTP {$http_code})");
+                    return $this->draw('update.html');
+                }
+            } else {
+                $package = glob(BASE_DIR . '/mlite-*.zip');
+                if (empty($package)) {
+                    $this->tpl->set('error', 'Paket mlite-*.zip tidak ditemukan di direktori aplikasi.');
                     return $this->draw('update.html');
                 }
 
-            } else {
-                $package = glob(BASE_DIR.'/mlite-*.zip');
-                if (!empty($package)) {
-                    $package = array_shift($package);
-                    $this->rcopy($package, BASE_DIR.'/tmp/latest.zip');
+                $package = array_shift($package);
+                if (!$this->rcopy($package, $zipFile)) {
+                    $this->tpl->set('error', 'Gagal menyalin paket manual: ' . basename($package));
+                    return $this->draw('update.html');
                 }
             }
 
@@ -507,70 +604,69 @@ class Admin extends AdminModule
 
             // Making backup
             $backup_date = date('YmdHis');
-            //$this->rcopy(BASE_DIR, BASE_DIR.'/backup/'.$backup_date.'/', 0755, [BASE_DIR.'/backup', BASE_DIR.'/tmp/latest.zip', (isset($package) ? BASE_DIR.'/'.basename($package) : '')]);
-            $this->rcopy(BASE_DIR.'/systems', BASE_DIR.'/backup/'.$backup_date.'/systems');
-            $this->rcopy(BASE_DIR.'/plugins', BASE_DIR.'/backup/'.$backup_date.'/plugins');
-            $this->rcopy(BASE_DIR.'/assets', BASE_DIR.'/backup/'.$backup_date.'/assets');
-            $this->rcopy(BASE_DIR.'/themes', BASE_DIR.'/backup/'.$backup_date.'/themes');
-            $this->rcopy(BASE_DIR.'/config.php', BASE_DIR.'/backup/'.$backup_date.'/config.php');
-            $this->rcopy(BASE_DIR.'/manifest.json', BASE_DIR.'/backup/'.$backup_date.'/manifest.json');
+            $this->rcopy(BASE_DIR . '/systems', BASE_DIR . '/backup/' . $backup_date . '/systems');
+            $this->rcopy(BASE_DIR . '/plugins', BASE_DIR . '/backup/' . $backup_date . '/plugins');
+            $this->rcopy(BASE_DIR . '/assets', BASE_DIR . '/backup/' . $backup_date . '/assets');
+            $this->rcopy(BASE_DIR . '/themes', BASE_DIR . '/backup/' . $backup_date . '/themes');
+            $this->rcopy(BASE_DIR . '/config.php', BASE_DIR . '/backup/' . $backup_date . '/config.php');
+            $this->rcopy(BASE_DIR . '/manifest.json', BASE_DIR . '/backup/' . $backup_date . '/manifest.json');
 
-            // Unzip latest update
-            $zip = new \ZipArchive;
-            $zip->open(BASE_DIR.'/tmp/latest.zip');
-            // Extract to base tmp/update
-            $zip->extractTo(BASE_DIR.'/tmp/update');
+            $updateBase  = BASE_DIR . '/tmp/update/' . bin2hex(random_bytes(6));
+            $new_version = $settings['version'];
 
-            // Detect extracted update root folder
-            $updateBase = BASE_DIR.'/tmp/update';
-            $extractedRoot = null;
-            $tag = $this->settings->get('settings.update_version');
-            if (!empty($tag) && is_dir($updateBase.'/mlite-'.$tag)) {
-                $extractedRoot = $updateBase.'/mlite-'.$tag;
-            } else {
-                $dirs = glob($updateBase.'/mlite-*', GLOB_ONLYDIR);
-                if (!empty($dirs)) {
-                    $extractedRoot = $dirs[0];
+            try {
+                if (!Updater::extract($zipFile, $updateBase)) {
+                    throw new \RuntimeException('Paket pembaruan tidak valid atau berisi path yang tidak aman.');
                 }
-            }
-            // Fallback: direct extraction without wrapper
-            if (!$extractedRoot && is_dir($updateBase.'/systems')) {
-                $extractedRoot = $updateBase;
-            }
-            if (!$extractedRoot) {
-                $this->tpl->set('error', "Update extraction failed: 'mlite-*' folder not found.");
-                $zip->close();
-                @unlink(BASE_DIR.'/tmp/latest.zip');
+
+                $extractedRoot = Updater::findRoot($updateBase);
+                if (!$extractedRoot) {
+                    throw new \RuntimeException("Update extraction failed: 'mlite-*' folder not found.");
+                }
+
+                Updater::apply($extractedRoot, BASE_DIR);
+
+                // Kembalikan konfigurasi milik instalasi ini.
+                $this->rcopy(BASE_DIR . '/backup/' . $backup_date . '/config.php', BASE_DIR . '/config.php');
+                $this->rcopy(BASE_DIR . '/backup/' . $backup_date . '/manifest.json', BASE_DIR . '/manifest.json');
+
+                // upgrade.php memakai $version sebagai versi yang sedang terpasang.
+                $version = $settings['version'];
+                $upgradeFile = $extractedRoot . '/systems/upgrade.php';
+                if (is_file($upgradeFile)) {
+                    $returned = include($upgradeFile);
+                    if (is_string($returned) && $returned !== '') {
+                        $new_version = $returned;
+                    }
+                }
+
+                if (!is_file(BASE_DIR . '/systems/Main.php')) {
+                    throw new \RuntimeException('Berkas inti tidak lengkap setelah pembaruan.');
+                }
+            } catch (\Throwable $e) {
+                $this->rrmdir($updateBase);
+                @unlink($zipFile);
+                $this->tpl->set(
+                    'error',
+                    'Pembaruan gagal: ' . $e->getMessage()
+                    . ' Cadangan sebelum pembaruan ada di backup/' . $backup_date . '.'
+                );
                 return $this->draw('update.html');
             }
 
-            // Copy files using detected root
-            $this->rcopy($extractedRoot.'/systems', BASE_DIR.'/systems');
-            $this->rcopy($extractedRoot.'/plugins', BASE_DIR.'/plugins');
-            $this->rcopy($extractedRoot.'/assets', BASE_DIR.'/assets');
-            $this->rcopy($extractedRoot.'/themes', BASE_DIR.'/themes');
-
-            // Restore defines
-            $this->rcopy(BASE_DIR.'/backup/'.$backup_date.'/config.php', BASE_DIR.'/config.php');
-            $this->rcopy(BASE_DIR.'/backup/'.$backup_date.'/manifest.json', BASE_DIR.'/manifest.json');
-
-            // Run upgrade script
-            $version = $settings['version'];
-            $upgradeFile = $extractedRoot.'/systems/upgrade.php';
-            $new_version = $version;
-            if (is_file($upgradeFile)) {
-                $new_version = include($upgradeFile);
-            }
-
-            // Close archive and delete all unnecessary files
-            $zip->close();
-            unlink(BASE_DIR.'/tmp/latest.zip');
-            $this->rrmdir(BASE_DIR.'/tmp/update');
+            $this->rrmdir($updateBase);
+            @unlink($zipFile);
 
             $this->settings('settings', 'version', $new_version);
             $this->settings('settings', 'update_version', 0);
             $this->settings('settings', 'update_changelog', '');
             $this->settings('settings', 'update_check', time());
+
+            if (!is_file(BASE_DIR . '/vendor/autoload.php')) {
+                $this->notify('success', 'Pembaruan ke versi ' . $new_version . ' berhasil. Catatan: vendor/ tidak ditemukan; jalankan composer install atau unduh paket built-in terbaru untuk fitur PDF/email.');
+            } else {
+                $this->notify('success', 'Pembaruan ke versi ' . $new_version . ' berhasil.');
+            }
 
             sleep(2);
             redirect(url([ADMIN, 'settings', 'updates']));
@@ -622,7 +718,7 @@ class Admin extends AdminModule
         $themes = glob(THEMES.'/*', GLOB_ONLYDIR);
         $return = [];
         foreach ($themes as $e) {
-            if ($e != THEMES.'/admin') {
+            if (!AdminTheme::isAdminTheme(basename($e))) {
                 $manifest = array_fill_keys(['name', 'version', 'author', 'email', 'thumb'], 'Unknown');
                 $manifest['name'] = basename($e);
                 $manifest['thumb'] = '../admin/img/unknown_theme.png';
@@ -749,6 +845,11 @@ class Admin extends AdminModule
 
         if (empty($md5hash)) {
             return License::UNREGISTERED;
+        }
+
+        // Token bertanda tangan diverifikasi lokal (termasuk masa berlaku).
+        if (License::isToken($md5hash)) {
+            return License::verify($md5hash);
         }
 
         if ($md5hash == md5($this->settings('settings', 'email'))) {
@@ -883,7 +984,7 @@ class Admin extends AdminModule
 
         $backup_files = glob('../backups/*.sql.gz');
         // $backup_files = pathinfo($backup_files);
-        return $this->draw('backup.restore.html', ['databases' => htmlspecialchars_array($result), 'files' => $backup_files]);
+        return $this->draw('backup.restore.html', ['databases' => htmlspecialchars_array($result), 'files' => htmlspecialchars_array($backup_files)]);
     }
 
     public function getBackupDatabase()
@@ -1013,6 +1114,714 @@ class Admin extends AdminModule
         } catch (\Exception $e) {
             return ['status' => 'error', 'message' => $e->getMessage()];
         }
+    }
+
+    /**
+     * Halaman katalog modul berbayar. Katalog diambil dari server lisensi,
+     * diverifikasi tanda tangannya, lalu dibandingkan dengan plugin yang
+     * benar-benar ada di direktori plugins/.
+     */
+    /**
+     * Pengaturan -> Tampilan Admin.
+     *
+     * Menampilkan seluruh layout panel yang terpasang, status lisensi, dan
+     * harga tema berbayar. Tema yang belum termasuk lisensi tetap tampil
+     * (dengan tombol nonaktif) agar pengguna tahu cara mengaktifkannya.
+     */
+    public function getTampilan()
+    {
+        if ($this->core->getUserInfo('role') != 'admin') {
+            $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
+            redirect(url([ADMIN, 'settings', 'manage']));
+        }
+
+        $license = License::payload();
+        $entitled = License::modules();
+        $catalog = $this->_catalog(false);
+        $catalogEntries = [];
+
+        foreach ($catalog['modules'] as $entry) {
+            if (isset($entry['slug'])) {
+                $catalogEntries[(string) $entry['slug']] = $entry;
+            }
+        }
+
+        $activeDir = AdminTheme::dir();
+        $layouts = [];
+
+        foreach (AdminTheme::available() as $layout) {
+            $slug = $layout['requires'];
+            $owned = $slug === '' || in_array('*', $entitled, true) || in_array($slug, $entitled, true);
+            $pricing = isset($catalogEntries[$slug]['pricing']) && is_array($catalogEntries[$slug]['pricing'])
+                ? $catalogEntries[$slug]['pricing']
+                : $layout['pricing'];
+            $price = $this->_pricingDisplay(['pricing' => $pricing]);
+
+            $layouts[] = array_merge($layout, [
+                'owned' => $owned,
+                'active' => $layout['dir'] === $activeDir,
+                'price' => $price['monthly'],
+                'price_yearly' => $price['yearly'],
+                'price_note' => $price['note'],
+                'thumb_url' => url(THEMES . '/' . $layout['dir'] . '/' . $layout['thumb']),
+                'license_label' => $slug === '' ? 'Gratis' : ($owned ? 'Termasuk lisensi' : 'Berbayar')
+            ]);
+        }
+
+        return $this->draw('tampilan.html', [
+            'layouts' => htmlspecialchars_array($layouts),
+            'active_dir' => $activeDir,
+            'requested_dir' => AdminTheme::requested(),
+            'locked' => AdminTheme::reason() === 'license',
+            'license_ok' => $license !== null,
+            'license_id' => $license !== null && isset($license['id']) ? (string) $license['id'] : '',
+            'license_exp' => $license !== null && isset($license['exp']) ? date('d-m-Y', (int) $license['exp']) : '',
+            'license_modules' => !empty($entitled) ? implode(', ', $entitled) : '-',
+            'url_save' => url([ADMIN, 'settings', 'tampilan']),
+            'url_general' => url([ADMIN, 'settings', 'general']) . '#status-aplikasi'
+        ]);
+    }
+
+    /**
+     * Simpan pilihan layout panel. Tema berbayar ditolak bila entitlement
+     * tidak ada, sehingga pilihan tidak bisa dipaksa lewat POST.
+     */
+    public function postTampilan()
+    {
+        if ($this->core->getUserInfo('role') != 'admin') {
+            $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
+            redirect(url([ADMIN, 'settings', 'manage']));
+        }
+
+        $selected = basename(trim((string) isset_or($_POST['layout'])));
+        $layout = null;
+
+        foreach (AdminTheme::available() as $item) {
+            if ($item['dir'] === $selected) {
+                $layout = $item;
+                break;
+            }
+        }
+
+        if ($layout === null) {
+            $this->notify('failure', 'Tema yang dipilih tidak tersedia.');
+            redirect(url([ADMIN, 'settings', 'tampilan']));
+        }
+
+        if ($layout['requires'] !== '' && !License::can($layout['requires'])) {
+            $this->notify('failure', 'Tema %s memerlukan lisensi aktif. Masukkan token lisensi di Pengaturan -> Umum -> Status Aplikasi.', $layout['name']);
+            redirect(url([ADMIN, 'settings', 'tampilan']));
+        }
+
+        $exists = $this->db('mlite_settings')->where('module', 'settings')->where('field', 'admin_theme_layout')->oneArray();
+
+        if ($exists) {
+            $saved = $this->db('mlite_settings')->where('module', 'settings')->where('field', 'admin_theme_layout')->save(['value' => $layout['dir']]);
+        } else {
+            $saved = $this->db('mlite_settings')->save(['module' => 'settings', 'field' => 'admin_theme_layout', 'value' => $layout['dir']]);
+        }
+
+        if ($saved) {
+            $this->notify('success', 'Tampilan admin diatur ke %s.', $layout['name']);
+        } else {
+            $this->notify('failure', 'Tampilan admin gagal disimpan.');
+        }
+
+        redirect(url([ADMIN, 'settings', 'tampilan']));
+    }
+
+    /**
+     * Rute lama `settings/modul` tetap dilayani agar bookmark dan tautan yang
+     * sudah beredar tidak berakhir 404.
+     */
+    public function getModul()
+    {
+        redirect(url([ADMIN, 'settings', 'toko']));
+    }
+
+    public function getToko()
+    {
+        if ($this->core->getUserInfo('role') != 'admin') {
+            $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
+            redirect(url([ADMIN, 'settings', 'manage']));
+        }
+
+        $catalog = $this->_catalog(false);
+        $license = License::payload();
+        $entitled = License::modules();
+        $modules = [];
+
+        foreach ($catalog['modules'] as $module) {
+            $slug = isset($module['slug']) ? (string) $module['slug'] : '';
+
+            if (!preg_match('/^[a-z0-9_]{2,50}$/', $slug)) {
+                continue;
+            }
+
+            $installed = $this->_installedVersion($slug);
+            $latest = isset($module['latest']) ? (string) $module['latest'] : '';
+
+            if ($installed === '') {
+                $status = 'Belum terpasang';
+                $statusClass = 'default';
+            } elseif ($latest !== '' && version_compare($latest, $installed, '>')) {
+                $status = 'Update tersedia';
+                $statusClass = 'warning';
+            } else {
+                $status = 'Terpasang';
+                $statusClass = 'success';
+            }
+
+            $owned = in_array('*', $entitled, true) || in_array($slug, $entitled, true);
+            $pricing = $this->_pricingDisplay($module);
+
+            $type = isset($module['type']) ? (string) $module['type'] : 'plugin';
+
+            $modules[] = [
+                'slug' => $slug,
+                'type' => in_array($type, ['theme', 'admin_theme'], true) ? 'Tema' : 'Modul',
+                'name' => isset($module['name']) && trim((string) $module['name']) !== '' ? (string) $module['name'] : $slug,
+                'installed' => $installed !== '' ? $installed : '-',
+                'latest' => $latest !== '' ? $latest : '-',
+                'status' => $status,
+                'status_class' => $statusClass,
+                'owned_text' => $owned ? 'Termasuk lisensi' : 'Tidak termasuk',
+                'owned_class' => $owned ? 'success' : 'default',
+                'size' => !empty($module['size_bytes']) ? number_format(((int) $module['size_bytes']) / 1024, 0, ',', '.') . ' KB' : '-',
+                'min_core' => isset($module['min_core']) ? (string) $module['min_core'] : '',
+                'requires' => isset($module['requires']) && is_array($module['requires']) ? implode(', ', $module['requires']) : '',
+                'price' => $pricing['monthly'],
+                'price_yearly' => $pricing['yearly'],
+                'price_note' => $pricing['note'],
+                'url_install' => ($owned && $statusClass !== 'success') ? url([ADMIN, 'settings', 'tokoinstall', $slug]) : '',
+                'install_label' => $installed === '' ? 'Pasang' : 'Perbarui'
+            ];
+        }
+
+        usort($modules, function ($a, $b) {
+            return strcmp($a['name'], $b['name']);
+        });
+
+        return $this->draw('modul.html', [
+            'modules' => htmlspecialchars_array($modules),
+            'total' => count($modules),
+            'server' => $catalog['server'],
+            'fetched_at' => $catalog['fetched_at'],
+            'signature_ok' => $catalog['signature_ok'],
+            'error' => $catalog['error'],
+            'license_ok' => $license !== null,
+            'license_id' => $license !== null && isset($license['id']) ? $license['id'] : '',
+            'license_exp' => $license !== null && isset($license['exp']) ? date('d-m-Y', (int) $license['exp']) : '',
+            'license_modules' => !empty($entitled) ? implode(', ', $entitled) : '-',
+            'url_refresh' => url([ADMIN, 'settings', 'toko']),
+            'url_general' => url([ADMIN, 'settings', 'general']) . '#status-aplikasi'
+        ]);
+    }
+
+    /**
+     * Format harga modul dari katalog server lisensi. Harga tahunan memakai
+     * nilai `yearly` pada katalog; bila tidak ada, dihitung dari harga
+     * bulanan dikali jumlah bulan bayar (setelah diskon bonus).
+     */
+    private function _pricingDisplay(array $module)
+    {
+        $pricing = isset($module['pricing']) && is_array($module['pricing']) ? $module['pricing'] : [];
+        $monthly = isset($pricing['monthly']) ? (int) $pricing['monthly'] : 0;
+
+        if ($monthly <= 0) {
+            return ['monthly' => '', 'yearly' => '', 'note' => ''];
+        }
+
+        $currency = isset($pricing['currency']) ? strtoupper(trim((string) $pricing['currency'])) : 'IDR';
+        $symbol = $currency === 'IDR' ? 'Rp' : $currency;
+
+        $yearlyMonths = isset($pricing['yearly_months']) ? (int) $pricing['yearly_months'] : 12;
+
+        if ($yearlyMonths < 1) {
+            $yearlyMonths = 12;
+        }
+
+        $bonusMonths = isset($pricing['bonus_months']) ? (int) $pricing['bonus_months'] : 0;
+
+        if ($bonusMonths < 0 || $bonusMonths >= $yearlyMonths) {
+            $bonusMonths = 0;
+        }
+
+        $yearly = isset($pricing['yearly']) ? (int) $pricing['yearly'] : 0;
+
+        if ($yearly <= 0) {
+            $yearly = $monthly * ($yearlyMonths - $bonusMonths);
+        }
+
+        $money = function ($amount) use ($symbol) {
+            return $symbol . ' ' . number_format((float) $amount, 0, ',', '.');
+        };
+
+        return [
+            'monthly' => $money($monthly) . ' / bulan',
+            'yearly' => $money($yearly) . ' / tahun',
+            'note' => $bonusMonths > 0
+                ? 'Diskon ' . $bonusMonths . ' bulan (' . $money($monthly * $bonusMonths) . ')'
+                : ''
+        ];
+    }
+
+    public function postModul()
+    {
+        redirect(url([ADMIN, 'settings', 'toko']));
+    }
+
+    public function postToko()
+    {
+        if ($this->core->getUserInfo('role') != 'admin') {
+            $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
+            redirect(url([ADMIN, 'settings', 'manage']));
+        }
+
+        $catalog = $this->_catalog(true);
+
+        if ($catalog['signature_ok']) {
+            $this->notify('success', 'Katalog dimuat: %d item.', $catalog['total']);
+        } else {
+            $this->notify('failure', 'Katalog gagal dimuat: %s', $catalog['error'] !== '' ? $catalog['error'] : 'data tidak lolos pemeriksaan');
+        }
+
+        redirect(url([ADMIN, 'settings', 'toko']));
+    }
+
+    /**
+     * Pasang/perbarui satu modul langsung dari panel: aktivasi ke server
+     * lisensi, unduh, verifikasi penuh, lalu ekstrak ke plugins/<slug>.
+     */
+    public function postTokoinstall($slug = null)
+    {
+        if ($this->core->getUserInfo('role') != 'admin') {
+            $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
+            redirect(url([ADMIN, 'settings', 'manage']));
+        }
+
+        $slug = strtolower(trim((string) $slug));
+
+        if (!preg_match('/^[a-z0-9_]{2,50}$/', $slug)) {
+            $this->notify('failure', 'Slug modul tidak valid.');
+            redirect(url([ADMIN, 'settings', 'toko']));
+        }
+
+        $license = License::payload();
+
+        if ($license === null) {
+            $this->notify('failure', 'Lisensi belum aktif. Isi token lisensi di Pengaturan -> Umum -> Status Aplikasi.');
+            redirect(url([ADMIN, 'settings', 'toko']));
+        }
+
+        if (!License::hasModule($license, $slug)) {
+            $this->notify('failure', 'Modul %s tidak termasuk dalam lisensi Anda.', $slug);
+            redirect(url([ADMIN, 'settings', 'toko']));
+        }
+
+        $release = $this->_latestRelease($slug);
+
+        if ($release === null) {
+            $this->notify('failure', 'Versi modul %s belum tersedia. Coba muat ulang daftar modul.', $slug);
+            redirect(url([ADMIN, 'settings', 'toko']));
+        }
+
+        $version = (string) $release['version'];
+        $installed = $this->_installedVersion($slug);
+
+        if ($installed !== '' && !version_compare($version, $installed, '>')) {
+            $this->notify('success', 'Modul %s sudah versi terbaru (%s).', $slug, $installed);
+            redirect(url([ADMIN, 'settings', 'toko']));
+        }
+
+        $token = trim((string) $this->settings('settings', 'license'));
+        $server = $this->_licenseServer();
+        $installId = $this->_licenseInstallId();
+        $activationCode = isset($_POST['activation_code']) ? trim((string) $_POST['activation_code']) : '';
+
+        if ($activationCode !== '' && !preg_match('/^[A-Za-z0-9-]{12,32}$/', $activationCode)) {
+            $this->notify('failure', 'Format kode aktivasi tidak valid (contoh: XXXX-XXXX-XXXX-XXXX).');
+            redirect(url([ADMIN, 'settings', 'toko']));
+        }
+
+        $activation = json_encode([
+            'token' => $token,
+            'code' => $activationCode,
+            'slug' => $slug,
+            'version' => $version,
+            'install_id' => $installId,
+            'domain' => isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : ''
+        ], JSON_UNESCAPED_SLASHES);
+
+        list($code, $body) = $this->_httpPost($server . '/license-api/activate', $activation);
+        $response = json_decode($body, true);
+
+        if ($code !== 200 || !is_array($response) || empty($response['ok']) || empty($response['download_url'])) {
+            $message = is_array($response) && isset($response['error']) ? $response['error'] : 'HTTP ' . $code;
+            $this->notify('failure', 'Aktivasi ditolak: %s', $message);
+            redirect(url([ADMIN, 'settings', 'toko']));
+        }
+
+        if (!hash_equals((string) $release['zip_sha256'], (string) $response['sha256'])) {
+            $this->notify('failure', 'Berkas modul tidak sama dengan yang tercatat. Pemasangan dibatalkan.');
+            redirect(url([ADMIN, 'settings', 'toko']));
+        }
+
+        $publicKey = $this->_catalogPublicKey();
+
+        if ($publicKey === false) {
+            $this->notify('failure', 'Pemeriksaan berkas modul belum siap di server ini. Hubungi penyedia layanan mLITE.');
+            redirect(url([ADMIN, 'settings', 'toko']));
+        }
+
+        $tmp = tempnam(sys_get_temp_dir(), 'mlite-module-');
+
+        try {
+            $this->_download((string) $response['download_url'], $tmp);
+
+            $package = ModulePackage::verify($tmp, [
+                'slug' => $slug,
+                'version' => $version,
+                'zip_sha256' => (string) $release['zip_sha256'],
+                'manifest_sha256' => isset($response['manifest_sha256']) ? (string) $response['manifest_sha256'] : ''
+            ], $publicKey);
+
+            $isTheme = isset($package['root']) && $package['root'] === 'themes';
+
+            $result = ModulePackage::install(
+                $package['files'],
+                $slug,
+                $isTheme ? THEMES : MODULES,
+                $isTheme ? 'themes' : 'plugins'
+            );
+
+            $this->notify(
+                'success',
+                'Modul %s %s terpasang di %s.%s',
+                $slug,
+                $version,
+                $result['target'],
+                $result['backup'] !== null ? ' Versi lama dicadangkan di ' . $result['backup'] . '.' : ''
+            );
+        } catch (\RuntimeException $e) {
+            $this->notify('failure', 'Pemasangan %s dibatalkan: %s', $slug, $e->getMessage());
+        } catch (\Throwable $e) {
+            $this->notify('failure', 'Pemasangan %s gagal: %s', $slug, $e->getMessage());
+        } finally {
+            @unlink($tmp);
+        }
+
+        redirect(url([ADMIN, 'settings', 'toko']));
+    }
+
+    private function _catalogEntry($slug)
+    {
+        $catalog = $this->_catalog(false);
+
+        foreach ($catalog['modules'] as $module) {
+            if (isset($module['slug']) && (string) $module['slug'] === $slug) {
+                return $module;
+            }
+        }
+
+        return null;
+    }
+
+    private function _latestRelease($slug)
+    {
+        $catalog = $this->_catalog(false);
+
+        foreach ($catalog['modules'] as $module) {
+            if (!isset($module['slug']) || (string) $module['slug'] !== $slug) {
+                continue;
+            }
+
+            $releases = isset($module['releases']) && is_array($module['releases']) ? $module['releases'] : [];
+            usort($releases, function ($a, $b) {
+                return version_compare((string) $b['version'], (string) $a['version']);
+            });
+
+            return empty($releases) ? null : $releases[0];
+        }
+
+        return null;
+    }
+
+    private function _licenseInstallId()
+    {
+        $row = $this->db('mlite_settings')->where('module', 'settings')->where('field', 'license_install_id')->oneArray();
+        $id = !empty($row) && isset($row['value']) ? trim((string) $row['value']) : '';
+
+        if ($id !== '') {
+            return $id;
+        }
+
+        $id = substr(hash('sha256', php_uname('n') . '|' . BASE_DIR . '|' . bin2hex(random_bytes(8))), 0, 32);
+
+        if (!empty($row)) {
+            $this->db('mlite_settings')->where('module', 'settings')->where('field', 'license_install_id')->save(['value' => $id]);
+        } else {
+            $this->db('mlite_settings')->save(['module' => 'settings', 'field' => 'license_install_id', 'value' => $id]);
+        }
+
+        return $id;
+    }
+
+    private function _httpPost($url, $body)
+    {
+        if (!function_exists('curl_init')) {
+            return [0, ''];
+        }
+
+        $handle = curl_init($url);
+        curl_setopt_array($handle, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $body,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 20,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_USERAGENT => 'mLITE/' . (defined('MLITE_VERSION') ? MLITE_VERSION : 'license')
+        ]);
+
+        $response = curl_exec($handle);
+        $code = (int) curl_getinfo($handle, CURLINFO_HTTP_CODE);
+        curl_close($handle);
+
+        return [$code, is_string($response) ? $response : ''];
+    }
+
+    private function _download($url, $destination)
+    {
+        $handle = fopen($destination, 'wb');
+
+        if ($handle === false) {
+            throw new \RuntimeException('Tidak dapat menulis berkas sementara.');
+        }
+
+        $curl = curl_init($url);
+        curl_setopt_array($curl, [
+            CURLOPT_FILE => $handle,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 120,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 3,
+            CURLOPT_USERAGENT => 'mLITE/' . (defined('MLITE_VERSION') ? MLITE_VERSION : 'license')
+        ]);
+
+        $ok = curl_exec($curl);
+        $code = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        curl_close($curl);
+        fclose($handle);
+
+        if ($ok === false || $code !== 200) {
+            throw new \RuntimeException('Unduhan gagal (HTTP ' . $code . ').');
+        }
+    }
+
+    /**
+     * Ambil katalog dari cache, atau muat ulang dari server lisensi bila
+     * diminta. Katalog hanya disimpan setelah tanda tangannya sah.
+     */
+    private function _catalog($force = false)
+    {
+        $dir = BASE_DIR . '/tmp/license-catalog';
+        $catalogFile = $dir . '/catalog.json';
+        $metaFile = $dir . '/meta.json';
+
+        $result = [
+            'modules' => [],
+            'total' => 0,
+            'server' => $this->_licenseServer(),
+            'fetched_at' => '',
+            'signature_ok' => false,
+            'error' => ''
+        ];
+
+        if (is_file($catalogFile)) {
+            $doc = json_decode((string) file_get_contents($catalogFile), true);
+            $meta = is_file($metaFile) ? json_decode((string) file_get_contents($metaFile), true) : null;
+
+            if (is_array($doc) && is_array($meta)) {
+                $result['modules'] = isset($doc['modules']) && is_array($doc['modules']) ? $doc['modules'] : [];
+                $result['total'] = count($result['modules']);
+                $result['fetched_at'] = isset($meta['fetched_at']) ? (string) $meta['fetched_at'] : '';
+                $result['signature_ok'] = !empty($meta['signature_ok']);
+                $result['server'] = isset($meta['server']) ? (string) $meta['server'] : $result['server'];
+
+                if (!$force) {
+                    return $result;
+                }
+            }
+        }
+
+        $fetch = $this->_fetchCatalog();
+
+        if (!$fetch['ok']) {
+            $result['error'] = $fetch['error'];
+            return $result;
+        }
+
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0700, true);
+        }
+
+        @file_put_contents($catalogFile, $fetch['body']);
+        @file_put_contents($metaFile, json_encode([
+            'server' => $fetch['server'],
+            'fetched_at' => date('d-m-Y H:i'),
+            'signature_ok' => true
+        ], JSON_UNESCAPED_SLASHES));
+
+        $result['modules'] = isset($fetch['doc']['modules']) && is_array($fetch['doc']['modules']) ? $fetch['doc']['modules'] : [];
+        $result['total'] = count($result['modules']);
+        $result['server'] = $fetch['server'];
+        $result['fetched_at'] = date('d-m-Y H:i');
+        $result['signature_ok'] = true;
+        $result['error'] = '';
+
+        return $result;
+    }
+
+    private function _fetchCatalog()
+    {
+        $server = $this->_licenseServer();
+        $failure = ['ok' => false, 'server' => $server, 'error' => '', 'body' => '', 'doc' => []];
+
+        $key = $this->_catalogPublicKey();
+
+        if ($key === false) {
+            $failure['error'] = 'Pemeriksaan daftar modul belum disiapkan di server ini. Hubungi penyedia layanan mLITE.';
+            return $failure;
+        }
+
+        list($code, $body) = $this->_http($server . '/license-api/modules.json');
+
+        if ($code !== 200 || $body === '') {
+            $failure['error'] = 'Server lisensi tidak merespons (HTTP ' . $code . ').';
+            return $failure;
+        }
+
+        list($sigCode, $sigBody) = $this->_http($server . '/license-api/modules.json.sig');
+
+        if ($sigCode !== 200 || $sigBody === '') {
+            $failure['error'] = 'Berkas pemeriksaan daftar modul tidak dapat diunduh (HTTP ' . $sigCode . ').';
+            return $failure;
+        }
+
+        $signature = base64_decode(trim($sigBody), true);
+        $valid = $signature !== false
+            && strlen($signature) === SODIUM_CRYPTO_SIGN_BYTES
+            && sodium_crypto_sign_verify_detached($signature, $body, $key);
+
+        if (!$valid) {
+            $failure['error'] = 'Daftar modul tidak lolos pemeriksaan keamanan, jadi tidak disimpan.';
+            return $failure;
+        }
+
+        $doc = json_decode($body, true);
+
+        if (!is_array($doc) || !isset($doc['format']) || $doc['format'] !== 'mlite-catalog/1') {
+            $failure['error'] = 'Format daftar modul tidak dikenali.';
+            return $failure;
+        }
+
+        return ['ok' => true, 'server' => $server, 'error' => '', 'body' => $body, 'doc' => $doc];
+    }
+
+    private function _http($url)
+    {
+        if (!function_exists('curl_init')) {
+            return [0, ''];
+        }
+
+        $handle = curl_init($url);
+        curl_setopt_array($handle, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 4,
+            CURLOPT_TIMEOUT => 8,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 2,
+            CURLOPT_USERAGENT => 'mLITE/' . (defined('MLITE_VERSION') ? MLITE_VERSION : 'license')
+        ]);
+
+        $body = curl_exec($handle);
+        $code = (int) curl_getinfo($handle, CURLINFO_HTTP_CODE);
+        curl_close($handle);
+
+        return [$code, is_string($body) ? $body : ''];
+    }
+
+    private function _licenseServer()
+    {
+        $env = function_exists('env') ? env('LICENSE_SERVER_URL') : false;
+
+        if (!is_string($env) || trim($env) === '') {
+            $env = getenv('LICENSE_SERVER_URL');
+        }
+
+        if (is_string($env) && trim($env) !== '') {
+            return rtrim(trim($env), '/');
+        }
+
+        if (defined('LICENSE_SERVER_URL') && LICENSE_SERVER_URL !== '') {
+            return rtrim((string) LICENSE_SERVER_URL, '/');
+        }
+
+        return 'https://mlite.id';
+    }
+
+    private function _catalogPublicKey()
+    {
+        $encoded = '';
+        $env = function_exists('env') ? env('RELEASE_PUBLIC_KEY') : false;
+
+        if (!is_string($env) || trim($env) === '') {
+            $env = getenv('RELEASE_PUBLIC_KEY');
+        }
+
+        if (is_string($env) && trim($env) !== '') {
+            $encoded = trim($env);
+        } elseif (defined('RELEASE_PUBLIC_KEY') && RELEASE_PUBLIC_KEY !== '') {
+            $encoded = RELEASE_PUBLIC_KEY;
+        } elseif (defined('LICENSE_PUBLIC_KEY')) {
+            $encoded = LICENSE_PUBLIC_KEY;
+        }
+
+        $key = base64_decode(trim((string) $encoded), true);
+
+        return ($key !== false && strlen($key) === SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES) ? $key : false;
+    }
+
+    private function _installedVersion($slug)
+    {
+        if (!preg_match('/^[a-z0-9_]{2,50}$/', (string) $slug)) {
+            return '';
+        }
+
+        // Tema layout admin menyimpan versinya di manifest.json.
+        $themeManifest = THEMES . '/' . $slug . '/manifest.json';
+
+        if (is_file($themeManifest)) {
+            $manifest = json_decode((string) @file_get_contents($themeManifest), true);
+
+            return is_array($manifest) && isset($manifest['version']) ? trim((string) $manifest['version']) : '';
+        }
+
+        if (!is_file(MODULES . '/' . $slug . '/Info.php')) {
+            return '';
+        }
+
+        try {
+            $info = $this->core->getModuleInfo($slug);
+        } catch (\Throwable $e) {
+            return '';
+        }
+
+        return is_array($info) && isset($info['version']) ? trim((string) $info['version']) : '';
     }
 
     private function _addHeaderFiles()

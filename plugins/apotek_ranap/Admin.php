@@ -7,6 +7,74 @@ class Admin extends AdminModule
 {
     protected $assign = [];
 
+    protected function isBillingParsialEnabled()
+    {
+        $val = $this->settings->get('settings.billing_parsial');
+        if ($val === null || $val === '') {
+            return true;
+        }
+        return ((string) $val) === 'true';
+    }
+
+    protected function getDrugTaxPercent()
+    {
+        $taxPercent = $this->settings->get('farmasi.pajak_obat_persen');
+        $taxPercent = is_numeric($taxPercent) ? (float) $taxPercent : 0;
+
+        return max(0, min(100, $taxPercent));
+    }
+
+    protected function calculateDrugUnitPrice($basePrice)
+    {
+        $basePrice = (float) $basePrice;
+        return round($basePrice + (($basePrice * $this->getDrugTaxPercent()) / 100), 2);
+    }
+
+    protected function calculateDrugSubtotal($basePrice, $quantity)
+    {
+        return round($this->calculateDrugUnitPrice($basePrice) * (float) $quantity, 2);
+    }
+
+    protected function calculateDrugGrandTotal($basePrice, $quantity, $embalase = 0, $tuslah = 0)
+    {
+        return round(
+            $this->calculateDrugSubtotal($basePrice, $quantity) + (float) $embalase + (float) $tuslah,
+            2
+        );
+    }
+
+    protected function getParsialPaidTotalObat($noRawat)
+    {
+        try {
+            $stmt = $this->core->db()->pdo()->prepare("SELECT COALESCE(SUM(d.jumlah_alokasi), 0) AS total
+              FROM mlite_billing_pembayaran_detail d
+              INNER JOIN mlite_billing_pembayaran h ON h.id = d.pembayaran_id
+              WHERE h.no_rawat = ? AND d.kelompok = 'OBAT'");
+            $stmt->execute([(string) $noRawat]);
+            $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+            return (float) ($row['total'] ?? 0);
+        } catch (\Exception $e) {
+            return 0;
+        }
+    }
+
+    protected function getParsialHistoryObat($noRawat)
+    {
+        try {
+            $stmt = $this->core->db()->pdo()->prepare("SELECT h.id, h.tgl_bayar, h.jam_bayar, h.metode, h.id_user, h.keterangan,
+              COALESCE(SUM(d.jumlah_alokasi), 0) AS jumlah_obat
+              FROM mlite_billing_pembayaran h
+              INNER JOIN mlite_billing_pembayaran_detail d ON d.pembayaran_id = h.id AND d.kelompok = 'OBAT'
+              WHERE h.no_rawat = ?
+              GROUP BY h.id
+              ORDER BY h.tgl_bayar DESC, h.jam_bayar DESC, h.id DESC");
+            $stmt->execute([(string) $noRawat]);
+            return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+        } catch (\Exception $e) {
+            return [];
+        }
+    }
+
     public function navigation()
     {
         return [
@@ -29,8 +97,38 @@ class Admin extends AdminModule
         if(isset($_POST['status_periksa'])) {
           $status_periksa = $_POST['status_periksa'];
         }
+        // Tautan paginasi membuka manage?tgl_awal=...&page=N
+        if(isset($_GET['tgl_awal']) && $_GET['tgl_awal'] != '') {
+          $tgl_kunjungan = $_GET['tgl_awal'];
+        }
+        if(isset($_GET['tgl_akhir']) && $_GET['tgl_akhir'] != '') {
+          $tgl_kunjungan_akhir = $_GET['tgl_akhir'];
+        }
+        if(isset($_GET['status_pulang'])) {
+          $status_periksa = $_GET['status_pulang'];
+        }
+        $page = isset($_GET['page']) ? (int) $_GET['page'] : 1;
         $cek_vclaim = $this->db('mlite_modules')->where('dir', 'vclaim')->oneArray();
-        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa);
+        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, $page);
+
+        // Tautan dari modul lain dapat membawa ?no_rawat=... agar layanan obat
+        // pasien tersebut langsung dibuka.
+        $this->assign['auto_no_rawat'] = '';
+        $this->assign['auto_no_rkm_medis'] = '';
+        $this->assign['auto_nm_pasien'] = '';
+        if (isset($_GET['no_rawat']) && $_GET['no_rawat'] !== '') {
+            $autoReg = $this->db('reg_periksa')
+                ->join('pasien', 'pasien.no_rkm_medis=reg_periksa.no_rkm_medis')
+                ->where('reg_periksa.no_rawat', $_GET['no_rawat'])
+                ->where('reg_periksa.status_lanjut', 'Ranap')
+                ->oneArray();
+            if (!empty($autoReg)) {
+                $this->assign['auto_no_rawat'] = $autoReg['no_rawat'];
+                $this->assign['auto_no_rkm_medis'] = $autoReg['no_rkm_medis'];
+                $this->assign['auto_nm_pasien'] = $autoReg['nm_pasien'];
+            }
+        }
+
         return $this->draw('manage.html', ['rawat_inap' => htmlspecialchars_array($this->assign), 'cek_vclaim' => htmlspecialchars_array($cek_vclaim)]);
     }
 
@@ -50,13 +148,15 @@ class Admin extends AdminModule
           $status_periksa = $_POST['status_periksa'];
         }
         $cek_vclaim = $this->db('mlite_modules')->where('dir', 'vclaim')->oneArray();
-        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa);
+        $page = isset($_POST['page']) ? (int) $_POST['page'] : (isset($_GET['page']) ? (int) $_GET['page'] : 1);
+        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, $page);
         echo $this->draw('display.html', ['rawat_inap' => htmlspecialchars_array($this->assign), 'cek_vclaim' => htmlspecialchars_array($cek_vclaim)]);
         exit();
     }
 
-    public function _Display($tgl_masuk='', $tgl_masuk_akhir='', $status_pulang='')
+    public function _Display($tgl_masuk='', $tgl_masuk_akhir='', $status_pulang='', $page=1)
     {
+        ini_set('memory_limit', '512M');
         $this->_addHeaderFiles();
 
         $this->assign['kamar'] = $this->db('kamar')->join('bangsal', 'bangsal.kd_bangsal=kamar.kd_bangsal')->where('statusdata', '1')->toArray();
@@ -114,17 +214,76 @@ class Admin extends AdminModule
           $params[] = $tgl_masuk_akhir;
         }
 
-        $stmt = $this->db()->pdo()->prepare($sql);
+        $page = max(1, (int) $page);
+        $perpage = 50;
+        $countStmt = $this->db()->pdo()->prepare("SELECT COUNT(*) FROM ($sql) AS sub");
+        $countStmt->execute($params);
+        $totalRows = (int) $countStmt->fetchColumn();
+        $totalPages = max(1, (int) ceil($totalRows / $perpage));
+        if ($page > $totalPages) {
+          $page = $totalPages;
+        }
+        $offset = ($page - 1) * $perpage;
+
+        // Daftar dibatasi per halaman agar filter periode lebar tidak menghabiskan memori.
+        $stmt = $this->db()->pdo()->prepare($sql
+          . " ORDER BY kamar_inap.tgl_masuk DESC, kamar_inap.jam_masuk DESC, kamar_inap.no_rawat DESC"
+          . ' LIMIT ' . $perpage . ' OFFSET ' . $offset);
         $stmt->execute($params);
         $rows = $stmt->fetchAll();
 
+        $this->assign['total_rows'] = $totalRows;
+        $this->assign['page'] = $page;
+        $this->assign['perpage'] = $perpage;
+        $this->assign['total_pages'] = $totalPages;
+
+        $pageBase = url([ADMIN, 'apotek_ranap', 'manage']);
+        $pageQuery = [
+          'tgl_awal' => $tgl_masuk,
+          'tgl_akhir' => $tgl_masuk_akhir
+        ];
+        if ($status_pulang !== '') {
+          $pageQuery['status_pulang'] = $status_pulang;
+        }
+        $pageUrl = function ($target) use ($pageBase, $pageQuery) {
+          return $pageBase . '&' . http_build_query(array_merge($pageQuery, ['page' => $target]));
+        };
+
+        $this->assign['page_links'] = [];
+        $this->assign['page_links'][] = ['label' => '«', 'url' => $page > 1 ? $pageUrl(1) : '#', 'disabled' => $page <= 1, 'active' => false];
+        $this->assign['page_links'][] = ['label' => '‹', 'url' => $page > 1 ? $pageUrl($page - 1) : '#', 'disabled' => $page <= 1, 'active' => false];
+        for ($i = max(1, $page - 2); $i <= min($totalPages, $page + 2); $i++) {
+          $this->assign['page_links'][] = ['label' => (string) $i, 'url' => $pageUrl($i), 'disabled' => false, 'active' => $i === $page];
+        }
+        $this->assign['page_links'][] = ['label' => '›', 'url' => $page < $totalPages ? $pageUrl($page + 1) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
+        $this->assign['page_links'][] = ['label' => '»', 'url' => $page < $totalPages ? $pageUrl($totalPages) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
+
+        // Dokter DPJP seluruh baris halaman ini diambil sekaligus dalam satu query
+        // (bukan satu query per baris).
+        $dokterPerRawat = [];
+        $noRawatHalaman = [];
+        foreach ($rows as $row) {
+          if (isset($row['no_rawat']) && $row['no_rawat'] !== '') {
+            $noRawatHalaman[$row['no_rawat']] = true;
+          }
+        }
+        if (!empty($noRawatHalaman)) {
+          $placeholders = implode(',', array_fill(0, count($noRawatHalaman), '?'));
+          $stmtDokter = $this->db()->pdo()->prepare(
+            "SELECT dpjp_ranap.no_rawat, dokter.kd_dokter, dokter.nm_dokter
+               FROM dpjp_ranap
+               JOIN dokter ON dokter.kd_dokter = dpjp_ranap.kd_dokter
+              WHERE dpjp_ranap.no_rawat IN ($placeholders)"
+          );
+          $stmtDokter->execute(array_keys($noRawatHalaman));
+          foreach ($stmtDokter->fetchAll(\PDO::FETCH_ASSOC) as $dokterRow) {
+            $dokterPerRawat[$dokterRow['no_rawat']][] = $dokterRow;
+          }
+        }
+
         $this->assign['list'] = [];
         foreach ($rows as $row) {
-          $dpjp_ranap = $this->db('dpjp_ranap')
-            ->join('dokter', 'dokter.kd_dokter=dpjp_ranap.kd_dokter')
-            ->where('no_rawat', $row['no_rawat'])
-            ->toArray();
-          $row['dokter'] = $dpjp_ranap;
+          $row['dokter'] = isset($dokterPerRawat[$row['no_rawat']]) ? $dokterPerRawat[$row['no_rawat']] : [];
           $this->assign['list'][] = $row;
         }
 
@@ -136,51 +295,78 @@ class Admin extends AdminModule
       if($_POST['kat'] == 'obat') {
         $embalase = isset($_POST['embalase']) ? $_POST['embalase'] : 0;
         $tuslah = isset($_POST['tuslah']) ? $_POST['tuslah'] : 0;
-        $get_gudangbarang = $this->db('gudangbarang')->where('kode_brng', $_POST['kd_jenis_prw'])->where('kd_bangsal', $this->settings->get('farmasi.deporanap'))->oneArray();
+        $tmp_gudang = $this->db('gudangbarang')->where('kode_brng', $_POST['kd_jenis_prw'])->where('kd_bangsal', $this->settings->get('farmasi.deporanap'))->oneArray();
+        $get_gudangbarang = $tmp_gudang ?: ['stok' => 0, 'no_batch' => '0', 'no_faktur' => '0'];
         $get_databarang = $this->db('databarang')->where('kode_brng', $_POST['kd_jenis_prw'])->oneArray();
+
+        // Alokasi FEFO per batch; harga mengikuti batch yang dikeluarkan
+        $terapkanBatch = trim((string)$this->settings->get('farmasi.terapkan_no_batch')) !== 'Tidak';
+        $portions = \Systems\PharmacyBatches::allocateWithFallback($this->db()->pdo(), $_POST['kd_jenis_prw'], $this->settings->get('farmasi.deporanap'), (float)$_POST['jml']);
+        foreach ($portions as &$portion) {
+          if ((float)$portion['h_beli'] <= 0) {
+            $portion['h_beli'] = (float) ($get_databarang['h_beli'] ?? 0);
+          }
+        }
+        unset($portion);
+        if (!$terapkanBatch) {
+          $jual_master = (float) ($get_databarang['dasar'] ?? 0);
+          $portions = [[
+            'no_batch' => $portions[0]['no_batch'] ?? ($get_gudangbarang['no_batch'] ?? '0'),
+            'no_faktur' => $portions[0]['no_faktur'] ?? ($get_gudangbarang['no_faktur'] ?? '0'),
+            'h_beli' => $jual_master,
+            'expire' => null,
+            'jml' => (float) $_POST['jml'],
+          ]];
+        }
+        $keluar = 0;
+        foreach ($portions as $portion) {
+          $keluar += (float) $portion['jml'];
+        }
 
         $this->db('gudangbarang')
           ->where('kode_brng', $_POST['kd_jenis_prw'])
           ->where('kd_bangsal', $this->settings->get('farmasi.deporanap'))
           ->update([
-            'stok' => $get_gudangbarang['stok'] - $_POST['jml']
+            'stok' => $get_gudangbarang['stok'] - $keluar
           ]);
 
-        $this->db('riwayat_barang_medis')
-          ->save([
-            'kode_brng' => $_POST['kd_jenis_prw'],
-            'stok_awal' => $get_gudangbarang['stok'],
-            'masuk' => '0',
-            'keluar' => $_POST['jml'],
-            'stok_akhir' => $get_gudangbarang['stok'] - $_POST['jml'],
-            'posisi' => 'Pemberian Obat',
-            'tanggal' => $_POST['tgl_perawatan'],
-            'jam' => $_POST['jam_rawat'],
-            'petugas' => $this->core->getUserInfo('fullname', null, true),
-            'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
-            'status' => 'Simpan',
-            'no_batch' => $get_gudangbarang['no_batch'],
-            'no_faktur' => $get_gudangbarang['no_faktur'],
-            'keterangan' => $_POST['no_rawat'] . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $_POST['no_rawat']) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $_POST['no_rawat']))
-          ]);
+        foreach ($portions as $portion) {
+          $this->db('riwayat_barang_medis')
+            ->save([
+              'kode_brng' => $_POST['kd_jenis_prw'],
+              'stok_awal' => $get_gudangbarang['stok'],
+              'masuk' => '0',
+              'keluar' => $portion['jml'],
+              'stok_akhir' => $get_gudangbarang['stok'] - $keluar,
+              'posisi' => 'Pemberian Obat',
+              'tanggal' => $_POST['tgl_perawatan'],
+              'jam' => $_POST['jam_rawat'],
+              'petugas' => $this->core->getUserInfo('fullname', null, true),
+              'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
+              'status' => 'Simpan',
+              'no_batch' => $portion['no_batch'],
+              'no_faktur' => $portion['no_faktur'],
+              'keterangan' => $_POST['no_rawat'] . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $_POST['no_rawat']) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $_POST['no_rawat']))
+            ]);
 
-        $this->db('detail_pemberian_obat')
-          ->save([
-            'tgl_perawatan' => $_POST['tgl_perawatan'],
-            'jam' => $_POST['jam_rawat'],
-            'no_rawat' => $_POST['no_rawat'],
-            'kode_brng' => $_POST['kd_jenis_prw'],
-            'h_beli' => $get_databarang['h_beli'],
-            'biaya_obat' => $_POST['biaya'],
-            'jml' => $_POST['jml'],
-            'embalase' => $embalase,
-            'tuslah' => $tuslah,
-            'total' => ($_POST['biaya'] * $_POST['jml']) + $embalase + $tuslah,
-            'status' => 'Ranap',
-            'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
-            'no_batch' => $get_gudangbarang['no_batch'],
-            'no_faktur' => $get_gudangbarang['no_faktur']
-          ]);
+          $this->db('detail_pemberian_obat')
+            ->save([
+              'tgl_perawatan' => $_POST['tgl_perawatan'],
+              'jam' => $_POST['jam_rawat'],
+              'no_rawat' => $_POST['no_rawat'],
+              'kode_brng' => $_POST['kd_jenis_prw'],
+              'h_beli' => $portion['h_beli'],
+              'biaya_obat' => $this->calculateDrugUnitPrice($portion['h_beli']),
+              'jml' => $portion['jml'],
+              'embalase' => $embalase,
+              'tuslah' => $tuslah,
+              'total' => $this->calculateDrugSubtotal($portion['h_beli'], $portion['jml']),
+              'status' => 'Ranap',
+              'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
+              'no_batch' => $portion['no_batch'],
+              'no_faktur' => $portion['no_faktur']
+            ]);
+        }
 
         $this->db('aturan_pakai')
           ->save([
@@ -223,57 +409,84 @@ class Admin extends AdminModule
               $kode_brng_val = $kode_brng_arr[$i]['value'];
               $kandungan_val = isset($kandungan_arr[$i]['value']) ? floatval($kandungan_arr[$i]['value']) : 0;
 
-              $get_gudangbarang = $this->db('gudangbarang')->where('kode_brng', $kode_brng_val)->where('kd_bangsal', $this->settings->get('farmasi.deporanap'))->oneArray();
+              $tmp_gudang = $this->db('gudangbarang')->where('kode_brng', $kode_brng_val)->where('kd_bangsal', $this->settings->get('farmasi.deporanap'))->oneArray();
+              $get_gudangbarang = $tmp_gudang ?: ['stok' => 0, 'no_batch' => '0', 'no_faktur' => '0'];
               $kapasitas = $this->db('databarang')->where('kode_brng', $kode_brng_val)->oneArray();
               
               $kapasitas_nilai = isset($kapasitas['kapasitas']) && $kapasitas['kapasitas'] > 0 ? $kapasitas['kapasitas'] : 1;
               
               $jml = $_POST['jml'] * $kandungan_val;
               $jml = round(($jml/$kapasitas_nilai), 1);
+
+              // Alokasi FEFO per batch
+              $terapkanBatch = trim((string)$this->settings->get('farmasi.terapkan_no_batch')) !== 'Tidak';
+              $portions = \Systems\PharmacyBatches::allocateWithFallback($this->db()->pdo(), $kode_brng_val, $this->settings->get('farmasi.deporanap'), (float)$jml);
+              foreach ($portions as &$portion) {
+                if ((float)$portion['h_beli'] <= 0) {
+                  $portion['h_beli'] = (float) ($kapasitas['h_beli'] ?? 0);
+                }
+              }
+              unset($portion);
+              if (!$terapkanBatch) {
+                $jual_master = (float) ($kapasitas['dasar'] ?? 0);
+                $portions = [[
+                  'no_batch' => $portions[0]['no_batch'] ?? ($get_gudangbarang['no_batch'] ?? '0'),
+                  'no_faktur' => $portions[0]['no_faktur'] ?? ($get_gudangbarang['no_faktur'] ?? '0'),
+                  'h_beli' => $jual_master,
+                  'expire' => null,
+                  'jml' => (float) $jml,
+                ]];
+              }
+              $keluar = 0;
+              foreach ($portions as $portion) {
+                $keluar += (float) $portion['jml'];
+              }
     
               $this->db('gudangbarang')
               ->where('kode_brng', $kode_brng_val)
               ->where('kd_bangsal', $this->settings->get('farmasi.deporanap'))
               ->update([
-                'stok' => $get_gudangbarang['stok'] - $jml
+                'stok' => $get_gudangbarang['stok'] - $keluar
               ]);
-    
+
+              foreach ($portions as $portion) {
               $this->db('riwayat_barang_medis')
                 ->save([
                   'kode_brng' => $kode_brng_val,
                   'stok_awal' => $get_gudangbarang['stok'],
                   'masuk' => '0',
-                  'keluar' => $jml,
-                  'stok_akhir' => $get_gudangbarang['stok'] - $jml,
+                  'keluar' => $portion['jml'],
+                  'stok_akhir' => $get_gudangbarang['stok'] - $keluar,
                   'posisi' => 'Pemberian Obat',
                   'tanggal' => $_POST['tgl_perawatan'],
                   'jam' => $_POST['jam_rawat'],
                   'petugas' => $this->core->getUserInfo('fullname', null, true),
                   'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
                   'status' => 'Simpan',
-                  'no_batch' => $get_gudangbarang['no_batch'],
-                  'no_faktur' => $get_gudangbarang['no_faktur'],
+                  'no_batch' => $portion['no_batch'],
+                  'no_faktur' => $portion['no_faktur'],
                   'keterangan' => $_POST['no_rawat'] . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $_POST['no_rawat']) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $_POST['no_rawat']))
                 ]);
-    
+
               $this->db('detail_pemberian_obat')
                 ->save([
                   'tgl_perawatan' => $_POST['tgl_perawatan'],
                   'jam' => $_POST['jam_rawat'],
                   'no_rawat' => $_POST['no_rawat'],
                   'kode_brng' => $kode_brng_val,
-                  'h_beli' => $kapasitas['h_beli'],
-                  'biaya_obat' => $kapasitas['dasar'],
-                  'jml' => $jml,
+                  'h_beli' => $portion['h_beli'],
+                  'biaya_obat' => $this->calculateDrugUnitPrice($portion['h_beli']),
+                  'jml' => $portion['jml'],
                   'embalase' => $this->settings->get('farmasi.embalase'),
                   'tuslah' => $this->settings->get('farmasi.tuslah'),
-                  'total' => $kapasitas['dasar'] * $jml,
+                  'total' => $this->calculateDrugSubtotal($portion['h_beli'], $portion['jml']),
                   'status' => 'Ranap',
                   'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
-                  'no_batch' => $get_gudangbarang['no_batch'],
-                  'no_faktur' => $get_gudangbarang['no_faktur']
+                  'no_batch' => $portion['no_batch'],
+                  'no_faktur' => $portion['no_faktur']
                 ]);
-    
+              }
+
               $this->db('detail_obat_racikan')
                 ->save([
                   'tgl_perawatan' => $_POST['tgl_perawatan'],
@@ -297,6 +510,15 @@ class Admin extends AdminModule
       if($_POST['penyerahan'] == 'penyerahan') {
         $this->db('resep_obat')->where('no_resep', $_POST['no_resep'])->save(['tgl_penyerahan' => $tgl_rawat, 'jam_penyerahan' => $jam_rawat]);
       } else {
+        // Validasi dijalankan dalam satu transaksi: bila ada kegagalan di tengah
+        // (mis. bentrok primary key), seluruh perubahan stok & tagihan ikut
+        // dibatalkan agar resep tidak tersangkut setengah jadi.
+        $pdo = $this->db()->pdo();
+        $transaksi_validasi = !$pdo->inTransaction();
+        if ($transaksi_validasi) {
+          $pdo->beginTransaction();
+        }
+        try {
         $get_resep_dokter_nonracikan = $this->db('resep_dokter')
           ->select([
               'kode_brng' => 'kode_brng',
@@ -320,6 +542,17 @@ class Admin extends AdminModule
           ->where('resep_dokter_racikan.no_resep', $_POST['no_resep'])
           ->toArray();
         $get_resep_dokter = array_merge($get_resep_dokter_nonracikan, $get_resep_dokter_racikan);
+
+        // Obat yang sama bisa tercatat lebih dari sekali dalam satu resep
+        // (diresepkan berulang, atau terbagi di beberapa grup racikan).
+        // Jumlahnya dijumlahkan agar stok & tagihan dikeluarkan hanya sekali
+        // dan tidak bentrok primary key pada detail_pemberian_obat/aturan_pakai.
+        $jumlah_per_barang = [];
+        foreach ($get_resep_dokter as $item) {
+          $kd = $item['kode_brng'];
+          $jumlah_per_barang[$kd] = (isset($jumlah_per_barang[$kd]) ? $jumlah_per_barang[$kd] : 0) + (float) $item['jml'];
+        }
+        $sudah_ditagih = [];
 
         if(!empty($get_resep_dokter_racikan)) {
             // Group by no_racik to avoid duplicate inserts
@@ -354,16 +587,74 @@ class Admin extends AdminModule
 
         foreach ($get_resep_dokter as $item) {
 
-          $jumlah = isset($jumlahData[$item['kode_brng']]) ? $jumlahData[$item['kode_brng']] : $item['jml'];
+          $kd_barang = $item['kode_brng'];
+          $baris_pertama = !isset($sudah_ditagih[$kd_barang]);
+          $sudah_ditagih[$kd_barang] = true;
+
+          // $jumlah_grup = jumlah baris/grup ini, $jumlah = jumlah total per obat
+          // (dipakai untuk pengeluaran stok & tagihan).
+          $jumlah_grup = isset($jumlahData[$kd_barang]) ? $jumlahData[$kd_barang] : $item['jml'];
+          $jumlah = isset($jumlahData[$kd_barang]) ? $jumlahData[$kd_barang] : $jumlah_per_barang[$kd_barang];
           $kandungan = isset($kandunganData[$item['kode_brng']]) ? $kandunganData[$item['kode_brng']] : (isset($item['kandungan']) ? $item['kandungan'] : 0);
 
           if(isset($item['no_racik'])) {
              $jumlah_racik = isset($item['jml_dr']) ? $item['jml_dr'] : (isset($jumlahData[$item['kode_brng']]) ? $jumlahData[$item['kode_brng']] : $item['jml']);
-             $jumlah = isset($jumlahData[$item['kode_brng']]) ? $jumlahData[$item['kode_brng']] : $item['jml'];
+             $jumlah = isset($jumlahData[$kd_barang]) ? $jumlahData[$kd_barang] : $jumlah_per_barang[$kd_barang];
+          }
+
+          // Baris kembar (obat sama pada resep/racikan lain): stok & tagihan sudah
+          // dihitung di baris pertama, sisanya hanya pembaruan data racikan grup ini.
+          if (!$baris_pertama) {
+            if (isset($item['no_racik'])) {
+              $this->db('resep_dokter_racikan')
+                ->where('no_resep', $_POST['no_resep'])
+                ->where('no_racik', $item['no_racik'])
+                ->update([
+                  'jml_dr' => $jumlah_racik
+                ]);
+              $this->db('resep_dokter_racikan_detail')
+                ->where('no_resep', $_POST['no_resep'])
+                ->where('no_racik', $item['no_racik'])
+                ->where('kode_brng', $item['kode_brng'])
+                ->update([
+                  'jml' => $jumlah_grup,
+                  'kandungan' => $kandungan
+                ]);
+              $this->db('detail_obat_racikan')
+                ->save([
+                  'tgl_perawatan' => $tgl_rawat,
+                  'jam' => $jam_rawat,
+                  'no_rawat' => $_POST['no_rawat'],
+                  'no_racik' => $item['no_racik'],
+                  'kode_brng' => $item['kode_brng']
+                ]);
+            }
+            continue;
           }
 
           $get_gudangbarang = $this->db('gudangbarang')->where('kode_brng', $item['kode_brng'])->where('kd_bangsal', $this->settings->get('farmasi.deporanap'))->oneArray();
+          if (!$get_gudangbarang) { $get_gudangbarang = ['stok' => 0, 'no_batch' => '0', 'no_faktur' => '0']; }
           $get_databarang = $this->db('databarang')->where('kode_brng', $item['kode_brng'])->oneArray();
+
+          // Alokasi FEFO per batch: harga mengikuti batch yang benar-benar dikeluarkan
+          $terapkanBatch = trim((string)$this->settings->get('farmasi.terapkan_no_batch')) !== 'Tidak';
+          $portions = \Systems\PharmacyBatches::allocateWithFallback($this->db()->pdo(), $item['kode_brng'], $this->settings->get('farmasi.deporanap'), (float)$jumlah);
+          foreach ($portions as &$portion) {
+            if ((float)$portion['h_beli'] <= 0) {
+              $portion['h_beli'] = (float) ($get_databarang['h_beli'] ?? 0);
+            }
+          }
+          unset($portion);
+          if (!$terapkanBatch) {
+            $jual_master = (float) ($get_databarang['dasar'] ?? 0);
+            $portions = [[
+              'no_batch' => $portions[0]['no_batch'] ?? ($get_gudangbarang['no_batch'] ?? '0'),
+              'no_faktur' => $portions[0]['no_faktur'] ?? ($get_gudangbarang['no_faktur'] ?? '0'),
+              'h_beli' => $jual_master,
+              'expire' => null,
+              'jml' => (float) $jumlah,
+            ]];
+          }
 
           $this->db('gudangbarang')
             ->where('kode_brng', $item['kode_brng'])
@@ -382,26 +673,26 @@ class Admin extends AdminModule
             $this->db('resep_dokter_racikan_detail')
               ->where('no_resep', $_POST['no_resep'])
               ->where('no_racik', $item['no_racik'])
-              ->where('kode_brng', $item['kode_brng'])
-              ->update([
-                'jml' => $jumlah,
-                'kandungan' => $kandungan
-              ]);
+              ->where('kode_brng', $item['kode_brng'])                  ->update([
+                    'jml' => $jumlah_grup,
+                    'kandungan' => $kandungan
+                  ]);
           } else {
             $this->db('resep_dokter')
               ->where('no_resep', $_POST['no_resep'])
               ->where('kode_brng', $item['kode_brng'])
               ->update([
-                'jml' => $jumlah
+                'jml' => $jumlah_grup
               ]);
           }
 
+          foreach ($portions as $portion) {
           $this->db('riwayat_barang_medis')
             ->save([
               'kode_brng' => $item['kode_brng'],
               'stok_awal' => $get_gudangbarang['stok'],
               'masuk' => '0',
-              'keluar' => $jumlah,
+              'keluar' => $portion['jml'],
               'stok_akhir' => $get_gudangbarang['stok'] - $jumlah,
               'posisi' => 'Pemberian Obat',
               'tanggal' => $tgl_rawat,
@@ -409,8 +700,8 @@ class Admin extends AdminModule
               'petugas' => $this->core->getUserInfo('fullname', null, true),
               'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
               'status' => 'Simpan',
-              'no_batch' => $get_gudangbarang['no_batch'],
-              'no_faktur' => $get_gudangbarang['no_faktur'],
+              'no_batch' => $portion['no_batch'],
+              'no_faktur' => $portion['no_faktur'],
               'keterangan' => $_POST['no_rawat'] . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $_POST['no_rawat']) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $_POST['no_rawat']))
             ]);
 
@@ -423,17 +714,18 @@ class Admin extends AdminModule
               'jam' => $jam_rawat,
               'no_rawat' => $_POST['no_rawat'],
               'kode_brng' => $item['kode_brng'],
-              'h_beli' => $get_databarang['h_beli'],
-              'biaya_obat' => $get_databarang['dasar'],
-              'jml' => $jumlah,
+              'h_beli' => $portion['h_beli'],
+              'biaya_obat' => $this->calculateDrugUnitPrice($portion['h_beli']),
+              'jml' => $portion['jml'],
               'embalase' => $embalase,
               'tuslah' => $tuslah,
-              'total' => ($get_databarang['dasar'] * $jumlah) + $embalase + $tuslah,
+              'total' => $this->calculateDrugSubtotal($portion['h_beli'], $portion['jml']),
               'status' => 'Ranap',
               'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
-              'no_batch' => $get_gudangbarang['no_batch'],
-              'no_faktur' => $get_gudangbarang['no_faktur']
+              'no_batch' => $portion['no_batch'],
+              'no_faktur' => $portion['no_faktur']
             ]);
+          }
 
           $this->db('aturan_pakai')
             ->save([
@@ -458,6 +750,16 @@ class Admin extends AdminModule
         }
 
         $this->db('resep_obat')->where('no_resep', $_POST['no_resep'])->save(['tgl_perawatan' => $tgl_rawat, 'jam' => $jam_rawat]);
+        if ($transaksi_validasi) {
+          $pdo->commit();
+        }
+        } catch (\Throwable $e) {
+          if ($transaksi_validasi && $pdo->inTransaction()) {
+            $pdo->rollBack();
+          }
+          error_log('Validasi resep (apotek_ranap, no_resep=' . (isset($_POST['no_resep']) ? $_POST['no_resep'] : '-') . ') gagal: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+          throw $e;
+        }
       }
       exit();
     }
@@ -478,6 +780,7 @@ class Admin extends AdminModule
       $tuslah = isset($_POST['tuslah']) ? $_POST['tuslah'] : $this->settings->get('farmasi.tuslah');
       
       $get_gudangbarang = $this->db('gudangbarang')->where('kode_brng', $kode_brng)->where('kd_bangsal', $this->settings->get('farmasi.deporanap'))->oneArray();
+      if (!$get_gudangbarang) { $get_gudangbarang = ['stok' => 0, 'no_batch' => '0', 'no_faktur' => '0']; }
       $get_databarang = $this->db('databarang')->where('kode_brng', $kode_brng)->oneArray();
 
       if ($tipe == 'racikan') {
@@ -489,30 +792,54 @@ class Admin extends AdminModule
           // Hitung jumlah obat
           $jml = round(($jml_dr * $kandungan) / $kapasitas, 1);
           
-          // Kurangi stok
+          // Alokasi FEFO per batch, lalu kurangi stok
+          $terapkanBatch = trim((string)$this->settings->get('farmasi.terapkan_no_batch')) !== 'Tidak';
+          $portions = \Systems\PharmacyBatches::allocateWithFallback($this->db()->pdo(), $kode_brng, $this->settings->get('farmasi.deporanap'), (float)$jml);
+          foreach ($portions as &$portion) {
+            if ((float)$portion['h_beli'] <= 0) {
+              $portion['h_beli'] = (float) ($get_databarang['h_beli'] ?? 0);
+            }
+          }
+          unset($portion);
+          if (!$terapkanBatch) {
+            $jual_master = (float) ($get_databarang['dasar'] ?? 0);
+            $portions = [[
+              'no_batch' => $portions[0]['no_batch'] ?? ($get_gudangbarang['no_batch'] ?? '0'),
+              'no_faktur' => $portions[0]['no_faktur'] ?? ($get_gudangbarang['no_faktur'] ?? '0'),
+              'h_beli' => $jual_master,
+              'expire' => null,
+              'jml' => (float) $jml,
+            ]];
+          }
+          $keluar = 0;
+          foreach ($portions as $portion) {
+            $keluar += (float) $portion['jml'];
+          }
+
           $this->db('gudangbarang')
             ->where('kode_brng', $kode_brng)
             ->where('kd_bangsal', $this->settings->get('farmasi.deporanap'))
             ->update([
-              'stok' => $get_gudangbarang['stok'] - $jml
+              'stok' => $get_gudangbarang['stok'] - $keluar
             ]);
 
-          // Riwayat
+          // Riwayat & billing per portion batch
+          foreach ($portions as $portion) {
           $this->db('riwayat_barang_medis')
             ->save([
               'kode_brng' => $kode_brng,
               'stok_awal' => $get_gudangbarang['stok'],
               'masuk' => '0',
-              'keluar' => $jml,
-              'stok_akhir' => $get_gudangbarang['stok'] - $jml,
+              'keluar' => $portion['jml'],
+              'stok_akhir' => $get_gudangbarang['stok'] - $keluar,
               'posisi' => 'Pemberian Obat',
               'tanggal' => $tgl_rawat,
               'jam' => $jam_rawat,
               'petugas' => $this->core->getUserInfo('fullname', null, true),
               'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
               'status' => 'Simpan',
-              'no_batch' => $get_gudangbarang['no_batch'],
-              'no_faktur' => $get_gudangbarang['no_faktur'],
+              'no_batch' => $portion['no_batch'],
+              'no_faktur' => $portion['no_faktur'],
               'keterangan' => $no_rawat . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $no_rawat) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $no_rawat))
             ]);
 
@@ -528,24 +855,27 @@ class Admin extends AdminModule
           //       'jml' => $jml
           //   ]);
 
-          // Simpan ke detail pemberian obat (billing)
-          $this->db('detail_pemberian_obat')
-            ->save([
-              'tgl_perawatan' => $tgl_rawat,
-              'jam' => $jam_rawat,
-              'no_rawat' => $no_rawat,
-              'kode_brng' => $kode_brng,
-              'h_beli' => $get_databarang['h_beli'],
-              'biaya_obat' => $get_databarang['dasar'],
-              'jml' => $jml,
-              'embalase' => $embalase,
-              'tuslah' => $tuslah,
-              'total' => ($get_databarang['dasar'] * $jml) + $embalase + $tuslah,
-              'status' => 'Ranap',
-              'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
-              'no_batch' => $get_gudangbarang['no_batch'],
-              'no_faktur' => $get_gudangbarang['no_faktur']
-            ]);
+          // Simpan ke detail pemberian obat (billing) per portion batch
+          foreach ($portions as $portion) {
+            $this->db('detail_pemberian_obat')
+              ->save([
+                'tgl_perawatan' => $tgl_rawat,
+                'jam' => $jam_rawat,
+                'no_rawat' => $no_rawat,
+                'kode_brng' => $kode_brng,
+                'h_beli' => $portion['h_beli'],
+                'biaya_obat' => $this->calculateDrugUnitPrice($portion['h_beli']),
+                'jml' => $portion['jml'],
+                'embalase' => $embalase,
+                'tuslah' => $tuslah,
+                'total' => $this->calculateDrugSubtotal($portion['h_beli'], $portion['jml']),
+                'status' => 'Ranap',
+                'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
+                'no_batch' => $portion['no_batch'],
+                'no_faktur' => $portion['no_faktur']
+              ]);
+          }
+          } // end foreach portions
 
           $this->db('detail_obat_racikan')
             ->save([
@@ -563,37 +893,64 @@ class Admin extends AdminModule
             'jml' => htmlspecialchars($jml, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
             'kandungan' => htmlspecialchars($kandungan, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
             'kapasitas' => htmlspecialchars($kapasitas, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
-            'ralan' => isset($get_databarang['dasar']) ? $get_databarang['dasar'] : 0,
+            'ralan' => isset($get_databarang['dasar']) ? $this->calculateDrugUnitPrice($get_databarang['dasar']) : 0,
+            'total_harga' => isset($get_databarang['dasar']) ? $this->calculateDrugGrandTotal($get_databarang['dasar'], $jml, $embalase, $tuslah) : 0,
             'embalase' => htmlspecialchars($embalase, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
             'tuslah' => htmlspecialchars($tuslah, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
           ]);
           exit();
       } else {
-        $get_gudangbarang = $this->db('gudangbarang')->where('kode_brng', $_POST['kode_brng'])->where('kd_bangsal', $this->settings->get('farmasi.deporanap'))->oneArray();
+        $tmp_gudang = $this->db('gudangbarang')->where('kode_brng', $_POST['kode_brng'])->where('kd_bangsal', $this->settings->get('farmasi.deporanap'))->oneArray();
+        $get_gudangbarang = $tmp_gudang ?: ['stok' => 0, 'no_batch' => '0', 'no_faktur' => '0'];
         $get_databarang = $this->db('databarang')->where('kode_brng', $_POST['kode_brng'])->oneArray();
+
+        // Alokasi FEFO per batch
+        $terapkanBatch = trim((string)$this->settings->get('farmasi.terapkan_no_batch')) !== 'Tidak';
+        $portions = \Systems\PharmacyBatches::allocateWithFallback($this->db()->pdo(), $_POST['kode_brng'], $this->settings->get('farmasi.deporanap'), (float)$_POST['jml']);
+        foreach ($portions as &$portion) {
+          if ((float)$portion['h_beli'] <= 0) {
+            $portion['h_beli'] = (float) ($get_databarang['h_beli'] ?? 0);
+          }
+        }
+        unset($portion);
+        if (!$terapkanBatch) {
+          $jual_master = (float) ($get_databarang['dasar'] ?? 0);
+          $portions = [[
+            'no_batch' => $portions[0]['no_batch'] ?? ($get_gudangbarang['no_batch'] ?? '0'),
+            'no_faktur' => $portions[0]['no_faktur'] ?? ($get_gudangbarang['no_faktur'] ?? '0'),
+            'h_beli' => $jual_master,
+            'expire' => null,
+            'jml' => (float) $_POST['jml'],
+          ]];
+        }
+        $keluar = 0;
+        foreach ($portions as $portion) {
+          $keluar += (float) $portion['jml'];
+        }
 
         $this->db('gudangbarang')
           ->where('kode_brng', $_POST['kode_brng'])
           ->where('kd_bangsal', $this->settings->get('farmasi.deporanap'))
           ->update([
-            'stok' => $get_gudangbarang['stok'] - $_POST['jml']
+            'stok' => $get_gudangbarang['stok'] - $keluar
           ]);
 
+        foreach ($portions as $portion) {
         $this->db('riwayat_barang_medis')
           ->save([
             'kode_brng' => $_POST['kode_brng'],
             'stok_awal' => $get_gudangbarang['stok'],
             'masuk' => '0',
-            'keluar' => $_POST['jml'],
-            'stok_akhir' => $get_gudangbarang['stok'] - $_POST['jml'],
+            'keluar' => $portion['jml'],
+            'stok_akhir' => $get_gudangbarang['stok'] - $keluar,
             'posisi' => 'Pemberian Obat',
             'tanggal' => $_POST['tgl_peresepan'],
             'jam' => $_POST['jam_peresepan'],
             'petugas' => $this->core->getUserInfo('fullname', null, true),
             'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
             'status' => 'Simpan',
-            'no_batch' => $get_gudangbarang['no_batch'],
-            'no_faktur' => $get_gudangbarang['no_faktur'],
+            'no_batch' => $portion['no_batch'],
+            'no_faktur' => $portion['no_faktur'],
             'keterangan' => $no_rawat . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $no_rawat) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $no_rawat))
           ]);
 
@@ -611,17 +968,18 @@ class Admin extends AdminModule
             'jam' => $_POST['jam_peresepan'],
             'no_rawat' => $no_rawat,
             'kode_brng' => $_POST['kode_brng'],
-            'h_beli' => $get_databarang['h_beli'],
-            'biaya_obat' => $get_databarang['dasar'],
-            'jml' => $_POST['jml'],
+            'h_beli' => $portion['h_beli'],
+            'biaya_obat' => $this->calculateDrugUnitPrice($portion['h_beli']),
+            'jml' => $portion['jml'],
             'embalase' => $this->settings->get('farmasi.embalase'),
             'tuslah' => $this->settings->get('farmasi.tuslah'),
-            'total' => ($get_databarang['dasar'] * $_POST['jml']) + $embalase + $tuslah,
+            'total' => $this->calculateDrugSubtotal($portion['h_beli'], $portion['jml']),
             'status' => 'Ranap',
             'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
-            'no_batch' => $get_gudangbarang['no_batch'],
-            'no_faktur' => $get_gudangbarang['no_faktur']
+            'no_batch' => $portion['no_batch'],
+            'no_faktur' => $portion['no_faktur']
           ]);
+        }
 
         $this->db('aturan_pakai')
           ->save([
@@ -634,7 +992,8 @@ class Admin extends AdminModule
 
         $get_databarang['jml'] = htmlspecialchars($_POST['jml'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $get_databarang['aturan_pakai'] = htmlspecialchars($_POST['aturan_pakai'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $get_databarang['ralan'] = ($get_databarang['dasar'] * $_POST['jml']) + $embalase + $tuslah;
+        $get_databarang['ralan'] = $this->calculateDrugUnitPrice($get_databarang['dasar']);
+        $get_databarang['total_harga'] = $this->calculateDrugGrandTotal($get_databarang['dasar'], $_POST['jml'], $embalase, $tuslah);
         $get_databarang['embalase'] = htmlspecialchars($embalase, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $get_databarang['tuslah'] = htmlspecialchars($tuslah, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         echo json_encode(htmlspecialchars_array($get_databarang));
@@ -692,23 +1051,64 @@ class Admin extends AdminModule
                     'stok' => $get_gudangbarang['stok'] + $jml
                 ]);
 
-            $this->db('riwayat_barang_medis')
-                ->save([
-                    'kode_brng' => $kode_brng,
-                    'stok_awal' => $get_gudangbarang['stok'],
-                    'masuk' => $jml,
-                    'keluar' => '0',
-                    'stok_akhir' => $get_gudangbarang['stok'] + $jml,
-                    'posisi' => 'Pemberian Obat',
-                    'tanggal' => date('Y-m-d'),
-                    'jam' => date('H:i:s'),
-                    'petugas' => $this->core->getUserInfo('fullname', null, true),
-                    'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
-                    'status' => 'Hapus',
-                    'no_batch' => $get_gudangbarang['no_batch'],
-                    'no_faktur' => $get_gudangbarang['no_faktur'],
-                    'keterangan' => 'Hapus resep no rawat ' . $no_rawat
-                ]);
+            $detail_rows = $this->db('detail_pemberian_obat')
+                ->where('no_rawat', $no_rawat)
+                ->where('kode_brng', $kode_brng)
+                ->where('tgl_perawatan', $tgl_peresepan)
+                ->where('jam', $jam_peresepan)
+                ->where('status', 'Ranap')
+                ->toArray();
+            \Systems\PharmacyBatches::credit($this->db()->pdo(), $kode_brng, $this->settings->get('farmasi.deporanap'), $get_gudangbarang['no_batch'], $get_gudangbarang['no_faktur'], (float)$jml);
+
+            // Riwayat Hapus per batch asal
+            if (!empty($detail_rows)) {
+                foreach ($detail_rows as $detail_row) {
+                    \Systems\PharmacyBatches::credit(
+                        $this->db()->pdo(),
+                        $kode_brng,
+                        $this->settings->get('farmasi.deporanap'),
+                        $detail_row['no_batch'],
+                        $detail_row['no_faktur'],
+                        $detail_row['jml'],
+                        $detail_row['h_beli']
+                    );
+                    $this->db('riwayat_barang_medis')
+                        ->save([
+                            'kode_brng' => $kode_brng,
+                            'stok_awal' => $get_gudangbarang['stok'],
+                            'masuk' => $detail_row['jml'],
+                            'keluar' => '0',
+                            'stok_akhir' => $get_gudangbarang['stok'] + $jml,
+                            'posisi' => 'Pemberian Obat',
+                            'tanggal' => date('Y-m-d'),
+                            'jam' => date('H:i:s'),
+                            'petugas' => $this->core->getUserInfo('fullname', null, true),
+                            'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
+                            'status' => 'Hapus',
+                            'no_batch' => $detail_row['no_batch'],
+                            'no_faktur' => $detail_row['no_faktur'],
+                            'keterangan' => 'Hapus resep no rawat ' . $no_rawat
+                        ]);
+                }
+            } else {
+                $this->db('riwayat_barang_medis')
+                    ->save([
+                        'kode_brng' => $kode_brng,
+                        'stok_awal' => $get_gudangbarang['stok'],
+                        'masuk' => $jml,
+                        'keluar' => '0',
+                        'stok_akhir' => $get_gudangbarang['stok'] + $jml,
+                        'posisi' => 'Pemberian Obat',
+                        'tanggal' => date('Y-m-d'),
+                        'jam' => date('H:i:s'),
+                        'petugas' => $this->core->getUserInfo('fullname', null, true),
+                        'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
+                        'status' => 'Hapus',
+                        'no_batch' => $get_gudangbarang['no_batch'],
+                        'no_faktur' => $get_gudangbarang['no_faktur'],
+                        'keterangan' => 'Hapus resep no rawat ' . $no_rawat
+                    ]);
+            }
 
             $this->db('detail_pemberian_obat')
                 ->where('no_rawat', $no_rawat)
@@ -780,6 +1180,26 @@ class Admin extends AdminModule
 
         if ($item_billing) {
             $get_gudangbarang = $this->db('gudangbarang')->where('kode_brng', $kode_brng)->where('kd_bangsal', $this->settings->get('farmasi.deporanap'))->oneArray();
+            if (!$get_gudangbarang) { $get_gudangbarang = ['stok' => 0, 'no_batch' => '0', 'no_faktur' => '0']; }
+
+            // Kembalikan stok ke batch yang tercatat di detail pemberian
+            $detail_rows = $this->db('detail_pemberian_obat')
+              ->where('no_rawat', $no_rawat)
+              ->where('tgl_perawatan', $tgl_perawatan)
+              ->where('jam', $jam)
+              ->where('kode_brng', $kode_brng)
+              ->toArray();
+            foreach ($detail_rows as $detail_row) {
+              \Systems\PharmacyBatches::credit(
+                $this->db()->pdo(),
+                $kode_brng,
+                $this->settings->get('farmasi.deporanap'),
+                $detail_row['no_batch'],
+                $detail_row['no_faktur'],
+                $detail_row['jml'],
+                $detail_row['h_beli']
+              );
+            }
 
             $this->db('gudangbarang')
             ->where('kode_brng', $kode_brng)
@@ -788,23 +1208,46 @@ class Admin extends AdminModule
               'stok' => $get_gudangbarang['stok'] + $item_billing['jml']
             ]);
 
-            $this->db('riwayat_barang_medis')
-              ->save([
-                'kode_brng' => $kode_brng,
-                'stok_awal' => $get_gudangbarang['stok'],
-                'masuk' => $item_billing['jml'],
-                'keluar' => '0',
-                'stok_akhir' => $get_gudangbarang['stok'] + $item_billing['jml'],
-                'posisi' => 'Pemberian Obat',
-                'tanggal' => $tgl_perawatan,
-                'jam' => $jam,
-                'petugas' => $this->core->getUserInfo('fullname', null, true),
-                'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
-                'status' => 'Hapus',
-                'no_batch' => $get_gudangbarang['no_batch'],
-                'no_faktur' => $get_gudangbarang['no_faktur'],
-                'keterangan' => $no_rawat . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $no_rawat) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $no_rawat))
-              ]);
+            // Riwayat Hapus per batch asal
+            if (!empty($detail_rows)) {
+              foreach ($detail_rows as $detail_row) {
+                $this->db('riwayat_barang_medis')
+                  ->save([
+                    'kode_brng' => $kode_brng,
+                    'stok_awal' => $get_gudangbarang['stok'],
+                    'masuk' => $detail_row['jml'],
+                    'keluar' => '0',
+                    'stok_akhir' => $get_gudangbarang['stok'] + $item_billing['jml'],
+                    'posisi' => 'Pemberian Obat',
+                    'tanggal' => $tgl_perawatan,
+                    'jam' => $jam,
+                    'petugas' => $this->core->getUserInfo('fullname', null, true),
+                    'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
+                    'status' => 'Hapus',
+                    'no_batch' => $detail_row['no_batch'],
+                    'no_faktur' => $detail_row['no_faktur'],
+                    'keterangan' => $no_rawat . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $no_rawat) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $no_rawat))
+                  ]);
+              }
+            } else {
+              $this->db('riwayat_barang_medis')
+                ->save([
+                  'kode_brng' => $kode_brng,
+                  'stok_awal' => $get_gudangbarang['stok'],
+                  'masuk' => $item_billing['jml'],
+                  'keluar' => '0',
+                  'stok_akhir' => $get_gudangbarang['stok'] + $item_billing['jml'],
+                  'posisi' => 'Pemberian Obat',
+                  'tanggal' => $tgl_perawatan,
+                  'jam' => $jam,
+                  'petugas' => $this->core->getUserInfo('fullname', null, true),
+                  'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
+                  'status' => 'Hapus',
+                  'no_batch' => $get_gudangbarang['no_batch'],
+                  'no_faktur' => $get_gudangbarang['no_faktur'],
+                  'keterangan' => $no_rawat . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $no_rawat) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $no_rawat))
+                ]);
+            }
         }
 
         // 3. Delete from detail_pemberian_obat (Unconditional delete based on keys)
@@ -878,7 +1321,12 @@ class Admin extends AdminModule
           $jml_value = isset($value['jml']) ? floatval($value['jml']) : 0;
           $dasar_value = isset($value['dasar']) ? floatval($value['dasar']) : 0;
           
-          $value['ranap'] = ($jml_value * $dasar_value) + $this->settings->get('farmasi.embalase') + $this->settings->get('farmasi.tuslah');
+          $value['ranap'] = $this->calculateDrugGrandTotal(
+            $dasar_value,
+            $jml_value,
+            $this->settings->get('farmasi.embalase'),
+            $this->settings->get('farmasi.tuslah')
+          );
           $jumlah_total_resep += floatval($value['ranap']);
         }
 
@@ -918,7 +1366,12 @@ class Admin extends AdminModule
           ->where('no_resep', $row['no_resep'])
           ->toArray();
         foreach ($row['resep_dokter_racikan_detail'] as &$value) {
-          $value['ranap'] = ($value['jml'] * $value['dasar']) + $this->settings->get('farmasi.embalase') + $this->settings->get('farmasi.tuslah');
+          $value['ranap'] = $this->calculateDrugGrandTotal(
+            $value['dasar'],
+            $value['jml'],
+            $this->settings->get('farmasi.embalase'),
+            $this->settings->get('farmasi.tuslah')
+          );
           $jumlah_total_resep_racikan += floatval($value['ranap']);
         }
 
@@ -961,7 +1414,7 @@ class Admin extends AdminModule
         $data_barang = $this->db('databarang')->where('kode_brng', $row['kode_brng'])->oneArray();
         $row['nama_brng'] = isset($data_barang['nama_brng']) ? $data_barang['nama_brng'] : '';
         $row['ranap'] = isset($data_barang['dasar']) ? floatval($data_barang['dasar']) : 0;
-        $jumlah_total_obat += floatval($row['total']);
+        $jumlah_total_obat += (float) ($row['total'] ?? 0) + (float) ($row['embalase'] ?? 0) + (float) ($row['tuslah'] ?? 0);
         $detail_pemberian_obat[] = $row;
       }
 
@@ -993,7 +1446,7 @@ class Admin extends AdminModule
              
              if($detail) {
                  $detail['kandungan'] = isset($map['kandungan']) ? $map['kandungan'] : '';
-                 $jumlah_total_obat2 += floatval($detail['total']);
+                 $jumlah_total_obat2 += (float) ($detail['total'] ?? 0) + (float) ($detail['embalase'] ?? 0) + (float) ($detail['tuslah'] ?? 0);
                  $row['detail_pemberian_obat'][] = $detail;
              }
         }
@@ -1001,7 +1454,211 @@ class Admin extends AdminModule
         $detail_pemberian_obat2[] = $row;
       }
 
-      echo $this->draw('rincian.html', ['jumlah_total_resep' => $jumlah_total_resep, 'jumlah_total_obat' => $jumlah_total_obat, 'jumlah_total_obat2' => $jumlah_total_obat2, 'resep' => htmlspecialchars_array($resep), 'resep_racikan' => htmlspecialchars_array($resep_racikan), 'jumlah_total_resep_racikan' => $jumlah_total_resep_racikan, 'detail_pemberian_obat' => htmlspecialchars_array($detail_pemberian_obat), 'detail_pemberian_obat_racikan' => htmlspecialchars_array($detail_pemberian_obat2), 'no_rawat' => htmlspecialchars($_POST['no_rawat'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')]);
+      $pasien = $this->db('pasien')->where('no_rkm_medis', $this->core->getRegPeriksaInfo('no_rkm_medis', $_POST['no_rawat']))->oneArray();
+      $reg_periksa = $this->db('reg_periksa')->where('no_rawat', $_POST['no_rawat'])->oneArray();
+      $billingParsialEnabled = $this->isBillingParsialEnabled();
+      $parsialTotal = (float) $jumlah_total_obat + (float) $jumlah_total_obat2;
+      $parsialPaid = $billingParsialEnabled ? (float) $this->getParsialPaidTotalObat($_POST['no_rawat']) : 0;
+      $parsialRemaining = $parsialTotal - $parsialPaid;
+      if ($parsialRemaining < 0) {
+        $parsialRemaining = 0;
+      }
+      if (!$billingParsialEnabled) {
+        $parsialRemaining = 0;
+      }
+      $parsialHistory = $billingParsialEnabled ? $this->getParsialHistoryObat($_POST['no_rawat']) : [];
+
+      echo $this->draw('rincian.html', [
+        'jumlah_total_resep' => $jumlah_total_resep,
+        'jumlah_total_obat' => $jumlah_total_obat,
+        'jumlah_total_obat2' => $jumlah_total_obat2,
+        'resep' => htmlspecialchars_array($resep),
+        'resep_racikan' => htmlspecialchars_array($resep_racikan),
+        'jumlah_total_resep_racikan' => $jumlah_total_resep_racikan,
+        'detail_pemberian_obat' => htmlspecialchars_array($detail_pemberian_obat),
+        'detail_pemberian_obat_racikan' => htmlspecialchars_array($detail_pemberian_obat2),
+        'no_rawat' => htmlspecialchars($_POST['no_rawat'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+        'pasien' => $pasien,
+        'reg_periksa' => $reg_periksa,
+        'billing_parsial_enabled' => $billingParsialEnabled ? 'true' : 'false',
+        'parsial_total_obat' => $parsialTotal,
+        'parsial_paid_obat' => $parsialPaid,
+        'parsial_remaining_obat' => $parsialRemaining,
+        'parsial_history_obat' => htmlspecialchars_array($parsialHistory)
+      ]);
+      exit();
+    }
+
+    public function postBayarparsial()
+    {
+      if (!$this->isBillingParsialEnabled()) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 'error', 'message' => 'Fitur billing parsial tidak diaktifkan.']);
+        exit();
+      }
+
+      $noRawat = trim((string) ($_POST['no_rawat'] ?? ''));
+      $metode = trim((string) ($_POST['metode'] ?? 'Tunai'));
+      $jumlah = (float) str_replace(',', '.', (string) ($_POST['jumlah_bayar'] ?? 0));
+
+      if ($noRawat === '' || $jumlah <= 0) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 'error', 'message' => 'Data pembayaran tidak valid.']);
+        exit();
+      }
+
+      $total = 0;
+      try {
+        $stmt = $this->core->db()->pdo()->prepare("SELECT COALESCE(SUM(total + embalase + tuslah), 0) AS total FROM detail_pemberian_obat WHERE no_rawat = ? AND status = 'Ranap'");
+        $stmt->execute([$noRawat]);
+        $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+        $total = (float) ($row['total'] ?? 0);
+      } catch (\Exception $e) {
+        $total = 0;
+      }
+
+      if ($total <= 0) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 'error', 'message' => 'Tidak ada tagihan obat untuk rawat ini.']);
+        exit();
+      }
+
+      $paid = (float) $this->getParsialPaidTotalObat($noRawat);
+      $remaining = $total - $paid;
+      if ($remaining < 0) {
+        $remaining = 0;
+      }
+      if ($remaining <= 0) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 'error', 'message' => 'Tagihan obat sudah lunas.']);
+        exit();
+      }
+      if ($jumlah > $remaining) {
+        $jumlah = $remaining;
+      }
+
+      try {
+        $pdo = $this->core->db()->pdo();
+        $pdo->beginTransaction();
+
+        $stmt = $pdo->prepare("INSERT INTO mlite_billing_pembayaran (no_rawat, tgl_bayar, jam_bayar, metode, jumlah_bayar, id_user, keterangan)
+          VALUES (?, ?, ?, ?, ?, ?, ?)");
+        $stmt->execute([
+          $noRawat,
+          date('Y-m-d'),
+          date('H:i:s'),
+          $metode !== '' ? $metode : 'Tunai',
+          $jumlah,
+          (int) $this->core->getUserInfo('id'),
+          'Parsial Obat'
+        ]);
+        $pembayaranId = (int) $pdo->lastInsertId();
+
+        $stmt = $pdo->prepare("INSERT INTO mlite_billing_pembayaran_detail (pembayaran_id, kelompok, jumlah_alokasi, ref_modul, kd_jenis_prw, tgl_periksa, jam, status_periksa)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->execute([$pembayaranId, 'OBAT', $jumlah, 'apotek_ranap', null, null, null, null]);
+
+        $pdo->commit();
+      } catch (\Exception $e) {
+        try { $this->core->db()->pdo()->rollBack(); } catch (\Exception $x) {}
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 'error', 'message' => 'Gagal menyimpan pembayaran parsial.']);
+        exit();
+      }
+
+      header('Content-Type: application/json');
+      echo json_encode(['status' => 'success', 'message' => 'Pembayaran parsial berhasil disimpan.', 'pembayaran_id' => $pembayaranId]);
+      exit();
+    }
+
+    public function anyNotaparsial()
+    {
+      $username = $this->core->checkAuth('GET');
+      if (!$this->core->checkPermission($username, 'can_read', 'apotek_ranap')) {
+        echo 'Anda tidak punya izin.';
+        exit();
+      }
+
+      if (!$this->isBillingParsialEnabled()) {
+        echo 'Fitur billing parsial tidak diaktifkan.';
+        exit();
+      }
+
+      $settings = $this->settings('settings');
+      $this->tpl->set('settings', $this->tpl->noParse_array(htmlspecialchars_array($settings)));
+
+      $pembayaranId = (int) ($_GET['pembayaran_id'] ?? 0);
+      if ($pembayaranId <= 0) {
+        echo 'ID pembayaran tidak valid.';
+        exit();
+      }
+
+      $pdo = $this->core->db()->pdo();
+      try {
+        $stmt = $pdo->prepare("SELECT h.id, h.no_rawat, h.tgl_bayar, h.jam_bayar, h.metode, h.jumlah_bayar, h.id_user, h.keterangan,
+          COALESCE(p.nama, u.fullname) AS nama_kasir
+          FROM mlite_billing_pembayaran h
+          LEFT JOIN mlite_users u ON u.id = h.id_user
+          LEFT JOIN pegawai p ON p.nik = u.username
+          WHERE h.id = ?");
+        $stmt->execute([$pembayaranId]);
+        $pembayaran = $stmt->fetch(\PDO::FETCH_ASSOC);
+      } catch (\Exception $e) {
+        $pembayaran = null;
+      }
+
+      if (!$pembayaran) {
+        echo 'Data pembayaran tidak ditemukan.';
+        exit();
+      }
+
+      $noRawat = (string) ($pembayaran['no_rawat'] ?? '');
+
+      try {
+        $stmt = $pdo->prepare("SELECT d.id, d.jumlah_alokasi, 'Obat & BHP' AS nm_perawatan
+          FROM mlite_billing_pembayaran_detail d
+          WHERE d.pembayaran_id = ? AND d.kelompok = 'OBAT'
+          ORDER BY d.id ASC");
+        $stmt->execute([$pembayaranId]);
+        $detail = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+      } catch (\Exception $e) {
+        $detail = [];
+      }
+
+      $totalDetail = 0;
+      foreach ($detail as $d) {
+        $totalDetail += (float) ($d['jumlah_alokasi'] ?? 0);
+      }
+
+      $reg = $this->db('reg_periksa')->where('no_rawat', $noRawat)->oneArray();
+      $pasien = [];
+      if (!empty($reg['no_rkm_medis'])) {
+        $pasien = $this->db('pasien')->where('no_rkm_medis', $reg['no_rkm_medis'])->oneArray();
+      }
+
+      $namaKasir = trim((string) ($pembayaran['nama_kasir'] ?? ''));
+      if ($namaKasir === '') {
+        $namaKasir = $this->core->getUserInfo('fullname', null, true);
+      }
+
+      $show = isset($_GET['show']) ? (string) $_GET['show'] : 'kecil';
+      if ($show === 'besar') {
+        echo $this->draw('nota_parsial.besar.html', [
+          'pembayaran' => htmlspecialchars_array($pembayaran),
+          'detail' => htmlspecialchars_array($detail),
+          'pasien' => htmlspecialchars_array($pasien),
+          'nama_kasir' => htmlspecialchars($namaKasir, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+          'total_detail' => $totalDetail
+        ]);
+      } else {
+        echo $this->draw('nota_parsial.kecil.html', [
+          'pembayaran' => htmlspecialchars_array($pembayaran),
+          'detail' => htmlspecialchars_array($detail),
+          'pasien' => htmlspecialchars_array($pasien),
+          'nama_kasir' => htmlspecialchars($namaKasir, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+          'total_detail' => $totalDetail
+        ]);
+      }
       exit();
     }
 
@@ -1014,6 +1671,19 @@ class Admin extends AdminModule
         ->like('databarang.nama_brng', '%'.htmlspecialchars($_POST['obat'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
         ->limit(10)
         ->toArray();
+      $terapkanBatch = trim((string)$this->settings->get('farmasi.terapkan_no_batch')) !== 'Tidak';
+      foreach ($obat as &$row) {
+        if ($terapkanBatch) {
+          $efo = \Systems\PharmacyBatches::getOldestPortion($this->db()->pdo(), $row['kode_brng'], $this->settings->get('farmasi.deporanap'));
+          if ($efo && trim((string)$efo['no_batch']) !== '' && $efo['no_batch'] !== '0') {
+            $row['no_batch_fefo'] = $efo['no_batch'];
+            $row['expire_fefo'] = $efo['expire'];
+            $row['stok_batch_fefo'] = $efo['stok'];
+            $row['h_beli_batch_fefo'] = $efo['h_beli'];
+          }
+        }
+      }
+      unset($row);
       echo $this->draw('obat.html', ['obat' => htmlspecialchars_array($obat)]);
       exit();
     }
@@ -1040,7 +1710,7 @@ class Admin extends AdminModule
                 'kode_brng' => $row['kode_brng'],
                 'nama_brng'  => $row['nama_brng'],
                 'stok'  => $row['stok'],
-                'ralan'  => $row['ralan']
+                'ralan'  => $this->calculateDrugUnitPrice(isset($row['ralan']) ? $row['ralan'] : $row['dasar'])
             );
           }
           echo json_encode(htmlspecialchars_array($array), true);
@@ -1185,11 +1855,11 @@ class Admin extends AdminModule
 
       /* ================= RENDER HTML ================= */
       $html = $this->draw('cetak.etiket.html', [
-        'pasien'   => $pasien,
-        'no_rm'    => $no_rm,
-        'tanggal'  => $tanggal,
-        'settings' => $this->settings('settings'),
-        'farmasi'  => $this->settings('farmasi'),
+        'pasien'   => htmlspecialchars_array($pasien),
+        'no_rm'    => htmlspecialchars_array($no_rm),
+        'tanggal'  => htmlspecialchars_array($tanggal),
+        'settings' => htmlspecialchars_array($this->settings('settings')),
+        'farmasi'  => htmlspecialchars_array($this->settings('farmasi')),
         'detail'   => htmlspecialchars_array($detail_pemberian_obat)
       ]);
 
@@ -1273,13 +1943,13 @@ class Admin extends AdminModule
 
       // ⬇️ render HTML langsung
       $html = $this->draw('cetak.eresep.html', [
-        'pasien'   => $pasien,
+        'pasien'   => htmlspecialchars_array($pasien),
         'no_rm'    => $no_rm,
-        'umur'     => $umur . ' ' . $stts,
-        'alamat'   => $alamat,
-        'tanggal'  => $tanggal,
-        'settings' => $this->settings('settings'),
-        'detail'   => $detail
+        'umur'     => htmlspecialchars_array($umur . ' ' . $stts),
+        'alamat'   => htmlspecialchars_array($alamat),
+        'tanggal'  => htmlspecialchars_array($tanggal),
+        'settings' => htmlspecialchars_array($this->settings('settings')),
+        'detail'   => htmlspecialchars_array($detail)
       ]);
 
       $mpdf = new \Mpdf\Mpdf([
@@ -1298,10 +1968,164 @@ class Admin extends AdminModule
       exit;
     }
 
+    public function getCetakTelaahResep($no_resep)
+    {
+      $embalase = (float) $this->settings->get('farmasi.embalase');
+      $tuslah = (float) $this->settings->get('farmasi.tuslah');
+
+      $header = $this->db('resep_obat')
+        ->select('resep_obat.*')
+        ->select('reg_periksa.no_reg')
+        ->select('reg_periksa.umurdaftar')
+        ->select('reg_periksa.sttsumur')
+        ->select('pasien.no_rkm_medis')
+        ->select('pasien.nm_pasien')
+        ->select('pasien.alamat')
+        ->select('dokter.nm_dokter')
+        ->select('penjab.png_jawab')
+        ->select('bangsal.nm_bangsal')
+        ->select('kamar.kd_kamar')
+        ->join('reg_periksa', 'reg_periksa.no_rawat = resep_obat.no_rawat')
+        ->join('pasien', 'pasien.no_rkm_medis = reg_periksa.no_rkm_medis')
+        ->join('dokter', 'dokter.kd_dokter = resep_obat.kd_dokter')
+        ->join('penjab', 'penjab.kd_pj = reg_periksa.kd_pj')
+        ->join('kamar_inap', 'kamar_inap.no_rawat = resep_obat.no_rawat')
+        ->join('kamar', 'kamar.kd_kamar = kamar_inap.kd_kamar')
+        ->join('bangsal', 'bangsal.kd_bangsal = kamar.kd_bangsal')
+        ->where('resep_obat.no_resep', $no_resep)
+        ->where('kamar_inap.stts_pulang', '-')
+        ->oneArray();
+
+      if (!$header) {
+        echo 'Data resep tidak ditemukan.';
+        exit;
+      }
+
+      $detail = [];
+      $totalBiayaResep = 0;
+
+      $nonRacikan = $this->db('resep_dokter')
+        ->select('resep_dokter.*')
+        ->select('databarang.nama_brng')
+        ->select('databarang.dasar')
+        ->join('databarang', 'databarang.kode_brng = resep_dokter.kode_brng')
+        ->where('resep_dokter.no_resep', $no_resep)
+        ->toArray();
+
+      foreach ($nonRacikan as $item) {
+        $basePrice = (float) ($item['dasar'] ?? $item['ranap'] ?? $item['ralan'] ?? 0);
+        $unitPrice = $this->calculateDrugUnitPrice($basePrice);
+        $grandTotal = $this->calculateDrugGrandTotal($basePrice, $item['jml'] ?? 0, $embalase, $tuslah);
+        $totalBiayaResep += $grandTotal;
+        $detail[] = [
+          'nama_obat' => $item['nama_brng'] ?? '',
+          'keterangan' => number_format((float) ($item['jml'] ?? 0), 0, ',', '.') . ' x ' . number_format($unitPrice, 0, ',', '.') . ' + ' . number_format($embalase, 0, ',', '.') . ' + ' . number_format($tuslah, 0, ',', '.') . ' = ' . number_format($grandTotal, 0, ',', '.'),
+          'cara_pakai' => $item['aturan_pakai'] ?: '-'
+        ];
+      }
+
+      $racikan = $this->db('resep_dokter_racikan')
+        ->where('no_resep', $no_resep)
+        ->toArray();
+
+      foreach ($racikan as $racik) {
+        $racikanDetail = $this->db('resep_dokter_racikan_detail')
+          ->select('resep_dokter_racikan_detail.*')
+          ->select('databarang.nama_brng')
+          ->select('databarang.dasar')
+          ->join('databarang', 'databarang.kode_brng = resep_dokter_racikan_detail.kode_brng')
+          ->where('resep_dokter_racikan_detail.no_resep', $no_resep)
+          ->where('resep_dokter_racikan_detail.no_racik', $racik['no_racik'])
+          ->toArray();
+
+        $racikanTotal = 0;
+        $racikanItems = [];
+        foreach ($racikanDetail as $racikanItem) {
+          $basePrice = (float) ($racikanItem['dasar'] ?? $racikanItem['ranap'] ?? $racikanItem['ralan'] ?? 0);
+          $racikanTotal += $this->calculateDrugGrandTotal($basePrice, $racikanItem['jml'] ?? 0, $embalase, $tuslah);
+          if (!empty($racikanItem['nama_brng'])) {
+            $racikanItems[] = $racikanItem['nama_brng'];
+          }
+        }
+
+        $totalBiayaResep += $racikanTotal;
+        $detail[] = [
+          'nama_obat' => trim(($racik['nama_racik'] ?? 'Racikan') . ' (Racikan)'),
+          'keterangan' => (!empty($racikanItems) ? implode(', ', $racikanItems) . ' | ' : '') . 'Total = ' . number_format($racikanTotal, 0, ',', '.'),
+          'cara_pakai' => $racik['aturan_pakai'] ?: '-'
+        ];
+      }
+
+      $semuaAturanPakaiTerisi = true;
+      foreach ($detail as $item) {
+        if (empty($item['cara_pakai']) || $item['cara_pakai'] === '-') {
+          $semuaAturanPakaiTerisi = false;
+          break;
+        }
+      }
+
+      $header['umur_lengkap'] = trim(($header['umurdaftar'] ?? '') . ' ' . ($header['sttsumur'] ?? ''));
+      $header['tanggal_peresepan_display'] = (!empty($header['tgl_peresepan']) && $header['tgl_peresepan'] !== '0000-00-00' ? dateIndonesia($header['tgl_peresepan']) : '-') . (!empty($header['jam_peresepan']) ? ' ' . $header['jam_peresepan'] : '');
+      $header['unit_layanan_label'] = 'Ruangan';
+      $header['unit_layanan'] = trim(($header['nm_bangsal'] ?? '-') . (!empty($header['kd_kamar']) ? ' / ' . $header['kd_kamar'] : ''));
+      $header['cara_bayar'] = $header['png_jawab'] ?? '-';
+      $header['nomor_antrian'] = !empty($header['no_reg']) ? str_pad((string) $header['no_reg'], 3, '0', STR_PAD_LEFT) : '-';
+      $header['tanggal_cetak'] = dateIndonesia(date('Y-m-d'));
+      $header['total_biaya_resep'] = number_format($totalBiayaResep, 0, ',', '.');
+
+      $checklist = [
+        'nama_pasien_yes' => !empty($header['nm_pasien']) ? 'v' : '',
+        'nama_pasien_no' => empty($header['nm_pasien']) ? 'v' : '',
+        'umur_pasien_yes' => !empty(trim($header['umur_lengkap'])) ? 'v' : '',
+        'umur_pasien_no' => empty(trim($header['umur_lengkap'])) ? 'v' : '',
+        'alamat_pasien_yes' => !empty($header['alamat']) ? 'v' : '',
+        'alamat_pasien_no' => empty($header['alamat']) ? 'v' : '',
+        'berat_badan_yes' => '',
+        'berat_badan_no' => '',
+        'nama_dokter_yes' => !empty($header['nm_dokter']) ? 'v' : '',
+        'nama_dokter_no' => empty($header['nm_dokter']) ? 'v' : '',
+        'paraf_dokter_yes' => '',
+        'paraf_dokter_no' => '',
+        'tanggal_resep_yes' => !empty($header['tgl_peresepan']) && $header['tgl_peresepan'] !== '0000-00-00' ? 'v' : '',
+        'tanggal_resep_no' => empty($header['tgl_peresepan']) || $header['tgl_peresepan'] === '0000-00-00' ? 'v' : '',
+        'nama_obat_yes' => !empty($detail) ? 'v' : '',
+        'nama_obat_no' => empty($detail) ? 'v' : '',
+        'aturan_pakai_yes' => $semuaAturanPakaiTerisi ? 'v' : '',
+        'aturan_pakai_no' => !$semuaAturanPakaiTerisi ? 'v' : '',
+        'unit_yes' => !empty($header['unit_layanan']) && $header['unit_layanan'] !== '-' ? 'v' : '',
+        'unit_no' => empty($header['unit_layanan']) || $header['unit_layanan'] === '-' ? 'v' : '',
+        'tulisan_yes' => '',
+        'tulisan_no' => '',
+      ];
+
+      $html = $this->draw('cetak.telaah_resep.html', [
+        'settings' => htmlspecialchars_array($this->settings('settings')),
+        'header' => htmlspecialchars_array($header),
+        'detail' => htmlspecialchars_array($detail),
+        'checklist' => htmlspecialchars_array($checklist)
+      ]);
+
+      $mpdf = new \Mpdf\Mpdf([
+        'mode' => 'utf-8',
+        'format' => 'A4-L',
+        'margin_left' => 8,
+        'margin_right' => 8,
+        'margin_top' => 8,
+        'margin_bottom' => 8
+      ]);
+
+      $mpdf->WriteHTML($this->core->setPrintCss(), \Mpdf\HTMLParserMode::HEADER_CSS);
+      $mpdf->WriteHTML($html, \Mpdf\HTMLParserMode::HTML_BODY);
+      $mpdf->Output();
+      exit;
+    }
+
     public function getJavascript()
     {
         header('Content-type: text/javascript');
-        echo $this->draw(MODULES.'/apotek_ranap/js/admin/apotek_ranap.js');
+        $this->assign['websocket'] = $this->settings->get('settings.websocket');
+        $this->assign['websocket_proxy'] = $this->settings->get('settings.websocket_proxy');
+        echo $this->draw(MODULES.'/apotek_ranap/js/admin/apotek_ranap.js', ['mlite' => htmlspecialchars_array($this->assign)]);
         exit();
     }
 
@@ -1525,6 +2349,13 @@ class Admin extends AdminModule
         if(isset($input['penyerahan']) && $input['penyerahan'] == 'penyerahan') {
             $this->db('resep_obat')->where('no_resep', $no_resep)->save(['tgl_penyerahan' => $tgl_rawat, 'jam_penyerahan' => $jam_rawat]);
         } else {
+            // Transaksi agar validasi gagal total (rollback) tanpa data setengah jadi
+            $pdo = $this->db()->pdo();
+            $transaksi_validasi = !$pdo->inTransaction();
+            if ($transaksi_validasi) {
+                $pdo->beginTransaction();
+            }
+            try {
             $get_resep_dokter_nonracikan = $this->db('resep_dokter')
               ->select([
                   'kode_brng' => 'kode_brng',
@@ -1548,6 +2379,16 @@ class Admin extends AdminModule
               ->where('resep_dokter_racikan.no_resep', $no_resep)
               ->toArray();
             $get_resep_dokter = array_merge($get_resep_dokter_nonracikan, $get_resep_dokter_racikan);
+
+            // Obat yang sama bisa tercatat lebih dari sekali dalam satu resep;
+            // jumlahnya dijumlahkan agar stok & tagihan hanya sekali keluar dan
+            // tidak bentrok primary key pada detail_pemberian_obat/aturan_pakai.
+            $jumlah_per_barang = [];
+            foreach ($get_resep_dokter as $item) {
+                $kd = $item['kode_brng'];
+                $jumlah_per_barang[$kd] = (isset($jumlah_per_barang[$kd]) ? $jumlah_per_barang[$kd] : 0) + (float) $item['jml'];
+            }
+            $sudah_ditagih = [];
 
             $embalaseData = isset($input['embalase']) ? (is_array($input['embalase']) ? $input['embalase'] : json_decode($input['embalase'], true)) : [];
             $tuslahData = isset($input['tuslah']) ? (is_array($input['tuslah']) ? $input['tuslah'] : json_decode($input['tuslah'], true)) : [];
@@ -1587,7 +2428,13 @@ class Admin extends AdminModule
 
             foreach ($get_resep_dokter as $item) {
 
-              $jumlah = isset($jumlahData[$item['kode_brng']]) ? $jumlahData[$item['kode_brng']] : $item['jml'];
+              $kd_barang = $item['kode_brng'];
+              $baris_pertama = !isset($sudah_ditagih[$kd_barang]);
+              $sudah_ditagih[$kd_barang] = true;
+
+              // $jumlah_grup = jumlah baris/grup ini, $jumlah = jumlah total per obat
+              $jumlah_grup = isset($jumlahData[$kd_barang]) ? $jumlahData[$kd_barang] : $item['jml'];
+              $jumlah = isset($jumlahData[$kd_barang]) ? $jumlahData[$kd_barang] : $jumlah_per_barang[$kd_barang];
               $kandungan = isset($kandunganData[$item['kode_brng']]) ? $kandunganData[$item['kode_brng']] : (isset($item['kandungan']) ? $item['kandungan'] : 0);
 
               if (isset($aturanPakaiData[$item['kode_brng']])) {
@@ -1598,11 +2445,62 @@ class Admin extends AdminModule
 
               if(isset($item['no_racik'])) {
                  $jumlah_racik = isset($item['jml_dr']) ? $item['jml_dr'] : (isset($jumlahData[$item['kode_brng']]) ? $jumlahData[$item['kode_brng']] : $item['jml']);
-                 $jumlah = isset($jumlahData[$item['kode_brng']]) ? $jumlahData[$item['kode_brng']] : $item['jml'];             
+                 $jumlah = isset($jumlahData[$kd_barang]) ? $jumlahData[$kd_barang] : $jumlah_per_barang[$kd_barang];
+              }
+
+              // Baris kembar: stok & tagihan sudah dihitung di baris pertama,
+              // sisanya hanya pembaruan data racikan grup ini
+              if (!$baris_pertama) {
+                if (isset($item['no_racik'])) {
+                  $this->db('resep_dokter_racikan')
+                    ->where('no_resep', $no_resep)
+                    ->where('no_racik', $item['no_racik'])
+                    ->update([
+                      'jml_dr' => $jumlah_racik
+                    ]);
+                  $this->db('resep_dokter_racikan_detail')
+                    ->where('no_resep', $no_resep)
+                    ->where('no_racik', $item['no_racik'])
+                    ->where('kode_brng', $item['kode_brng'])
+                    ->update([
+                      'jml' => $jumlah_grup,
+                      'kandungan' => $kandungan
+                    ]);
+                  $this->db('detail_obat_racikan')
+                    ->save([
+                      'tgl_perawatan' => $tgl_rawat,
+                      'jam' => $jam_rawat,
+                      'no_rawat' => $no_rawat,
+                      'no_racik' => $item['no_racik'],
+                      'kode_brng' => $item['kode_brng']
+                    ]);
+                }
+                continue;
               }
 
               $get_gudangbarang = $this->db('gudangbarang')->where('kode_brng', $item['kode_brng'])->where('kd_bangsal', $this->settings->get('farmasi.deporanap'))->oneArray();
+              if (!$get_gudangbarang) { $get_gudangbarang = ['stok' => 0, 'no_batch' => '0', 'no_faktur' => '0']; }
               $get_databarang = $this->db('databarang')->where('kode_brng', $item['kode_brng'])->oneArray();
+
+              // Alokasi FEFO per batch: harga mengikuti batch yang dikeluarkan
+              $terapkanBatch = trim((string)$this->settings->get('farmasi.terapkan_no_batch')) !== 'Tidak';
+              $portions = \Systems\PharmacyBatches::allocateWithFallback($this->db()->pdo(), $item['kode_brng'], $this->settings->get('farmasi.deporanap'), (float)$jumlah);
+              foreach ($portions as &$portion) {
+                if ((float)$portion['h_beli'] <= 0) {
+                  $portion['h_beli'] = (float) ($get_databarang['h_beli'] ?? 0);
+                }
+              }
+              unset($portion);
+              if (!$terapkanBatch) {
+                $jual_master = (float) ($get_databarang['dasar'] ?? 0);
+                $portions = [[
+                  'no_batch' => $portions[0]['no_batch'] ?? ($get_gudangbarang['no_batch'] ?? '0'),
+                  'no_faktur' => $portions[0]['no_faktur'] ?? ($get_gudangbarang['no_faktur'] ?? '0'),
+                  'h_beli' => $jual_master,
+                  'expire' => null,
+                  'jml' => (float) $jumlah,
+                ]];
+              }
 
               $this->db('gudangbarang')
                 ->where('kode_brng', $item['kode_brng'])
@@ -1623,7 +2521,7 @@ class Admin extends AdminModule
                   ->where('no_racik', $item['no_racik'])
                   ->where('kode_brng', $item['kode_brng'])
                   ->update([
-                    'jml' => $jumlah,
+                    'jml' => $jumlah_grup,
                     'kandungan' => $kandungan
                   ]);
               } else {
@@ -1631,16 +2529,17 @@ class Admin extends AdminModule
                   ->where('no_resep', $no_resep)
                   ->where('kode_brng', $item['kode_brng'])
                   ->update([
-                    'jml' => $jumlah
+                    'jml' => $jumlah_grup
                   ]);
               }
 
+              foreach ($portions as $portion) {
               $this->db('riwayat_barang_medis')
                 ->save([
                   'kode_brng' => $item['kode_brng'],
                   'stok_awal' => $get_gudangbarang['stok'],
                   'masuk' => '0',
-                  'keluar' => $jumlah,
+                  'keluar' => $portion['jml'],
                   'stok_akhir' => $get_gudangbarang['stok'] - $jumlah,
                   'posisi' => 'Pemberian Obat',
                   'tanggal' => $tgl_rawat,
@@ -1648,8 +2547,8 @@ class Admin extends AdminModule
                   'petugas' => $this->core->getUserInfo('fullname', null, true),
                   'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
                   'status' => 'Simpan',
-                  'no_batch' => $get_gudangbarang['no_batch'],
-                  'no_faktur' => $get_gudangbarang['no_faktur'],
+                  'no_batch' => $portion['no_batch'],
+                  'no_faktur' => $portion['no_faktur'],
                   'keterangan' => $no_rawat . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $no_rawat) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $no_rawat))
                 ]);
 
@@ -1662,17 +2561,18 @@ class Admin extends AdminModule
                   'jam' => $jam_rawat,
                   'no_rawat' => $no_rawat,
                   'kode_brng' => $item['kode_brng'],
-                  'h_beli' => $get_databarang['h_beli'],
-                  'biaya_obat' => $get_databarang['dasar'],
-                  'jml' => $jumlah,
+                  'h_beli' => $portion['h_beli'],
+                  'biaya_obat' => $this->calculateDrugUnitPrice($portion['h_beli']),
+                  'jml' => $portion['jml'],
                   'embalase' => $embalase,
                   'tuslah' => $tuslah,
-                  'total' => ($get_databarang['dasar'] * $jumlah) + $embalase + $tuslah,
+                  'total' => $this->calculateDrugSubtotal($portion['h_beli'], $portion['jml']),
                   'status' => 'Ranap',
                   'kd_bangsal' => $this->settings->get('farmasi.deporanap'),
-                  'no_batch' => $get_gudangbarang['no_batch'],
-                  'no_faktur' => $get_gudangbarang['no_faktur']
+                  'no_batch' => $portion['no_batch'],
+                  'no_faktur' => $portion['no_faktur']
                 ]);
+              }
 
               $this->db('aturan_pakai')
                 ->save([
@@ -1697,6 +2597,16 @@ class Admin extends AdminModule
             }
 
             $this->db('resep_obat')->where('no_resep', $no_resep)->save(['tgl_perawatan' => $tgl_rawat, 'jam' => $jam_rawat]);
+            if ($transaksi_validasi) {
+                $pdo->commit();
+            }
+            } catch (\Throwable $e) {
+                if ($transaksi_validasi && $pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                error_log('Validasi resep API (apotek_ranap, no_resep=' . $no_resep . ') gagal: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+                throw $e;
+            }
         }
         
         return ['status' => 'success'];

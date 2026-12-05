@@ -28,6 +28,25 @@
                             <input type="text" name="satu_sehat[fhirurl]" class="form-control" value="{?=isset_or($satu_sehat.fhirurl)?}" />
                         </div>
                         <div class="form-group">
+                            <label>RME / ChaRME Auth URL</label>
+                            <input type="text" name="satu_sehat[rme_authurl]" class="form-control" value="{?=isset_or($satu_sehat.rme_authurl)?}" placeholder="https://api-satusehat.kemkes.go.id/oauth2/v1" />
+                        </div>
+                        <div class="form-group">
+                            <label>API CHLink (Consent Health Link)</label>
+                            <input type="text" name="satu_sehat[chlurl]" class="form-control" value="{?=isset_or($satu_sehat.chlurl)?}" placeholder="https://api-satusehat.kemkes.go.id/ssrme/v2/ntl/chl" />
+                        </div>
+                        <div class="form-group">
+                            <label>API SHLink (Smart Health Link)</label>
+                            <input type="text" name="satu_sehat[shlurl]" class="form-control" value="{?=isset_or($satu_sehat.shlurl)?}" placeholder="https://api-satusehat.kemkes.go.id/ssrme/v2/ntl/shl" />
+                        </div>
+                        <div class="form-group">
+                            <label>Fallback EMERGENCY untuk CHL Normal</label>
+                            <select name="satu_sehat[rme_emergency_fallback]" class="form-control">
+                                <option value="" {if: $satu_sehat.rme_emergency_fallback == ''}selected{/if}>Nonaktif (hanya pasien IGD yang bypass)</option>
+                                <option value="1" {if: $satu_sehat.rme_emergency_fallback == '1'}selected{/if}>Aktif (CHL normal gagal &rarr; pakai EMERGENCY)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
                             <label>Latitude</label><span class="pull-right"><a href="#koordinat-modal" data-toggle="modal" class="small">[Generate Koordinat Latitude & Longitude]</a></span>
                             <input type="text" name="satu_sehat[latitude]" id="latitude" class="form-control" value="{?=isset_or($satu_sehat.latitude)?}" />
                         </div>
@@ -57,15 +76,6 @@
                                 {loop: $bidang} 
                                     <option value="{?=isset_or($value.nama)?}" {if: $value.nama == $satu_sehat.praktisirad}selected{/if} >{?=isset_or($value.nama)?}</option>
                                 {/loop}
-                            </select>
-                        </div>                        
-                        <div class="form-group">
-                            <label>PACS Server</label>
-                            <select name="satu_sehat[imaging]" class="form-control">
-                                <option value="orthanc" {if: $satu_sehat.imaging == 'orthanc'}selected{/if}>Orthanc
-                                </option>
-                                <option value="mini_pacs" {if: $satu_sehat.imaging == 'mini_pacs'}selected{/if}>Mini PACS
-                                </option>
                             </select>
                         </div>
                     </div>
@@ -125,10 +135,15 @@
                                     <option value="{?=isset_or($value.kode)?}" {if: $value.kode == $satu_sehat.radiologi}selected{/if} >{?=isset_or($value.lokasi)?}</option> 
                                 {/loop}
                             </select>
-                        </div>
+                        </div> 
                         <div class="form-group">
-                            <label>API Key Open AI</label>
-                            <input type="text" name="satu_sehat[api_openai]" class="form-control" value="{?=isset_or($satu_sehat.api_openai)?}" />
+                            <label>PACS Server</label>
+                            <select name="satu_sehat[imaging]" class="form-control">
+                                <option value="orthanc" {if: $satu_sehat.imaging == 'orthanc'}selected{/if}>Orthanc
+                                </option>
+                                <option value="mini_pacs" {if: $satu_sehat.imaging == 'mini_pacs'}selected{/if}>Mini PACS
+                                </option>
+                            </select>
                         </div>
                     </div>
                     <div class="col-md-12">

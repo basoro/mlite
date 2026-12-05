@@ -28,6 +28,21 @@ class Admin extends AdminModule
   private $secretkey;
   private $organizationid;
 
+  /**
+   * Instance tanpa argumen dipakai ErmFromSatuSehatHelper (plugin klaim_bpjs_satusehat)
+   * via reflection; fallback ke $GLOBALS['core'] agar tetap punya akses DB & settings.
+   */
+  public function __construct($core = null)
+  {
+    if ($core === null && isset($GLOBALS['core']) && $GLOBALS['core'] instanceof \Systems\Main) {
+      $core = $GLOBALS['core'];
+    }
+    if ($core === null) {
+      throw new \RuntimeException('Plugins\\Satu_Sehat\\Admin membutuhkan instance Systems\\Main.');
+    }
+    parent::__construct($core);
+  }
+
   public function init()
   {
     $this->authurl = $this->settings->get('satu_sehat.authurl');
@@ -75,6 +90,19 @@ class Admin extends AdminModule
       'Mapping Obat' => 'mappingobat',
       'Mapping Laboratorium' => 'mappinglab',
       'Mapping Radiologi' => 'mappingrad',
+      'Mapping Tindakan' => 'mappingtindakan',
+      'ERM Rawat Jalan' => 'ermralan',
+      'ERM Bundle' => 'ermralanbundle',
+      'Log ERM' => 'ermralanlog',
+      'Mapping Resource ERM' => 'ermralanmapping',
+      'ERM Rawat Inap' => 'ermranap',
+      'ERM Bundle Ranap' => 'ermranapbundle',
+      'Log ERM Ranap' => 'ermranaplog',
+      'Mapping Resource Ranap' => 'ermranapmapping',
+      'ERM IGD' => 'ermigd',
+      'ERM Bundle IGD' => 'ermigdbundle',
+      'Log ERM IGD' => 'ermigdlog',
+      'Mapping Resource IGD' => 'ermigdmapping',
       'Data Response' => 'response',
       'Verifikasi KYC' => 'kyc',
       'Pengaturan' => 'settings',
@@ -84,6 +112,9 @@ class Admin extends AdminModule
   public function getManage()
   {
     $sub_modules = [
+      ['name' => 'ERM Rawat Jalan', 'url' => url([ADMIN, 'satu_sehat', 'ermralan']), 'icon' => 'heart', 'desc' => 'Rekam medis elektronik rawat jalan & sinkronisasi SATUSEHAT'],
+      ['name' => 'ERM Rawat Inap', 'url' => url([ADMIN, 'satu_sehat', 'ermranap']), 'icon' => 'heart', 'desc' => 'Rekam medis elektronik rawat inap & sinkronisasi SATUSEHAT'],
+      ['name' => 'ERM IGD', 'url' => url([ADMIN, 'satu_sehat', 'ermigd']), 'icon' => 'heart', 'desc' => 'Rekam medis elektronik IGD (triase & gawat darurat) & sinkronisasi SATUSEHAT'],
       ['name' => 'Referensi Praktisi', 'url' => url([ADMIN, 'satu_sehat', 'praktisi']), 'icon' => 'heart', 'desc' => 'Referensi praktisi satu sehat'],
       ['name' => 'Referensi Pasien', 'url' => url([ADMIN, 'satu_sehat', 'pasien']), 'icon' => 'heart', 'desc' => 'Referensi pasien satu sehat'],
       ['name' => 'Mapping Departemen', 'url' => url([ADMIN, 'satu_sehat', 'departemen']), 'icon' => 'heart', 'desc' => 'Mapping departemen satu sehat'],
@@ -92,6 +123,7 @@ class Admin extends AdminModule
       ['name' => 'Mapping Obat', 'url' => url([ADMIN, 'satu_sehat', 'mappingobat']), 'icon' => 'heart', 'desc' => 'Mapping obat satu sehat'],
       ['name' => 'Mapping Laboratorium', 'url' => url([ADMIN, 'satu_sehat', 'mappinglab']), 'icon' => 'heart', 'desc' => 'Mapping laboratorium satu sehat'],
       ['name' => 'Mapping Radiologi', 'url' => url([ADMIN, 'satu_sehat', 'mappingrad']), 'icon' => 'heart', 'desc' => 'Mapping radiologi satu sehat'],
+      ['name' => 'Mapping Tindakan', 'url' => url([ADMIN, 'satu_sehat', 'mappingtindakan']), 'icon' => 'heart', 'desc' => 'Mapping tindakan (jns_perawatan) ke kode KPTL'],
       ['name' => 'Data Response', 'url' => url([ADMIN, 'satu_sehat', 'response']), 'icon' => 'heart', 'desc' => 'Data encounter satu sehat'],
       ['name' => 'Verifikasi KYC', 'url' => url([ADMIN, 'satu_sehat', 'kyc']), 'icon' => 'heart', 'desc' => 'Verifikasi KYC satu sehat'],
       ['name' => 'Pengaturan', 'url' => url([ADMIN, 'satu_sehat', 'settings']), 'icon' => 'heart', 'desc' => 'Pengaturan satu sehat'],
@@ -851,7 +883,15 @@ class Admin extends AdminModule
       $display = 'inpatient encounter';
     }
 
+    if ($kd_poli == $this->settings->get('settings.igd') && $status_lanjut == 'Ralan') {
+      $code = 'EMER';
+      $display = 'emergency encounter';
+    }
+
     $mlite_satu_sehat_lokasi = $this->db('mlite_satu_sehat_lokasi')->where('kode', $kd_poli)->oneArray();
+    if ($status_lanjut == 'Ranap') {
+      $mlite_satu_sehat_lokasi = $this->db('mlite_satu_sehat_lokasi')->where('kode', $kd_bangsal)->oneArray();
+    }
     $praktisi_id = isset($no_ktp_dokter['practitioner_id']) ? $no_ktp_dokter['practitioner_id'] : '';
     $lokasi_id = isset($mlite_satu_sehat_lokasi['id_lokasi_satusehat']) ? $mlite_satu_sehat_lokasi['id_lokasi_satusehat'] : '';
 
@@ -952,7 +992,7 @@ class Admin extends AdminModule
 
     curl_close($curl);
     if ($render) {
-      echo $this->draw('encounter.html', ['pesan' => $pesan, 'response' => $response, 'json' => $json]);
+      echo $this->draw('encounter.html', ['pesan' => htmlspecialchars_array($pesan), 'response' => htmlspecialchars_array($response), 'json' => $json]);
     } else {
       $data = json_decode($response);
       echo $data ? json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) : $response;
@@ -1879,7 +1919,7 @@ class Admin extends AdminModule
     if ($param == "all") {
       return json_decode($response);
     } else {
-      echo $this->draw('encounter.html', ['pesan' => $pesan, 'response' => $response]);
+      echo $this->draw('encounter.html', ['pesan' => htmlspecialchars_array($pesan), 'response' => htmlspecialchars_array($response)]);
       exit();
     }
   }
@@ -1946,7 +1986,7 @@ class Admin extends AdminModule
       ];
       $response = json_encode($error, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
       if ($render) {
-        echo $this->draw('condition.html', ['pesan' => 'Gagal mengirim condition platform Satu Sehat!!', 'response' => $response]);
+        echo $this->draw('condition.html', ['pesan' => 'Gagal mengirim condition platform Satu Sehat!!', 'response' => htmlspecialchars_array($response)]);
       } else {
         echo $response;
       }
@@ -2034,7 +2074,7 @@ class Admin extends AdminModule
 
     curl_close($curl);
     if ($render) {
-      echo $this->draw('condition.html', ['pesan' => $pesan, 'response' => $response]);
+      echo $this->draw('condition.html', ['pesan' => htmlspecialchars_array($pesan), 'response' => htmlspecialchars_array($response)]);
     } else {
       $data = json_decode($response);
       echo $data ? json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) : $response;
@@ -2114,7 +2154,7 @@ class Admin extends AdminModule
       if ($val === '') {
         $response = json_encode(['error' => 'Data tidak lengkap untuk Observation', 'missing' => ['nadi' => 'missing']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         if ($render) {
-          echo $this->draw('observation.html', ['pesan' => 'Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!', 'response' => $response]);
+          echo $this->draw('observation.html', ['pesan' => htmlspecialchars_array('Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!'), 'response' => htmlspecialchars_array($response)]);
         } else {
           echo $response;
         }
@@ -2134,7 +2174,7 @@ class Admin extends AdminModule
       if ($val === '') {
         $response = json_encode(['error' => 'Data tidak lengkap untuk Observation', 'missing' => ['respirasi' => 'missing']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         if ($render) {
-          echo $this->draw('observation.html', ['pesan' => 'Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!', 'response' => $response]);
+          echo $this->draw('observation.html', ['pesan' => htmlspecialchars_array('Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!'), 'response' => htmlspecialchars_array($response)]);
         } else {
           echo $response;
         }
@@ -2154,7 +2194,7 @@ class Admin extends AdminModule
       if ($val === '') {
         $response = json_encode(['error' => 'Data tidak lengkap untuk Observation', 'missing' => ['suhu_tubuh' => 'missing']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         if ($render) {
-          echo $this->draw('observation.html', ['pesan' => 'Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!', 'response' => $response]);
+          echo $this->draw('observation.html', ['pesan' => htmlspecialchars_array('Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!'), 'response' => htmlspecialchars_array($response)]);
         } else {
           echo $response;
         }
@@ -2174,7 +2214,7 @@ class Admin extends AdminModule
       if ($val === '') {
         $response = json_encode(['error' => 'Data tidak lengkap untuk Observation', 'missing' => ['spo2' => 'missing']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         if ($render) {
-          echo $this->draw('observation.html', ['pesan' => 'Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!', 'response' => $response]);
+          echo $this->draw('observation.html', ['pesan' => htmlspecialchars_array('Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!'), 'response' => htmlspecialchars_array($response)]);
         } else {
           echo $response;
         }
@@ -2194,7 +2234,7 @@ class Admin extends AdminModule
       if ($val === '') {
         $response = json_encode(['error' => 'Data tidak lengkap untuk Observation', 'missing' => ['gcs' => 'missing']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         if ($render) {
-          echo $this->draw('observation.html', ['pesan' => 'Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!', 'response' => $response]);
+          echo $this->draw('observation.html', ['pesan' => htmlspecialchars_array('Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!'), 'response' => htmlspecialchars_array($response)]);
         } else {
           echo $response;
         }
@@ -2213,7 +2253,7 @@ class Admin extends AdminModule
       if ($val === '') {
         $response = json_encode(['error' => 'Data tidak lengkap untuk Observation', 'missing' => ['tinggi' => 'missing']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         if ($render) {
-          echo $this->draw('observation.html', ['pesan' => 'Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!', 'response' => $response]);
+          echo $this->draw('observation.html', ['pesan' => htmlspecialchars_array('Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!'), 'response' => htmlspecialchars_array($response)]);
         } else {
           echo $response;
         }
@@ -2233,7 +2273,7 @@ class Admin extends AdminModule
       if ($val === '') {
         $response = json_encode(['error' => 'Data tidak lengkap untuk Observation', 'missing' => ['berat' => 'missing']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         if ($render) {
-          echo $this->draw('observation.html', ['pesan' => 'Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!', 'response' => $response]);
+          echo $this->draw('observation.html', ['pesan' => htmlspecialchars_array('Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!'), 'response' => htmlspecialchars_array($response)]);
         } else {
           echo $response;
         }
@@ -2253,7 +2293,7 @@ class Admin extends AdminModule
       if ($val === '') {
         $response = json_encode(['error' => 'Data tidak lengkap untuk Observation', 'missing' => ['lingkar_perut' => 'missing']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         if ($render) {
-          echo $this->draw('observation.html', ['pesan' => 'Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!', 'response' => $response]);
+          echo $this->draw('observation.html', ['pesan' => htmlspecialchars_array('Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!'), 'response' => htmlspecialchars_array($response)]);
         } else {
           echo $response;
         }
@@ -2279,7 +2319,7 @@ class Admin extends AdminModule
         ];
         $response = json_encode($error, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         if ($render) {
-          echo $this->draw('observation.html', ['pesan' => 'Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!', 'response' => $response]);
+          echo $this->draw('observation.html', ['pesan' => htmlspecialchars_array('Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!'), 'response' => htmlspecialchars_array($response)]);
         } else {
           echo $response;
         }
@@ -2298,7 +2338,7 @@ class Admin extends AdminModule
       if ($val === '') {
         $response = json_encode(['error' => 'Data tidak lengkap untuk Observation', 'missing' => ['kesadaran' => 'missing']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         if ($render) {
-          echo $this->draw('observation.html', ['pesan' => 'Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!', 'response' => $response]);
+          echo $this->draw('observation.html', ['pesan' => htmlspecialchars_array('Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!'), 'response' => htmlspecialchars_array($response)]);
         } else {
           echo $response;
         }
@@ -2325,7 +2365,7 @@ class Admin extends AdminModule
       ];
       $response = json_encode($error, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
       if ($render) {
-        echo $this->draw('observation.html', ['pesan' => 'Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!', 'response' => $response]);
+        echo $this->draw('observation.html', ['pesan' => htmlspecialchars_array('Gagal mengirim observation ttv ' . $ttv . ' ke platform Satu Sehat!!'), 'response' => htmlspecialchars_array($response)]);
       } else {
         echo $response;
       }
@@ -2553,7 +2593,7 @@ class Admin extends AdminModule
 
     curl_close($curl);
     if ($render) {
-      echo $this->draw('observation.html', ['pesan' => $pesan, 'response' => $response]);
+      echo $this->draw('observation.html', ['pesan' => htmlspecialchars_array($pesan), 'response' => htmlspecialchars_array($response)]);
     } else {
       $data = json_decode($response);
       echo $data ? json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) : $response;
@@ -2568,7 +2608,7 @@ class Admin extends AdminModule
       ->join('template_laboratorium', 'template_laboratorium.id_template = mlite_satu_sehat_mapping_lab.id_template')
       ->toArray();
     $template_laboratorium = $this->db('template_laboratorium')->toArray();
-    return $this->draw('mapping.lab.html', ['mapping_lab_satu_sehat' => $mapping_lab, 'template_laboratorium' => $template_laboratorium]);
+    return $this->draw('mapping.lab.html', ['mapping_lab_satu_sehat' => htmlspecialchars_array($mapping_lab), 'template_laboratorium' => htmlspecialchars_array($template_laboratorium)]);
   }
 
   public function getMappingRad()
@@ -2578,7 +2618,132 @@ class Admin extends AdminModule
       ->join('jns_perawatan_radiologi', 'jns_perawatan_radiologi.kd_jenis_prw = mlite_satu_sehat_mapping_rad.kd_jenis_prw')
       ->toArray();
     $jns_perawatan_radiologi = $this->db('jns_perawatan_radiologi')->toArray();
-    return $this->draw('mapping.rad.html', ['mapping_rad_satu_sehat' => $mapping_rad, 'jns_perawatan_radiologi' => $jns_perawatan_radiologi]);
+    return $this->draw('mapping.rad.html', ['mapping_rad_satu_sehat' => htmlspecialchars_array($mapping_rad), 'jns_perawatan_radiologi' => htmlspecialchars_array($jns_perawatan_radiologi)]);
+  }
+
+  public function getLookupMaster()
+  {
+    header('Content-type: application/json');
+    $type = isset($_GET['type']) ? (string) $_GET['type'] : '';
+    $q = isset($_GET['q']) ? trim((string) $_GET['q']) : '';
+
+    if ($q === '') {
+      echo json_encode([]);
+      exit();
+    }
+
+    $items = [];
+
+    if ($type === 'loinc_lab') {
+      $rows = $this->db('mlite_loinc_lab')
+        ->like('Code', '%'.$q.'%')
+        ->orLike('NamaPemeriksaan', '%'.$q.'%')
+        ->orLike('Display', '%'.$q.'%')
+        ->limit(50)
+        ->toArray();
+
+      foreach ($rows as $row) {
+        $code = trim((string) ($row['Code'] ?? ''));
+        $display = trim((string) ($row['NamaPemeriksaan'] ?? ($row['Display'] ?? '')));
+        if ($code === '') continue;
+        $items[] = [
+          'value' => $code,
+          'text' => '['.$code.'] '.($display !== '' ? $display : $code),
+          'code' => $code,
+          'display' => $display,
+          'code_system' => 'http://loinc.org'
+        ];
+      }
+    } elseif ($type === 'loinc_rad') {
+      $rows = $this->db('mlite_loinc_radiologi')
+        ->like('Code', '%'.$q.'%')
+        ->orLike('NamaPemeriksaan', '%'.$q.'%')
+        ->orLike('Display', '%'.$q.'%')
+        ->limit(50)
+        ->toArray();
+
+      foreach ($rows as $row) {
+        $code = trim((string) ($row['Code'] ?? ''));
+        $display = trim((string) ($row['NamaPemeriksaan'] ?? ($row['Display'] ?? '')));
+        if ($code === '') continue;
+        $items[] = [
+          'value' => $code,
+          'text' => '['.$code.'] '.($display !== '' ? $display : $code),
+          'code' => $code,
+          'display' => $display,
+          'code_system' => 'http://loinc.org',
+          'body_site_code' => (string) ($row['BodySiteCode'] ?? ''),
+          'body_site_display' => (string) ($row['BodySiteDisplay'] ?? ''),
+          'body_site_code_system' => (string) ($row['BodySiteCodeSystem'] ?? '')
+        ];
+      }
+    } elseif ($type === 'snomed') {
+      $rows = $this->db('mlite_snomed')
+        ->like('kode', '%'.$q.'%')
+        ->orLike('istilah', '%'.$q.'%')
+        ->limit(50)
+        ->toArray();
+
+      foreach ($rows as $row) {
+        $code = trim((string) ($row['kode'] ?? ''));
+        $display = trim((string) ($row['istilah'] ?? ''));
+        if ($code === '') continue;
+        $items[] = [
+          'value' => $code,
+          'text' => '['.$code.'] '.($display !== '' ? $display : $code),
+          'code' => $code,
+          'display' => $display,
+          'code_system' => 'http://snomed.info/sct'
+        ];
+      }
+    } elseif ($type === 'ktpl') {
+      $rows = $this->db('mlite_ktpl')
+        ->like('kode_ktpl', '%'.$q.'%')
+        ->orLike('nama_ktpl', '%'.$q.'%')
+        ->limit(50)
+        ->toArray();
+
+      foreach ($rows as $row) {
+        $code = trim((string) ($row['kode_ktpl'] ?? ''));
+        $display = trim((string) ($row['nama_ktpl'] ?? ''));
+        if ($code === '') continue;
+        $items[] = [
+          'value' => $code,
+          'text' => '['.$code.'] '.($display !== '' ? $display : $code),
+          'kode_ktpl' => $code,
+          'nama_ktpl' => $display
+        ];
+      }
+    } elseif ($type === 'kfa') {
+      $rows = $this->db('mlite_kfa')
+        ->like('kode_kfa', '%'.$q.'%')
+        ->orLike('nama_kfa', '%'.$q.'%')
+        ->limit(50)
+        ->toArray();
+
+      foreach ($rows as $row) {
+        $code = trim((string) ($row['kode_kfa'] ?? ''));
+        $display = trim((string) ($row['nama_kfa'] ?? ''));
+        if ($code === '') continue;
+        $items[] = [
+          'kode_kfa' => $code,
+          'nama_kfa' => $display,
+          'text' => '['.$code.'] '.($display !== '' ? $display : $code),
+          'kode_bahan' => (string) ($row['kode_bahan'] ?? ''),
+          'nama_bahan' => (string) ($row['nama_bahan'] ?? ''),
+          'numerator' => (string) ($row['numerator'] ?? ''),
+          'satuan_num' => (string) ($row['satuan_num'] ?? ''),
+          'denominator' => (string) ($row['denominator'] ?? ''),
+          'satuan_den' => (string) ($row['satuan_den'] ?? ''),
+          'nama_satuan_den' => (string) ($row['nama_satuan_den'] ?? ''),
+          'kode_sediaan' => (string) ($row['kode_sediaan'] ?? ''),
+          'nama_sediaan' => (string) ($row['nama_sediaan'] ?? '')
+        ];
+      }
+    }
+
+    echo json_encode(htmlspecialchars_array($items), true);
+    exit();
   }
 
   public function postSaveRad()
@@ -2620,9 +2785,16 @@ class Admin extends AdminModule
   public function postSaveLab()
   {
     if (isset($_POST['simpan'])) {
-      $parts = explode(":", $_POST['id_template']);
-      $id_template = trim($parts[0]);
-      $kd_jenis_prw = trim($parts[1]);
+      $id_template = (int) ($_POST['id_template'] ?? 0);
+      $kd_jenis_prw = trim((string) ($_POST['kd_jenis_prw'] ?? ''));
+      if ($id_template <= 0) {
+        $this->notify('danger', 'Perawatan belum dipilih');
+        redirect(url([ADMIN, 'satu_sehat', 'mappinglab']));
+      }
+      if ($kd_jenis_prw === '') {
+        $tpl = $this->db('template_laboratorium')->where('id_template', $id_template)->oneArray();
+        $kd_jenis_prw = trim((string) ($tpl['kd_jenis_prw'] ?? ''));
+      }
       $query = $this->db('mlite_satu_sehat_mapping_lab')->save(
         [
           'id_template' => $id_template,
@@ -2644,8 +2816,13 @@ class Admin extends AdminModule
     }
 
     if (isset($_POST['hapus'])) {
+      $id_template = (int) ($_POST['id_template'] ?? 0);
+      if ($id_template <= 0) {
+        $this->notify('danger', 'Perawatan belum dipilih');
+        redirect(url([ADMIN, 'satu_sehat', 'mappinglab']));
+      }
       $query = $this->db('mlite_satu_sehat_mapping_lab')
-        ->where('id_template', $_POST['id_template'])
+        ->where('id_template', $id_template)
         ->delete();
       if ($query) {
         $this->notify('success', 'Mapping laboratorium telah dihapus');
@@ -2773,7 +2950,7 @@ class Admin extends AdminModule
     if (!is_array($prosedur_pasien) || !isset($prosedur_pasien['kode']) || !isset($prosedur_pasien['deskripsi_panjang'])) {
       $resp = json_encode(['error' => 'Data tidak lengkap untuk Procedure', 'missing' => ['prosedur_pasien.kode' => 'missing', 'prosedur_pasien.deskripsi_panjang' => 'missing']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
       if ($render) {
-        echo $this->draw('procedure.html', ['pesan' => 'Gagal mengirim procedure platform Satu Sehat!!', 'response' => $resp]);
+        echo $this->draw('procedure.html', ['pesan' => 'Gagal mengirim procedure platform Satu Sehat!!', 'response' => htmlspecialchars_array($resp)]);
       } else {
         echo $resp;
       }
@@ -2794,7 +2971,7 @@ class Admin extends AdminModule
     if ($id_pasien === '') {
       $resp = json_encode(['error' => 'Data tidak lengkap untuk Procedure', 'missing' => ['patient_id' => 'missing']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
       if ($render) {
-        echo $this->draw('procedure.html', ['pesan' => 'Gagal mengirim procedure platform Satu Sehat!!', 'response' => $resp]);
+        echo $this->draw('procedure.html', ['pesan' => 'Gagal mengirim procedure platform Satu Sehat!!', 'response' => htmlspecialchars_array($resp)]);
       } else {
         echo $resp;
       }
@@ -2885,7 +3062,7 @@ class Admin extends AdminModule
     curl_close($curl);
     // echo $response;
     if ($render) {
-      echo $this->draw('procedure.html', ['pesan' => $pesan, 'response' => $response]);
+      echo $this->draw('procedure.html', ['pesan' => htmlspecialchars_array($pesan), 'response' => htmlspecialchars_array($response)]);
     } else {
       $data = json_decode($response);
       echo $data ? json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) : $response;
@@ -2933,7 +3110,7 @@ class Admin extends AdminModule
     if ($id_pasien === '') {
       $resp = json_encode(['error' => 'Data tidak lengkap untuk Diet Gizi', 'missing' => ['patient_id' => 'missing']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
       if ($render) {
-        echo $this->draw('dietgizi.html', ['pesan' => 'Gagal mengirim diet gizi platform Satu Sehat!!', 'response' => $resp]);
+        echo $this->draw('dietgizi.html', ['pesan' => 'Gagal mengirim diet gizi platform Satu Sehat!!', 'response' => htmlspecialchars_array($resp)]);
       } else {
         echo $resp;
       }
@@ -3056,7 +3233,7 @@ class Admin extends AdminModule
     // echo $response;
     // echo '<pre>' . $data . '</pre>';
     if ($render) {
-      echo $this->draw('dietgizi.html', ['pesan' => $pesan, 'response' => $response]);
+      echo $this->draw('dietgizi.html', ['pesan' => htmlspecialchars_array($pesan), 'response' => htmlspecialchars_array($response)]);
     } else {
       echo $response;
     }
@@ -3103,7 +3280,7 @@ class Admin extends AdminModule
     if ($id_pasien === '') {
       $resp = json_encode(['error' => 'Data tidak lengkap untuk Diet Gizi', 'missing' => ['patient_id' => 'missing']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
       if ($render) {
-        echo $this->draw('dietgizi.html', ['pesan' => 'Gagal mengirim diet gizi platform Satu Sehat!!', 'response' => $resp]);
+        echo $this->draw('dietgizi.html', ['pesan' => 'Gagal mengirim diet gizi platform Satu Sehat!!', 'response' => htmlspecialchars_array($resp)]);
       } else {
         echo $resp;
       }
@@ -3196,7 +3373,7 @@ class Admin extends AdminModule
     // echo $response;
     // echo '<pre>' . $data . '</pre>';
     if ($render) {
-      echo $this->draw('questionnaire.html', ['pesan' => $pesan, 'response' => $response]);
+      echo $this->draw('questionnaire.html', ['pesan' => htmlspecialchars_array($pesan), 'response' => htmlspecialchars_array($response)]);
     } else {
       echo $response;
     }
@@ -3248,7 +3425,7 @@ class Admin extends AdminModule
     if ($id_pasien === '') {
       $resp = json_encode(['error' => 'Data tidak lengkap untuk Vaksin', 'missing' => ['patient_id' => 'missing']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
       if ($render) {
-        echo $this->draw('vaksin.html', ['pesan' => 'Gagal mengirim vaksin platform Satu Sehat!!', 'response' => $resp]);
+        echo $this->draw('vaksin.html', ['pesan' => 'Gagal mengirim vaksin platform Satu Sehat!!', 'response' => htmlspecialchars_array($resp)]);
       } else {
         echo $resp;
       }
@@ -3400,7 +3577,7 @@ class Admin extends AdminModule
     }
 
     if ($render) {
-      echo $this->draw('vaksin.html', ['pesan' => isset($pesan) ? $pesan : '', 'response' => isset($response) ? $response : '']);
+      echo $this->draw('vaksin.html', ['pesan' => htmlspecialchars_array(isset($pesan) ? $pesan : ''), 'response' => htmlspecialchars_array(isset($response) ? $response : '')]);
     } else {
       echo isset($response) ? $response : '';
     }
@@ -3454,7 +3631,7 @@ class Admin extends AdminModule
     if ($id_pasien === '') {
       $resp = json_encode(['error' => 'Data tidak lengkap untuk Clinical Impression', 'missing' => ['patient_id' => 'missing']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
       if ($render) {
-        echo $this->draw('clinical.impression.html', ['pesan' => 'Gagal mengirim clinical impression platform Satu Sehat!!', 'response' => $resp]);
+        echo $this->draw('clinical.impression.html', ['pesan' => 'Gagal mengirim clinical impression platform Satu Sehat!!', 'response' => htmlspecialchars_array($resp)]);
       } else {
         echo $resp;
       }
@@ -3550,7 +3727,7 @@ class Admin extends AdminModule
     // echo '<pre>' . $data . '</pre>';
 
     if ($render) {
-      echo $this->draw('clinical.impression.html', ['pesan' => $pesan, 'response' => $response]);
+      echo $this->draw('clinical.impression.html', ['pesan' => htmlspecialchars_array($pesan), 'response' => htmlspecialchars_array($response)]);
     } else {
       echo $response;
     }
@@ -4204,8 +4381,8 @@ class Admin extends AdminModule
 
     if ($render) {
       echo $this->draw('medication.html', [
-        'pesan' => isset_or($pesan, ''),
-        'response' => isset_or($response, '')
+        'pesan' => htmlspecialchars_array(isset_or($pesan, '')),
+        'response' => htmlspecialchars_array(isset_or($response, ''))
       ]);
     } else {
       echo isset($response) ? $response : '';
@@ -4764,7 +4941,7 @@ class Admin extends AdminModule
     ;
 
     if ($render) {
-      echo $this->draw('laboratory.html', ['pesan' => $pesan, 'response' => $response]);
+      echo $this->draw('laboratory.html', ['pesan' => htmlspecialchars_array($pesan), 'response' => htmlspecialchars_array($response)]);
     } else {
       echo $response;
     }
@@ -5474,7 +5651,7 @@ class Admin extends AdminModule
       }
     }
     if ($render) {
-      echo $this->draw('radiology.html', ['pesan' => $pesan, 'response' => $response]);
+      echo $this->draw('radiology.html', ['pesan' => htmlspecialchars_array($pesan), 'response' => htmlspecialchars_array($response)]);
     } else {
       echo $response;
     }
@@ -5579,7 +5756,7 @@ class Admin extends AdminModule
       ];
       $response = json_encode($error, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
       if ($render) {
-        echo $this->draw('careplan.html', ['pesan' => 'Gagal mengirim careplan platform Satu Sehat!!', 'response' => $response]);
+        echo $this->draw('careplan.html', ['pesan' => 'Gagal mengirim careplan platform Satu Sehat!!', 'response' => htmlspecialchars_array($response)]);
       } else {
         echo $response;
       }
@@ -5666,7 +5843,7 @@ class Admin extends AdminModule
     curl_close($curl);
 
     if ($render) {
-      echo $this->draw('careplan.html', ['pesan' => $pesan, 'response' => $response]);
+      echo $this->draw('careplan.html', ['pesan' => htmlspecialchars_array($pesan), 'response' => htmlspecialchars_array($response)]);
     } else {
       echo $response;
     }
@@ -5740,7 +5917,7 @@ class Admin extends AdminModule
       ];
       $response = json_encode($error, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
       if ($render) {
-        echo $this->draw('allergy.html', ['pesan' => 'Gagal mengirim allergy platform Satu Sehat!!', 'response' => $response]);
+        echo $this->draw('allergy.html', ['pesan' => 'Gagal mengirim allergy platform Satu Sehat!!', 'response' => htmlspecialchars_array($response)]);
       } else {
         echo $response;
       }
@@ -5893,7 +6070,7 @@ class Admin extends AdminModule
     curl_close($curl);
 
     if ($render) {
-      echo $this->draw('allergy.html', ['pesan' => $pesan, 'response' => $response]);
+      echo $this->draw('allergy.html', ['pesan' => htmlspecialchars_array($pesan), 'response' => htmlspecialchars_array($response)]);
     } else {
       echo $response;
     }
@@ -5906,7 +6083,7 @@ class Admin extends AdminModule
         $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
         redirect(url([ADMIN, 'satu_sehat', 'praktisi']));
     }
-    return $this->draw('settings.html', ['satu_sehat' => $this->settings->get('satu_sehat'), 'mapping_lokasi' => $this->db('mlite_satu_sehat_lokasi')->toArray(), 'bidang' => $this->db('bidang')->toArray()]);
+    return $this->draw('settings.html', ['satu_sehat' => htmlspecialchars_array($this->settings->get('satu_sehat')), 'mapping_lokasi' => htmlspecialchars_array($this->db('mlite_satu_sehat_lokasi')->toArray()), 'bidang' => htmlspecialchars_array($this->db('bidang')->toArray())]);
   }
 
   public function postSaveSettings()
@@ -5929,7 +6106,7 @@ class Admin extends AdminModule
     if (isset($_POST['nik_dokter']) && $_POST['nik_dokter'] != '') {
       $response = json_decode($this->getPractitioner($_POST['nik_dokter']));
     }
-    return $this->draw('praktisi.html', ['response' => json_encode($response, JSON_PRETTY_PRINT)]);
+    return $this->draw('praktisi.html', ['response' => htmlspecialchars_array(json_encode($response, JSON_PRETTY_PRINT))]);
   }
 
   public function anyPasien()
@@ -5938,7 +6115,7 @@ class Admin extends AdminModule
     if (isset($_POST['nik_pasien']) && $_POST['nik_pasien'] != '') {
       $response = json_decode($this->getPatient($_POST['nik_pasien']));
     }
-    return $this->draw('pasien.html', ['response' => json_encode($response, JSON_PRETTY_PRINT)]);
+    return $this->draw('pasien.html', ['response' => htmlspecialchars_array(json_encode($response, JSON_PRETTY_PRINT))]);
   }
 
   public function getDepartemen()
@@ -5954,7 +6131,7 @@ class Admin extends AdminModule
       $value['nama'] = $nama;
       $satu_sehat[] = $value;
     }
-    return $this->draw('departemen.html', ['departemen' => $this->db('departemen')->toArray(), 'poli' => $poli, 'satu_sehat_departemen' => $satu_sehat]);
+    return $this->draw('departemen.html', ['departemen' => htmlspecialchars_array($this->db('departemen')->toArray()), 'poli' => $poli, 'satu_sehat_departemen' => htmlspecialchars_array($satu_sehat)]);
   }
 
   public function getLokasi()
@@ -5969,12 +6146,12 @@ class Admin extends AdminModule
     ])->toArray();
     $lokasi = array_merge($poliklinik, $bangsal);
     return $this->draw('lokasi.html', [
-      'lokasi' => $lokasi,
-      'satu_sehat_departemen' => $this->db('mlite_satu_sehat_departemen')->join('departemen', 'departemen.dep_id=mlite_satu_sehat_departemen.dep_id')->toArray(),
-      'satu_sehat_lokasi' => $this->db('mlite_satu_sehat_lokasi')
+      'lokasi' => htmlspecialchars_array($lokasi),
+      'satu_sehat_departemen' => htmlspecialchars_array($this->db('mlite_satu_sehat_departemen')->join('departemen', 'departemen.dep_id=mlite_satu_sehat_departemen.dep_id')->toArray()),
+      'satu_sehat_lokasi' => htmlspecialchars_array($this->db('mlite_satu_sehat_lokasi')
         ->join('mlite_satu_sehat_departemen', 'mlite_satu_sehat_departemen.id_organisasi_satusehat=mlite_satu_sehat_lokasi.id_organisasi_satusehat')
         ->join('departemen', 'departemen.dep_id=mlite_satu_sehat_departemen.dep_id')
-        ->toArray()
+        ->toArray())
     ]);
   }
 
@@ -6067,7 +6244,7 @@ class Admin extends AdminModule
     $apoteker = $this->db('pegawai')->where('stts_aktif', 'AKTIF')->where('bidang', $apotek_setting)->toArray();
     $lab = $this->db('pegawai')->where('stts_aktif', 'AKTIF')->where('bidang', $lab_setting)->toArray();
     $lab_apoteker = array_merge($lab, $apoteker);
-    return $this->draw('mapping.praktisi.html', ['mapping_praktisi' => $unique, 'dokter' => $dokter, 'apoteker' => $lab_apoteker]);
+    return $this->draw('mapping.praktisi.html', ['mapping_praktisi' => htmlspecialchars_array($unique), 'dokter' => htmlspecialchars_array($dokter), 'apoteker' => htmlspecialchars_array($lab_apoteker)]);
   }
 
   public function postSaveMappingPraktisi()
@@ -6191,7 +6368,7 @@ class Admin extends AdminModule
     $this->_addHeaderFiles();
     $databarang = $this->db('databarang')->where('status', '1')->toArray();
     $mapping_obat = $this->db('mlite_satu_sehat_mapping_obat')->toArray();
-    return $this->draw('mapping.obat.html', ['databarang' => $databarang, 'mapping_obat_satu_sehat' => $mapping_obat]);
+    return $this->draw('mapping.obat.html', ['databarang' => htmlspecialchars_array($databarang), 'mapping_obat_satu_sehat' => htmlspecialchars_array($mapping_obat)]);
   }
 
   public function getMappingObatSearch()
@@ -6216,31 +6393,42 @@ class Admin extends AdminModule
   {
     if (isset($_POST['simpan'])) {
 
-      $cari_obat = $this->searchIdentifierObat($_POST['select_kfa']);
-      $get_drug_form = $this->getCodeDrugForm($cari_obat['result']['uom']['name']);
-      $nama_satuan_den = $cari_obat['result']['uom']['name'];
-      if ($get_drug_form == '') {
-        $get_drug_form = $this->getCodeDrugForm(ucfirst($cari_obat['result']['rute_pemberian']['code']));
-        $nama_satuan_den = ucfirst($cari_obat['result']['rute_pemberian']['code']);
+      $kfa = $this->db('mlite_kfa')->where('kode_kfa', $_POST['select_kfa'])->oneArray();
+      if (!$kfa) {
+        $this->notify('danger', 'Data KFA tidak ditemukan di master. Silakan import master KFA terlebih dahulu.');
+        redirect(url([ADMIN, 'satu_sehat', 'mappingobat']));
       }
-      $numerator_value = $this->regexZatAktif($cari_obat['result']['active_ingredients'][0]['kekuatan_zat_aktif']);
+
+      // Isian manual (opsional) mengungguli nilai KFA; kode unit & rute
+      // dinormalkan ke bentuk yang diterima validator SATUSEHAT.
+      $this->_ermRalan(); // muat kelas service untuk normalisasi
+      list($satuanDen, ) = \Plugins\Satu_Sehat\Services\SatuSehatResourceMappingService::normalizeSatuanDen(
+        trim((string) ($_POST['satuan_den'] ?? '')) !== ''
+          ? (string) $_POST['satuan_den']
+          : (string) ($kfa['satuan_den'] ?? '')
+      );
+      list($kodeRoute, $namaRouteAuto, ) = \Plugins\Satu_Sehat\Services\SatuSehatResourceMappingService::normalizeKodeRoute((string) ($_POST['kode_route'] ?? ''));
+      $namaRoute = trim((string) ($_POST['nama_route'] ?? ''));
+      if ($namaRoute === '') {
+        $namaRoute = $namaRouteAuto;
+      }
 
       $query = $this->db('mlite_satu_sehat_mapping_obat')->save(
         [
           'kode_brng' => $_POST['kode_brng'],
           'kode_kfa' => $_POST['select_kfa'],
-          'nama_kfa' => $cari_obat['result']['name'],
-          'kode_bahan' => $cari_obat['result']['active_ingredients'][0]['kfa_code'],
-          'nama_bahan' => $cari_obat['result']['active_ingredients'][0]['zat_aktif'],
-          'numerator' => $numerator_value['value'],
-          'satuan_num' => $numerator_value['unit'],
-          'denominator' => 1,
-          'satuan_den' => $get_drug_form,
-          'nama_satuan_den' => $nama_satuan_den,
-          'kode_sediaan' => $cari_obat['result']['dosage_form']['code'],
-          'nama_sediaan' => $cari_obat['result']['dosage_form']['name'],
-          'kode_route' => $cari_obat['result']['rute_pemberian']['code'],
-          'nama_route' => $cari_obat['result']['rute_pemberian']['name'],
+          'nama_kfa' => $kfa['nama_kfa'] ?? null,
+          'kode_bahan' => $kfa['kode_bahan'] ?? null,
+          'nama_bahan' => $kfa['nama_bahan'] ?? null,
+          'numerator' => $kfa['numerator'] ?? null,
+          'satuan_num' => $kfa['satuan_num'] ?? null,
+          'denominator' => $kfa['denominator'] ?? null,
+          'satuan_den' => $satuanDen !== '' ? $satuanDen : null,
+          'nama_satuan_den' => trim((string) ($_POST['nama_satuan_den'] ?? '')) !== '' ? trim((string) $_POST['nama_satuan_den']) : ($kfa['nama_satuan_den'] ?? null),
+          'kode_sediaan' => $kfa['kode_sediaan'] ?? null,
+          'nama_sediaan' => $kfa['nama_sediaan'] ?? null,
+          'kode_route' => $kodeRoute !== '' ? $kodeRoute : null,
+          'nama_route' => $namaRoute !== '' ? $namaRoute : null,
           'type' => $_POST['type'],
         ]
       );
@@ -6276,6 +6464,74 @@ class Admin extends AdminModule
       }
     }
 
+    redirect(url([ADMIN, 'satu_sehat', 'mappingobat']));
+  }
+
+  /** Mapping tindakan (jns_perawatan) -> kode KPTL untuk Procedure/ServiceRequest. */
+  public function getMappingTindakan()
+  {
+    $this->_ermRalan(); // memastikan tabel mapping tersedia
+    $this->_addHeaderFiles();
+    $tindakan = $this->db('jns_perawatan')->toArray();
+    $mapping = $this->db('mlite_satu_sehat_mapping_tindakan')
+      ->join('jns_perawatan', 'jns_perawatan.kd_jenis_prw = mlite_satu_sehat_mapping_tindakan.kd_jenis_prw')
+      ->toArray();
+    return $this->draw('mapping.tindakan.html', [
+      'tindakan_satu_sehat' => htmlspecialchars_array($tindakan),
+      'mapping_tindakan_satu_sehat' => htmlspecialchars_array($mapping),
+    ]);
+  }
+
+  public function postSaveMappingTindakan()
+  {
+    $this->_ermRalan(); // memastikan tabel mapping tersedia
+    if (isset($_POST['simpan'])) {
+      $kd = trim((string) ($_POST['kd_jenis_prw'] ?? ''));
+      $kodeKtpl = trim((string) ($_POST['select_ktpl'] ?? ''));
+      if ($kd === '' || $kodeKtpl === '') {
+        $this->notify('danger', 'Tindakan dan kode KPTL wajib dipilih');
+        redirect(url([ADMIN, 'satu_sehat', 'mappingtindakan']));
+      }
+      $ktpl = $this->db('mlite_ktpl')->where('kode_ktpl', $kodeKtpl)->oneArray();
+      if (!$ktpl) {
+        $this->notify('danger', 'Kode KPTL tidak ditemukan di codebook mlite_ktpl. Silakan impor master KPTL terlebih dahulu.');
+        redirect(url([ADMIN, 'satu_sehat', 'mappingtindakan']));
+      }
+      $query = $this->db('mlite_satu_sehat_mapping_tindakan')->save([
+        'kd_jenis_prw' => $kd,
+        'kode_ktpl' => $kodeKtpl,
+        'nama_ktpl' => trim((string) ($ktpl['nama_ktpl'] ?? '')),
+      ]);
+      if ($query) {
+        $this->notify('success', 'Mapping tindakan telah disimpan');
+      } else {
+        $this->notify('danger', 'Mapping tindakan gagal disimpan');
+      }
+    }
+
+    if (isset($_POST['hapus'])) {
+      $kd = trim((string) ($_POST['kd_jenis_prw'] ?? ''));
+      $query = $this->db('mlite_satu_sehat_mapping_tindakan')
+        ->where('kd_jenis_prw', $kd)
+        ->delete();
+      if ($query) {
+        $this->notify('success', 'Mapping tindakan telah dihapus');
+      }
+    }
+
+    redirect(url([ADMIN, 'satu_sehat', 'mappingtindakan']));
+  }
+
+  /** Normalisasi isian satuan & rute mapping obat (bulk) agar Quantity lolos validasi. */
+  public function postNormalisasiMappingObat()
+  {
+    $result = $this->_ermRalan()->mapping()->normalisasiMappingObat();
+    $pesan = 'Normalisasi selesai: ' . (int) ($result['satuan'] ?? 0) . ' satuan dan ' . (int) ($result['route'] ?? 0) . ' rute diperbaiki.';
+    $lewat = (array) ($result['lewat'] ?? []);
+    if (!empty($lewat)) {
+      $pesan .= ' Perlu isi manual (satuan belum dikenal): ' . implode(', ', array_slice($lewat, 0, 10)) . (count($lewat) > 10 ? ', ...' : '') . '.';
+    }
+    $this->notify(empty($lewat) ? 'success' : 'info', $pesan);
     redirect(url([ADMIN, 'satu_sehat', 'mappingobat']));
   }
 
@@ -6504,7 +6760,6 @@ class Admin extends AdminModule
       ->where('reg_periksa.tgl_registrasi', '>=', $start_date)
       ->where('reg_periksa.tgl_registrasi', '<=', $end_date)
       ->where('stts', '!=', 'Batal')
-      ->where('status_lanjut', 'Ralan')
       ->count();
 
     $query = $this->db('reg_periksa')
@@ -6513,8 +6768,7 @@ class Admin extends AdminModule
       ->leftJoin('pegawai', 'pegawai.nik = reg_periksa.kd_dokter')
       ->where('reg_periksa.tgl_registrasi', '>=', $start_date)
       ->where('reg_periksa.tgl_registrasi', '<=', $end_date)
-      ->where('stts', '!=', 'Batal')
-      ->where('status_lanjut', 'Ralan');
+      ->where('stts', '!=', 'Batal');
 
     if ($searchTerm) {
       $query->where(function ($q) use ($searchTerm) {
@@ -6881,13 +7135,13 @@ class Admin extends AdminModule
       $url = $validation_web["data"]["url"];
       error_log('Satu Sehat KYC URL generated successfully');
 
-      return $this->draw('kyc.html', ['url' => $url]);
+      return $this->draw('kyc.html', ['url' => htmlspecialchars_array($url)]);
 
     } catch (\Exception $e) {
       error_log('Satu Sehat KYC Exception: ' . $e->getMessage());
       return $this->draw('error.html', [
         'title' => 'KYC Generation Error',
-        'message' => 'An error occurred while generating KYC URL: ' . $e->getMessage()
+        'message' => htmlspecialchars_array('An error occurred while generating KYC URL: ' . $e->getMessage())
       ]);
     }
   }
@@ -6978,6 +7232,1519 @@ class Admin extends AdminModule
     curl_close($ch);
     return $response;
   }
+
+  // ==================================================================
+  // Sub modul ERM Rawat Jalan (services/ resources/ view/ js/ css/)
+  // ==================================================================
+
+  /**
+   * Muat class sub modul ERM Rawat Jalan dan kembalikan service utamanya.
+   */
+  private function _ermRalan()
+  {
+    static $service = null;
+    if ($service === null) {
+      // Class Plugins\Satu_Sehat\* dimuat otomatis oleh Autoloader PSR-4 mLITE.
+      $service = new \Plugins\Satu_Sehat\Services\SatuSehatErmRalanService($this->core);
+    }
+    return $service;
+  }
+
+  /**
+   * Muat class sub modul ERM Rawat Inap dan kembalikan service utamanya.
+   */
+  private function _ermRanap()
+  {
+    static $service = null;
+    if ($service === null) {
+      $service = new \Plugins\Satu_Sehat\Services\SatuSehatErmRanapService($this->core);
+    }
+    return $service;
+  }
+
+  /**
+   * Muat class sub modul ERM IGD dan kembalikan service utamanya.
+   */
+  private function _ermIgd()
+  {
+    static $service = null;
+    if ($service === null) {
+      $service = new \Plugins\Satu_Sehat\Services\SatuSehatErmIgdService($this->core);
+    }
+    return $service;
+  }
+
+  /** @param \Plugins\Satu_Sehat\Services\SatuSehatErmRalanService|null $service Service ERM (default rawat jalan). */
+  private function _ermSync($service = null)
+  {
+    static $syncs = [];
+    $service = $service !== null ? $service : $this->_ermRalan();
+    $key = get_class($service);
+    if (!isset($syncs[$key])) {
+      $syncs[$key] = new \Plugins\Satu_Sehat\Services\SatuSehatSyncService($this->core, $service);
+    }
+    return $syncs[$key];
+  }
+
+  /**
+   * Render view sub modul ERM (view/admin/erm.html, erm.bundle.html, erm.log.html, erm.mapping.html).
+   *
+   * @param string $base Slug route ('ermralan' / 'ermranap' / 'ermigd') untuk URL navigasi.
+   * @param string $ermLabel Label sub modul (mis. "ERM Rawat Inap").
+   * @param string $ermJenis Jenis layanan (mis. "Rawat Inap").
+   */
+  private function _ermDraw($view, array $variables = [], $base = 'ermralan', $ermLabel = 'ERM Rawat Jalan', $ermJenis = 'Rawat Jalan')
+  {
+    $variables += [
+      'erm_label' => $ermLabel,
+      'erm_jenis' => $ermJenis,
+      'url_ermralan' => url([ADMIN, 'satu_sehat', $base]),
+      'url_log' => url([ADMIN, 'satu_sehat', $base . 'log']),
+      'url_mapping' => url([ADMIN, 'satu_sehat', $base . 'mapping']),
+      'rme_consent_status' => '',
+      'rme_consent_badge' => '',
+      'rme_consent_url' => '',
+      'rme_consent_time' => '',
+      'rme_consent_message' => '',
+    ];
+    return $this->draw($view, $variables);
+  }
+
+  private function _ermAssets()
+  {
+    $this->core->addCSS(url('plugins/satu_sehat/css/erm_ralan.css'));
+    $this->core->addJS(url('plugins/satu_sehat/js/erm_ralan.js'), 'footer');
+  }
+
+  private function _ermBadge($status)
+  {
+    $status = (string) $status;
+    if ($status === 'terkirim') {
+      return ['label label-success', 'TERKIRIM'];
+    }
+    if ($status === 'gagal') {
+      return ['label label-danger', 'GAGAL'];
+    }
+    if ($status === 'invalid') {
+      return ['label label-warning', 'INVALID'];
+    }
+    if ($status === 'chl') {
+      return ['label label-info', 'CHL'];
+    }
+    if ($status === 'shl') {
+      return ['label label-primary', 'SHL'];
+    }
+    if ($status === 'consent') {
+      return ['label label-warning', 'CONSENT'];
+    }
+    return ['label label-default', 'BELUM TERKIRIM'];
+  }
+
+  private function _ermSummaryList(array $grouped)
+  {
+    $list = [];
+    foreach ($grouped as $type => $ids) {
+      $list[] = ['type' => (string) $type, 'jumlah' => count((array) $ids)];
+    }
+    usort($list, function ($a, $b) {
+      return strcmp($a['type'], $b['type']);
+    });
+    return $list;
+  }
+
+  private function _ermPagination($baseUrl, $page, $totalPages, array $query = [])
+  {
+    $items = [];
+    if ($totalPages <= 1) {
+      return $items;
+    }
+    $separator = strpos($baseUrl, '?') !== false ? '&' : '?';
+    $link = function ($target) use ($baseUrl, $separator, $query) {
+      $query['page'] = $target;
+      return $baseUrl . $separator . http_build_query($query);
+    };
+    $items[] = ['url' => $link(max(1, $page - 1)), 'label' => '«', 'active' => ''];
+    $start = max(1, $page - 3);
+    $end = min($totalPages, $start + 6);
+    $start = max(1, $end - 6);
+    for ($i = $start; $i <= $end; $i++) {
+      $items[] = ['url' => $link($i), 'label' => (string) $i, 'active' => $i === $page ? 'active' : ''];
+    }
+    $items[] = ['url' => $link(min($totalPages, $page + 1)), 'label' => '»', 'active' => ''];
+    return $items;
+  }
+
+  private function _ermPrettify($text)
+  {
+    $text = (string) $text;
+    if ($text === '') {
+      return '-';
+    }
+    $json = json_decode($text, true);
+    if (is_array($json)) {
+      $text = json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+    return htmlspecialchars($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+  }
+
+  private function _ermCounters()
+  {
+    $counters = $this->_ermRalan()->mapping()->counters();
+    $labels = [
+      'praktisi' => ['Mapping Praktisi', 'Dokter/apoteker/petugas yang sudah punya ID IHS Practitioner.'],
+      'lokasi' => ['Mapping Lokasi', 'Poli/bangsal yang sudah punya ID Location SATUSEHAT.'],
+      'obat' => ['Mapping Obat', 'Item obat yang sudah dipetakan ke kode KFA.'],
+      'lab' => ['Mapping Laboratorium', 'Item pemeriksaan lab yang sudah dipetakan ke LOINC.'],
+      'radiologi' => ['Mapping Radiologi', 'Item radiologi yang sudah dipetakan ke kode standar.'],
+      'erm_terkirim' => ['Kunjungan ERM Terkirim', 'Kunjungan rawat jalan/inap yang Bundlenya sudah diterima SATUSEHAT.'],
+    ];
+    $rows = [];
+    foreach ($labels as $key => $info) {
+      $rows[] = [
+        'label' => $info[0],
+        'jumlah' => (int) ($counters[$key] ?? 0),
+        'keterangan' => $info[1],
+      ];
+    }
+    return $rows;
+  }
+
+  /** Daftar / detail ERM Rawat Jalan. */
+  public function getErmralan($no_rawat = null)
+  {
+    $this->_ermAssets();
+    $service = $this->_ermRalan();
+
+    if ($no_rawat !== null && $no_rawat !== '') {
+      $no_rawat = $service->normalizeNoRawat($no_rawat);
+      $emr = $service->getEmr($no_rawat);
+      if (empty($emr['reg_periksa'])) {
+        $this->notify('failure', 'Kunjungan rawat jalan %s tidak ditemukan.', $no_rawat);
+        redirect(url([ADMIN, 'satu_sehat', 'ermralan']));
+      }
+
+      $pipeline = $service->buildResourceEntries($no_rawat);
+      $validator = new \Plugins\Satu_Sehat\Services\SatuSehatValidator();
+      $validation = $validator->validate($pipeline['entries']);
+
+      $sections = $service->getErmSections($no_rawat);
+      $identitas = $sections['identitas_pasien']['rows'];
+      unset($sections['identitas_pasien']);
+
+      $visitMapping = $service->mapping()->getVisitMapping($no_rawat);
+      list($badgeClass, $badgeText) = $this->_ermBadge($visitMapping['status_kirim'] ?? '');
+      $noRawatEnc = convertNorawat($no_rawat);
+
+      // Status consent RME Nasional pasien (dari log CHL/SHL/consent terakhir).
+      $rmeLog = \Plugins\Satu_Sehat\Services\SatuSehatRmeNasionalService::lastRmeLog($this->core, $no_rawat);
+      $rmeConsentStatus = is_array($rmeLog) ? (string) $rmeLog['status'] : '';
+      $rmeConsentUrl = \Plugins\Satu_Sehat\Services\SatuSehatRmeNasionalService::lastConsentUrl($this->core, $no_rawat);
+      $rmeConsentBadge = '';
+      if ($rmeConsentStatus !== '') {
+        list($rmeConsentBadge) = $this->_ermBadge($rmeConsentStatus);
+      }
+
+      return $this->_ermDraw('erm.html', [
+        'detail' => 'ya',
+        'no_rawat' => $no_rawat,
+        'no_rawat_enc' => $noRawatEnc,
+        'badge_html' => '<span class="' . $badgeClass . '">' . $badgeText . '</span>',
+        'identitas' => $identitas,
+        'sections' => array_values($sections),
+        'resource_summary' => $this->_ermSummaryList(\Plugins\Satu_Sehat\Services\SatuSehatBundleBuilder::groupIdsByType($pipeline['entries'])),
+        'validation_errors' => $validation['errors'],
+        'validation_warnings' => $validation['warnings'],
+        'rme_consent_status' => $rmeConsentStatus,
+        'rme_consent_badge' => $rmeConsentBadge,
+        'rme_consent_url' => $rmeConsentUrl,
+        'rme_consent_time' => is_array($rmeLog) ? (string) ($rmeLog['created_at'] ?? '') : '',
+        'rme_consent_message' => is_array($rmeLog) ? (string) ($rmeLog['message'] ?? '') : '',
+        'url_sync' => url([ADMIN, 'satu_sehat', 'ermralansync']),
+        'url_bundle' => url([ADMIN, 'satu_sehat', 'ermralanbundle', $noRawatEnc]),
+        'url_mapping' => url([ADMIN, 'satu_sehat', 'ermralanmapping', $noRawatEnc]),
+        'url_back' => url([ADMIN, 'satu_sehat', 'ermralan']),
+      ]);
+    }
+
+    $tgl_awal = isset($_GET['tgl_awal']) ? (string) $_GET['tgl_awal'] : date('Y-m-01');
+    $tgl_akhir = isset($_GET['tgl_akhir']) ? (string) $_GET['tgl_akhir'] : date('Y-m-d');
+    $cari = trim((string) ($_GET['cari'] ?? ''));
+    $filter_status = trim((string) ($_GET['status_kirim'] ?? ''));
+    $page = max(1, (int) ($_GET['page'] ?? 1));
+    $perPage = 20;
+
+    $filters = [
+      'tgl_awal' => $tgl_awal,
+      'tgl_akhir' => $tgl_akhir,
+      'cari' => $cari,
+      'status_kirim' => $filter_status,
+    ];
+    $total = $service->countVisits($filters);
+    $totalPages = max(1, (int) ceil($total / $perPage));
+    if ($page > $totalPages) {
+      $page = $totalPages;
+    }
+    $rows = $service->getVisitList($filters, $perPage, ($page - 1) * $perPage);
+
+    foreach ($rows as $i => $row) {
+      $enc = convertNorawat((string) ($row['no_rawat'] ?? ''));
+      list($badgeClass, $badgeText) = $this->_ermBadge($row['status_kirim'] ?? '');
+      $rows[$i]['badge_class'] = $badgeClass;
+      $rows[$i]['badge_text'] = $badgeText;
+      $rows[$i]['url_detail'] = url([ADMIN, 'satu_sehat', 'ermralan', $enc]);
+      $rows[$i]['url_bundle'] = url([ADMIN, 'satu_sehat', 'ermralanbundle', $enc]);
+      $rows[$i]['url_mapping'] = url([ADMIN, 'satu_sehat', 'ermralanmapping', $enc]);
+    }
+
+    $start = $total > 0 ? ($page - 1) * $perPage + 1 : 0;
+    $end = min($page * $perPage, $total);
+    $showing = $total > 0
+      ? sprintf('Menampilkan %d-%d dari %d kunjungan', $start, $end, $total)
+      : 'Tidak ada kunjungan';
+
+    return $this->_ermDraw('erm.html', [
+      'detail' => '',
+      'rows' => $rows,
+      'rows_count' => count($rows),
+      'showing' => $showing,
+      'tgl_awal' => $tgl_awal,
+      'tgl_akhir' => $tgl_akhir,
+      'cari' => $cari,
+      'filter_status' => $filter_status,
+      'sel_all' => $filter_status === '' ? 'selected' : '',
+      'sel_belum' => $filter_status === 'belum' ? 'selected' : '',
+      'sel_terkirim' => $filter_status === 'terkirim' ? 'selected' : '',
+      'sel_gagal' => $filter_status === 'gagal' ? 'selected' : '',
+      'sel_invalid' => $filter_status === 'invalid' ? 'selected' : '',
+      'pagination' => $this->_ermPagination(url([ADMIN, 'satu_sehat', 'ermralan']), $page, $totalPages, [
+        'tgl_awal' => $tgl_awal,
+        'tgl_akhir' => $tgl_akhir,
+        'cari' => $cari,
+        'status_kirim' => $filter_status,
+      ]),
+    ]);
+  }
+
+  /** Pratinjau Bundle transaction ERM Rawat Jalan. */
+  public function getErmralanbundle($no_rawat = null)
+  {
+    $this->_ermAssets();
+    $service = $this->_ermRalan();
+    if ($no_rawat === null || $no_rawat === '') {
+      return $this->_ermDraw('erm.bundle.html', ['no_rawat' => '', 'erm_label' => 'ERM Rawat Jalan']);
+    }
+
+    $no_rawat = $service->normalizeNoRawat($no_rawat);
+    $emr = $service->getEmr($no_rawat);
+    if (empty($emr['reg_periksa'])) {
+      $this->notify('failure', 'Kunjungan rawat jalan %s tidak ditemukan.', $no_rawat);
+      redirect(url([ADMIN, 'satu_sehat', 'ermralan']));
+    }
+
+    $bundle = $service->buildTransactionBundle($no_rawat);
+    $validator = new \Plugins\Satu_Sehat\Services\SatuSehatValidator();
+    $validation = $validator->validate(is_array($bundle['entry'] ?? null) ? $bundle['entry'] : []);
+    $bundleJson = json_encode($bundle, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+    return $this->_ermDraw('erm.bundle.html', [
+      'no_rawat' => $no_rawat,
+      'no_rawat_enc' => convertNorawat($no_rawat),
+      'erm_label' => 'ERM Rawat Jalan',
+      'bundle_json' => htmlspecialchars((string) $bundleJson, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+      'jumlah_entry' => count(is_array($bundle['entry'] ?? null) ? $bundle['entry'] : []),
+      'resource_summary' => $this->_ermSummaryList(\Plugins\Satu_Sehat\Services\SatuSehatBundleBuilder::groupIdsByType(is_array($bundle['entry'] ?? null) ? $bundle['entry'] : [])),
+      'validation_errors' => $validation['errors'],
+      'validation_warnings' => $validation['warnings'],
+      'url_sync' => url([ADMIN, 'satu_sehat', 'ermralansync']),
+      'url_back' => url([ADMIN, 'satu_sehat', 'ermralan', convertNorawat($no_rawat)]),
+    ]);
+  }
+
+  /** Log sinkronisasi ERM Rawat Jalan (semua kunjungan / per no_rawat). */
+  public function getErmralanlog($no_rawat = null)
+  {
+    $this->_ermAssets();
+    $service = $this->_ermRalan();
+    $filter = ($no_rawat !== null && $no_rawat !== '') ? $service->normalizeNoRawat($no_rawat) : null;
+    $page = max(1, (int) ($_GET['page'] ?? 1));
+    $perPage = 20;
+
+    $sync = $this->_ermSync();
+    $total = $sync->countLogs($filter);
+    $totalPages = max(1, (int) ceil($total / $perPage));
+    if ($page > $totalPages) {
+      $page = $totalPages;
+    }
+    $logs = $sync->getLogs($filter, $perPage, ($page - 1) * $perPage);
+
+    foreach ($logs as $i => $row) {
+      list($badgeClass) = $this->_ermBadge($row['status'] ?? '');
+      $logs[$i]['badge_class'] = $badgeClass;
+      $logs[$i]['status_text'] = strtoupper((string) ($row['status'] ?? ''));
+      $logs[$i]['url_detail'] = url([ADMIN, 'satu_sehat', 'ermralan', convertNorawat((string) ($row['no_rawat'] ?? ''))]);
+      $logs[$i]['request'] = $this->_ermPrettify((string) ($row['request'] ?? ''));
+      $logs[$i]['response'] = $this->_ermPrettify((string) ($row['response'] ?? ''));
+    }
+
+    $start = $total > 0 ? ($page - 1) * $perPage + 1 : 0;
+    $end = min($page * $perPage, $total);
+    $showing = $total > 0
+      ? sprintf('Menampilkan %d-%d dari %d log', $start, $end, $total)
+      : 'Belum ada log';
+
+    return $this->_ermDraw('erm.log.html', [
+      'logs' => $logs,
+      'logs_count' => count($logs),
+      'no_rawat' => (string) ($filter ?? ''),
+      'showing' => $showing,
+      'pagination' => $this->_ermPagination(url([ADMIN, 'satu_sehat', 'ermralanlog']), $page, $totalPages, [
+        'no_rawat' => (string) ($filter ?? ''),
+      ]),
+    ]);
+  }
+
+  /** Mapping resource SATUSEHAT per kunjungan + kesiapan mapping master. */
+  public function getErmralanmapping($no_rawat = null)
+  {
+    $this->_ermAssets();
+    $service = $this->_ermRalan();
+    $vars = [
+      'no_rawat' => '',
+      'counters' => $this->_ermCounters(),
+    ];
+
+    if ($no_rawat !== null && $no_rawat !== '') {
+      $no_rawat = $service->normalizeNoRawat($no_rawat);
+      $emr = $service->getEmr($no_rawat);
+      if (empty($emr['reg_periksa'])) {
+        $this->notify('failure', 'Kunjungan rawat jalan %s tidak ditemukan.', $no_rawat);
+        redirect(url([ADMIN, 'satu_sehat', 'ermralan']));
+      }
+
+      $visitMapping = $service->mapping()->getVisitMapping($no_rawat);
+      $sections = $service->getErmSections($no_rawat);
+      list($badgeClass, $badgeText) = $this->_ermBadge($visitMapping['status_kirim'] ?? '');
+      $resourceMap = json_decode((string) ($visitMapping['resource_map'] ?? ''), true);
+      $noRawatEnc = convertNorawat($no_rawat);
+
+      $vars = array_merge($vars, [
+        'no_rawat' => $no_rawat,
+        'no_rawat_enc' => $noRawatEnc,
+        'identitas' => $sections['identitas_pasien']['rows'],
+        'badge_class' => $badgeClass,
+        'status_text' => $badgeText,
+        'patient_id' => (string) ($visitMapping['patient_id'] ?? ($emr['mapping']['patient_id'] ?? '')),
+        'encounter_id' => (string) ($visitMapping['encounter_id'] ?? ''),
+        'practitioner_id' => (string) ($visitMapping['practitioner_id'] ?? ($emr['mapping']['practitioner_id'] ?? '')),
+        'location_id' => (string) ($visitMapping['location_id'] ?? ($emr['mapping']['location_id'] ?? '')),
+        'organization_id' => (string) ($visitMapping['organization_id'] ?? ($emr['mapping']['organization_id'] ?? '')),
+        'has_resource_map' => is_array($resourceMap) && !empty($resourceMap),
+        'resource_map_json' => is_array($resourceMap)
+          ? htmlspecialchars(json_encode($resourceMap, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), ENT_QUOTES | ENT_HTML5, 'UTF-8')
+          : '',
+        'url_save' => url([ADMIN, 'satu_sehat', 'ermralanmapping', $noRawatEnc]),
+        'url_back' => url([ADMIN, 'satu_sehat', 'ermralan', $noRawatEnc]),
+      ]);
+    }
+
+    return $this->_ermDraw('erm.mapping.html', $vars);
+  }
+
+  /** Sinkronisasi (ajax): kirim Bundle transaction ERM ke SATUSEHAT. */
+  public function postErmralansync($no_rawat = null)
+  {
+    header('Content-Type: application/json; charset=utf-8');
+    $service = $this->_ermRalan();
+    if ($no_rawat === null || $no_rawat === '') {
+      $no_rawat = (string) ($_POST['no_rawat'] ?? '');
+    }
+    $no_rawat = $service->normalizeNoRawat($no_rawat);
+    if ($no_rawat === '') {
+      http_response_code(422);
+      echo json_encode(['status' => 'error', 'message' => 'No. rawat wajib diisi.'], JSON_UNESCAPED_UNICODE);
+      exit;
+    }
+
+    $result = $this->_ermSync()->sync($no_rawat);
+    echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+  }
+
+  /**
+   * RME Nasional (ajax): kembalikan URL RME Nasional SATUSEHAT untuk sebuah
+   * kunjungan (rawat jalan / IGD / rawat inap). Alur: token -> SHL; bila
+   * consent belum ada, buat CHL (bypass EMERGENCY hanya untuk pasien IGD /
+   * fallback aktif) lalu coba buka RME sekali lagi.
+   */
+  public function postSatusehatrme($no_rawat = null)
+  {
+    header('Content-Type: application/json; charset=utf-8');
+    $jenis = trim((string) ($_POST['jenis'] ?? 'ralan'));
+    if (!in_array($jenis, ['ralan', 'igd', 'ranap'], true)) {
+      $jenis = 'ralan';
+    }
+    $service = $jenis === 'igd' ? $this->_ermIgd() : ($jenis === 'ranap' ? $this->_ermRanap() : $this->_ermRalan());
+    if ($no_rawat === null || $no_rawat === '') {
+      $no_rawat = (string) ($_POST['no_rawat'] ?? '');
+    }
+    $no_rawat = $service->normalizeNoRawat($no_rawat);
+    if ($no_rawat === '') {
+      http_response_code(422);
+      echo json_encode(['status' => 'error', 'message' => 'No. rawat wajib diisi.'], JSON_UNESCAPED_UNICODE);
+      exit;
+    }
+
+    $emr = $service->getEmr($no_rawat);
+    if (empty($emr['reg_periksa'])) {
+      http_response_code(404);
+      echo json_encode(['status' => 'error', 'message' => 'Kunjungan ' . $no_rawat . ' tidak ditemukan.'], JSON_UNESCAPED_UNICODE);
+      exit;
+    }
+
+    // ID IHS pasien: dari mapping kunjungan, bila kosong lakukan lookup via NIK.
+    $patientId = (string) ($emr['mapping']['patient_id'] ?? '');
+    if ($patientId === '') {
+      $patientId = $service->mapping()->patientId($emr, true);
+    }
+    $practitionerId = (string) ($emr['mapping']['practitioner_id'] ?? '');
+    $organizationId = (string) ($emr['mapping']['organization_id'] ?? '');
+
+    $missing = [];
+    if ($patientId === '') {
+      $missing[] = 'ID IHS pasien (mapping pasien / NIK tidak ditemukan)';
+    }
+    if ($practitionerId === '') {
+      $missing[] = 'ID IHS praktisi (Mapping Praktisi)';
+    }
+    if ($organizationId === '') {
+      $missing[] = 'ID Organization SATUSEHAT (pengaturan plugin)';
+    }
+    if ($missing) {
+      http_response_code(422);
+      echo json_encode(['status' => 'error', 'message' => 'Data belum lengkap: ' . implode(', ', $missing) . '.'], JSON_UNESCAPED_UNICODE);
+      exit;
+    }
+
+    $ctx = [
+      'patient_id' => $patientId,
+      'patient_name' => (string) ($emr['pasien']['nm_pasien'] ?? ''),
+      'practitioner_id' => $practitionerId,
+      'practitioner_name' => (string) ($emr['dokter']['nm_dokter'] ?? ''),
+      'organization_id' => $organizationId,
+      'organization_name' => (string) $this->settings->get('settings.nama_instansi'),
+    ];
+
+    $rme = new \Plugins\Satu_Sehat\Services\SatuSehatRmeNasionalService($this->core, $no_rawat);
+    $open = $rme->openRmeNasional($ctx);
+
+    if ($open['status'] === 'success') {
+      echo json_encode([
+        'status' => 'success',
+        'message' => $open['message'],
+        'url' => (string) ($open['data']['url'] ?? ''),
+      ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+      exit;
+    }
+
+    if ($open['status'] === 'consent_required') {
+      // Consent belum ada: buat Consent Health Link, dengan bypass EMERGENCY
+      // hanya untuk pasien IGD (kd_poli sama dengan setting settings.igd),
+      // lalu coba buka RME sekali lagi.
+      $chlCtx = $ctx;
+      $igdPoli = trim((string) $this->settings->get('settings.igd'));
+      $kdPoli = trim((string) ($emr['reg_periksa']['kd_poli'] ?? ''));
+      if ($igdPoli !== '' && $kdPoli === $igdPoli) {
+        $chlCtx['type_medical_summary'] = 'EMERGENCY';
+      }
+      $chl = $rme->createConsentHealthLink($chlCtx);
+      $consentUrl = (string) ($chl['data']['url'] ?? '');
+
+      if ($chl['status'] === 'success' && $consentUrl !== '') {
+        // Log khusus consent (link persetujuan dibuat).
+        $rme->log(
+          \Plugins\Satu_Sehat\Services\SatuSehatRmeNasionalService::LOG_CONSENT,
+          (int) ($chl['data']['http_code'] ?? 0),
+          0,
+          isset($chlCtx['type_medical_summary'])
+            ? 'Consent verification link dibuat (bypass EMERGENCY).'
+            : 'Consent verification link dibuat.',
+          null,
+          json_encode(['verificationUrl' => $consentUrl], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
+        );
+      }
+      if ($chl['status'] !== 'success' && $consentUrl === '') {
+        // Fallback: tampilkan link consent dari log sebelumnya bila pernah berhasil dibuat.
+        $consentUrl = \Plugins\Satu_Sehat\Services\SatuSehatRmeNasionalService::lastConsentUrl($this->core, $no_rawat);
+      }
+
+      // Fallback opsional (setting rme_emergency_fallback): bila CHL jalur normal
+      // gagal di server ChaRME, coba sekali lagi dengan bypass EMERGENCY agar RME
+      // tetap dapat dibuka. Default mati; aktifkan hanya bila fasyankes mengizinkan.
+      if ($chl['status'] !== 'success'
+        && trim((string) $this->settings->get('satu_sehat.rme_emergency_fallback')) !== '') {
+        $chlFallback = $chlCtx;
+        $chlFallback['type_medical_summary'] = 'EMERGENCY';
+        $chlFallbackResp = $rme->createConsentHealthLink($chlFallback);
+        $consentUrl = (string) ($chlFallbackResp['data']['url'] ?? '');
+        if ($chlFallbackResp['status'] === 'success' && $consentUrl !== '') {
+          $chl = $chlFallbackResp;
+          $rme->log(
+            \Plugins\Satu_Sehat\Services\SatuSehatRmeNasionalService::LOG_CONSENT,
+            (int) ($chlFallbackResp['data']['http_code'] ?? 0),
+            0,
+            'Consent verification link dibuat via fallback EMERGENCY (CHL normal gagal).',
+            null,
+            json_encode(['verificationUrl' => $consentUrl], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
+          );
+        }
+      }
+
+      // Coba buka RME lagi setelah consent link tersedia.
+      if ($chl['status'] === 'success') {
+        $retry = $rme->openRmeNasional($ctx);
+        if ($retry['status'] === 'success') {
+          echo json_encode([
+            'status' => 'success',
+            'message' => $retry['message'],
+            'url' => (string) ($retry['data']['url'] ?? ''),
+            'consent_url' => $consentUrl,
+          ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+          exit;
+        }
+      }
+
+      $fallbackNote = ($chl['status'] !== 'success' && $consentUrl !== '')
+        ? ' Menampilkan link persetujuan yang pernah dibuat sebelumnya.'
+        : '';
+      echo json_encode([
+        'status' => 'consent_required',
+        'message' => $chl['status'] === 'success'
+          ? 'Link persetujuan (consent) dibuat. Buka link berikut untuk menyetujui akses RME pasien.'
+          : ($chl['message'] . $fallbackNote),
+        'consent_url' => $consentUrl,
+      ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+      exit;
+    }
+
+    http_response_code(502);
+    echo json_encode(['status' => 'error', 'message' => $open['message']], JSON_UNESCAPED_UNICODE);
+    exit;
+  }
+
+  /** Simpan mapping resource SATUSEHAT per kunjungan. */
+  public function postErmralanmapping($no_rawat = null)
+  {
+    $service = $this->_ermRalan();
+    if ($no_rawat === null || $no_rawat === '') {
+      $no_rawat = (string) ($_POST['no_rawat'] ?? '');
+    }
+    $no_rawat = $service->normalizeNoRawat($no_rawat);
+    if ($no_rawat === '') {
+      $this->notify('failure', 'No. rawat wajib diisi.');
+      redirect(url([ADMIN, 'satu_sehat', 'ermralanmapping']));
+    }
+
+    $fields = [];
+    foreach (['patient_id', 'encounter_id', 'practitioner_id', 'location_id', 'organization_id'] as $field) {
+      $fields[$field] = trim((string) ($_POST[$field] ?? ''));
+    }
+    $service->mapping()->saveVisitMapping($no_rawat, $fields);
+    $this->notify('success', 'Mapping resource SATUSEHAT untuk %s telah disimpan.', $no_rawat);
+    redirect(url([ADMIN, 'satu_sehat', 'ermralanmapping', convertNorawat($no_rawat)]));
+  }
+
+  // ==================================================================
+  // Sub modul ERM Rawat Inap (services/SatuSehatErmRanapService.php)
+  // ==================================================================
+
+  /** Daftar / detail ERM Rawat Inap. */
+  public function getErmranap($no_rawat = null)
+  {
+    $this->_ermAssets();
+    $service = $this->_ermRanap();
+
+    if ($no_rawat !== null && $no_rawat !== '') {
+      $no_rawat = $service->normalizeNoRawat($no_rawat);
+      $emr = $service->getEmr($no_rawat);
+      if (empty($emr['reg_periksa'])) {
+        $this->notify('failure', 'Kunjungan rawat inap %s tidak ditemukan.', $no_rawat);
+        redirect(url([ADMIN, 'satu_sehat', 'ermranap']));
+      }
+
+      $pipeline = $service->buildResourceEntries($no_rawat);
+      $validator = new \Plugins\Satu_Sehat\Services\SatuSehatValidator();
+      $validation = $validator->validate($pipeline['entries']);
+
+      $sections = $service->getErmSections($no_rawat);
+      $identitas = $sections['identitas_pasien']['rows'];
+      unset($sections['identitas_pasien']);
+
+      $visitMapping = $service->mapping()->getVisitMapping($no_rawat);
+      list($badgeClass, $badgeText) = $this->_ermBadge($visitMapping['status_kirim'] ?? '');
+      $noRawatEnc = convertNorawat($no_rawat);
+
+      return $this->_ermDraw('erm.html', [
+        'detail' => 'ya',
+        'no_rawat' => $no_rawat,
+        'no_rawat_enc' => $noRawatEnc,
+        'badge_html' => '<span class=\"' . $badgeClass . '\">' . $badgeText . '</span>',
+        'identitas' => $identitas,
+        'sections' => array_values($sections),
+        'resource_summary' => $this->_ermSummaryList(\Plugins\Satu_Sehat\Services\SatuSehatBundleBuilder::groupIdsByType($pipeline['entries'])),
+        'validation_errors' => $validation['errors'],
+        'validation_warnings' => $validation['warnings'],
+        'url_sync' => url([ADMIN, 'satu_sehat', 'ermranapsync']),
+        'url_bundle' => url([ADMIN, 'satu_sehat', 'ermranapbundle', $noRawatEnc]),
+        'url_mapping' => url([ADMIN, 'satu_sehat', 'ermranapmapping', $noRawatEnc]),
+        'url_back' => url([ADMIN, 'satu_sehat', 'ermranap']),
+      ], 'ermranap', 'ERM Rawat Inap', 'Rawat Inap');
+    }
+
+    $tgl_awal = isset($_GET['tgl_awal']) ? (string) $_GET['tgl_awal'] : date('Y-m-01');
+    $tgl_akhir = isset($_GET['tgl_akhir']) ? (string) $_GET['tgl_akhir'] : date('Y-m-d');
+    $cari = trim((string) ($_GET['cari'] ?? ''));
+    $filter_status = trim((string) ($_GET['status_kirim'] ?? ''));
+    $page = max(1, (int) ($_GET['page'] ?? 1));
+    $perPage = 20;
+
+    $filters = [
+      'tgl_awal' => $tgl_awal,
+      'tgl_akhir' => $tgl_akhir,
+      'cari' => $cari,
+      'status_kirim' => $filter_status,
+    ];
+    $total = $service->countVisits($filters);
+    $totalPages = max(1, (int) ceil($total / $perPage));
+    if ($page > $totalPages) {
+      $page = $totalPages;
+    }
+    $rows = $service->getVisitList($filters, $perPage, ($page - 1) * $perPage);
+
+    foreach ($rows as $i => $row) {
+      $enc = convertNorawat((string) ($row['no_rawat'] ?? ''));
+      list($badgeClass, $badgeText) = $this->_ermBadge($row['status_kirim'] ?? '');
+      $rows[$i]['badge_class'] = $badgeClass;
+      $rows[$i]['badge_text'] = $badgeText;
+      $rows[$i]['url_detail'] = url([ADMIN, 'satu_sehat', 'ermranap', $enc]);
+      $rows[$i]['url_bundle'] = url([ADMIN, 'satu_sehat', 'ermranapbundle', $enc]);
+      $rows[$i]['url_mapping'] = url([ADMIN, 'satu_sehat', 'ermranapmapping', $enc]);
+    }
+
+    $start = $total > 0 ? ($page - 1) * $perPage + 1 : 0;
+    $end = min($page * $perPage, $total);
+    $showing = $total > 0
+      ? sprintf('Menampilkan %d-%d dari %d kunjungan', $start, $end, $total)
+      : 'Tidak ada kunjungan';
+
+    return $this->_ermDraw('erm.html', [
+      'detail' => '',
+      'rows' => $rows,
+      'rows_count' => count($rows),
+      'showing' => $showing,
+      'tgl_awal' => $tgl_awal,
+      'tgl_akhir' => $tgl_akhir,
+      'cari' => $cari,
+      'filter_status' => $filter_status,
+      'sel_all' => $filter_status === '' ? 'selected' : '',
+      'sel_belum' => $filter_status === 'belum' ? 'selected' : '',
+      'sel_terkirim' => $filter_status === 'terkirim' ? 'selected' : '',
+      'sel_gagal' => $filter_status === 'gagal' ? 'selected' : '',
+      'sel_invalid' => $filter_status === 'invalid' ? 'selected' : '',
+      'pagination' => $this->_ermPagination(url([ADMIN, 'satu_sehat', 'ermranap']), $page, $totalPages, [
+        'tgl_awal' => $tgl_awal,
+        'tgl_akhir' => $tgl_akhir,
+        'cari' => $cari,
+        'status_kirim' => $filter_status,
+      ]),
+    ], 'ermranap', 'ERM Rawat Inap', 'Rawat Inap');
+  }
+
+  /** Pratinjau Bundle transaction ERM Rawat Inap. */
+  public function getErmranapbundle($no_rawat = null)
+  {
+    $this->_ermAssets();
+    $service = $this->_ermRanap();
+    if ($no_rawat === null || $no_rawat === '') {
+      return $this->_ermDraw('erm.bundle.html', ['no_rawat' => ''], 'ermranap', 'ERM Rawat Inap', 'Rawat Inap');
+    }
+
+    $no_rawat = $service->normalizeNoRawat($no_rawat);
+    $emr = $service->getEmr($no_rawat);
+    if (empty($emr['reg_periksa'])) {
+      $this->notify('failure', 'Kunjungan rawat inap %s tidak ditemukan.', $no_rawat);
+      redirect(url([ADMIN, 'satu_sehat', 'ermranap']));
+    }
+
+    $bundle = $service->buildTransactionBundle($no_rawat);
+    $validator = new \Plugins\Satu_Sehat\Services\SatuSehatValidator();
+    $validation = $validator->validate(is_array($bundle['entry'] ?? null) ? $bundle['entry'] : []);
+    $bundleJson = json_encode($bundle, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+    return $this->_ermDraw('erm.bundle.html', [
+      'no_rawat' => $no_rawat,
+      'no_rawat_enc' => convertNorawat($no_rawat),
+      'bundle_json' => htmlspecialchars((string) $bundleJson, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+      'jumlah_entry' => count(is_array($bundle['entry'] ?? null) ? $bundle['entry'] : []),
+      'resource_summary' => $this->_ermSummaryList(\Plugins\Satu_Sehat\Services\SatuSehatBundleBuilder::groupIdsByType(is_array($bundle['entry'] ?? null) ? $bundle['entry'] : [])),
+      'validation_errors' => $validation['errors'],
+      'validation_warnings' => $validation['warnings'],
+      'url_sync' => url([ADMIN, 'satu_sehat', 'ermranapsync']),
+      'url_back' => url([ADMIN, 'satu_sehat', 'ermranap', convertNorawat($no_rawat)]),
+    ], 'ermranap', 'ERM Rawat Inap', 'Rawat Inap');
+  }
+
+  /** Log sinkronisasi ERM Rawat Inap (semua kunjungan / per no_rawat). */
+  public function getErmranaplog($no_rawat = null)
+  {
+    $this->_ermAssets();
+    $service = $this->_ermRanap();
+    $filter = ($no_rawat !== null && $no_rawat !== '') ? $service->normalizeNoRawat($no_rawat) : null;
+    $page = max(1, (int) ($_GET['page'] ?? 1));
+    $perPage = 20;
+
+    $sync = $this->_ermSync($service);
+    $total = $sync->countLogs($filter);
+    $totalPages = max(1, (int) ceil($total / $perPage));
+    if ($page > $totalPages) {
+      $page = $totalPages;
+    }
+    $logs = $sync->getLogs($filter, $perPage, ($page - 1) * $perPage);
+
+    foreach ($logs as $i => $row) {
+      list($badgeClass) = $this->_ermBadge($row['status'] ?? '');
+      $logs[$i]['badge_class'] = $badgeClass;
+      $logs[$i]['status_text'] = strtoupper((string) ($row['status'] ?? ''));
+      $logs[$i]['url_detail'] = url([ADMIN, 'satu_sehat', 'ermranap', convertNorawat((string) ($row['no_rawat'] ?? ''))]);
+      $logs[$i]['request'] = $this->_ermPrettify((string) ($row['request'] ?? ''));
+      $logs[$i]['response'] = $this->_ermPrettify((string) ($row['response'] ?? ''));
+    }
+
+    $start = $total > 0 ? ($page - 1) * $perPage + 1 : 0;
+    $end = min($page * $perPage, $total);
+    $showing = $total > 0
+      ? sprintf('Menampilkan %d-%d dari %d log', $start, $end, $total)
+      : 'Belum ada log';
+
+    return $this->_ermDraw('erm.log.html', [
+      'logs' => $logs,
+      'logs_count' => count($logs),
+      'no_rawat' => (string) ($filter ?? ''),
+      'showing' => $showing,
+      'pagination' => $this->_ermPagination(url([ADMIN, 'satu_sehat', 'ermranaplog']), $page, $totalPages, [
+        'no_rawat' => (string) ($filter ?? ''),
+      ]),
+    ], 'ermranap', 'ERM Rawat Inap', 'Rawat Inap');
+  }
+
+  /** Mapping resource SATUSEHAT per kunjungan rawat inap + kesiapan mapping master. */
+  public function getErmranapmapping($no_rawat = null)
+  {
+    $this->_ermAssets();
+    $service = $this->_ermRanap();
+    $vars = [
+      'no_rawat' => '',
+      'counters' => $this->_ermCounters(),
+    ];
+
+    if ($no_rawat !== null && $no_rawat !== '') {
+      $no_rawat = $service->normalizeNoRawat($no_rawat);
+      $emr = $service->getEmr($no_rawat);
+      if (empty($emr['reg_periksa'])) {
+        $this->notify('failure', 'Kunjungan rawat inap %s tidak ditemukan.', $no_rawat);
+        redirect(url([ADMIN, 'satu_sehat', 'ermranap']));
+      }
+
+      $visitMapping = $service->mapping()->getVisitMapping($no_rawat);
+      $sections = $service->getErmSections($no_rawat);
+      list($badgeClass, $badgeText) = $this->_ermBadge($visitMapping['status_kirim'] ?? '');
+      $resourceMap = json_decode((string) ($visitMapping['resource_map'] ?? ''), true);
+      $noRawatEnc = convertNorawat($no_rawat);
+
+      $vars = array_merge($vars, [
+        'no_rawat' => $no_rawat,
+        'no_rawat_enc' => $noRawatEnc,
+        'identitas' => $sections['identitas_pasien']['rows'],
+        'badge_class' => $badgeClass,
+        'status_text' => $badgeText,
+        'patient_id' => (string) ($visitMapping['patient_id'] ?? ($emr['mapping']['patient_id'] ?? '')),
+        'encounter_id' => (string) ($visitMapping['encounter_id'] ?? ''),
+        'practitioner_id' => (string) ($visitMapping['practitioner_id'] ?? ($emr['mapping']['practitioner_id'] ?? '')),
+        'location_id' => (string) ($visitMapping['location_id'] ?? ($emr['mapping']['location_id'] ?? '')),
+        'organization_id' => (string) ($visitMapping['organization_id'] ?? ($emr['mapping']['organization_id'] ?? '')),
+        'has_resource_map' => is_array($resourceMap) && !empty($resourceMap),
+        'resource_map_json' => is_array($resourceMap)
+          ? htmlspecialchars(json_encode($resourceMap, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), ENT_QUOTES | ENT_HTML5, 'UTF-8')
+          : '',
+        'url_save' => url([ADMIN, 'satu_sehat', 'ermranapmapping', $noRawatEnc]),
+        'url_back' => url([ADMIN, 'satu_sehat', 'ermranap', $noRawatEnc]),
+      ]);
+    }
+
+    return $this->_ermDraw('erm.mapping.html', $vars, 'ermranap', 'ERM Rawat Inap', 'Rawat Inap');
+  }
+
+  /** Sinkronisasi (ajax): kirim Bundle transaction ERM Rawat Inap ke SATUSEHAT. */
+  public function postErmranapsync($no_rawat = null)
+  {
+    header('Content-Type: application/json; charset=utf-8');
+    $service = $this->_ermRanap();
+    if ($no_rawat === null || $no_rawat === '') {
+      $no_rawat = (string) ($_POST['no_rawat'] ?? '');
+    }
+    $no_rawat = $service->normalizeNoRawat($no_rawat);
+    if ($no_rawat === '') {
+      http_response_code(422);
+      echo json_encode(['status' => 'error', 'message' => 'No. rawat wajib diisi.'], JSON_UNESCAPED_UNICODE);
+      exit;
+    }
+
+    $result = $this->_ermSync($service)->sync($no_rawat);
+    echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+  }
+
+  /** Simpan mapping resource SATUSEHAT per kunjungan rawat inap. */
+  public function postErmranapmapping($no_rawat = null)
+  {
+    $service = $this->_ermRanap();
+    if ($no_rawat === null || $no_rawat === '') {
+      $no_rawat = (string) ($_POST['no_rawat'] ?? '');
+    }
+    $no_rawat = $service->normalizeNoRawat($no_rawat);
+    if ($no_rawat === '') {
+      $this->notify('failure', 'No. rawat wajib diisi.');
+      redirect(url([ADMIN, 'satu_sehat', 'ermranapmapping']));
+    }
+
+    $fields = [];
+    foreach (['patient_id', 'encounter_id', 'practitioner_id', 'location_id', 'organization_id'] as $field) {
+      $fields[$field] = trim((string) ($_POST[$field] ?? ''));
+    }
+    $service->mapping()->saveVisitMapping($no_rawat, $fields);
+    $this->notify('success', 'Mapping resource SATUSEHAT untuk %s telah disimpan.', $no_rawat);
+    redirect(url([ADMIN, 'satu_sehat', 'ermranapmapping', convertNorawat($no_rawat)]));
+  }
+
+  // ==================================================================
+  // Sub modul ERM IGD (services/SatuSehatErmIgdService.php)
+  // ==================================================================
+
+  /** Daftar / detail ERM IGD. */
+  public function getErmigd($no_rawat = null)
+  {
+    $this->_ermAssets();
+    $service = $this->_ermIgd();
+
+    if ($no_rawat !== null && $no_rawat !== '') {
+      $no_rawat = $service->normalizeNoRawat($no_rawat);
+      $emr = $service->getEmr($no_rawat);
+      if (empty($emr['reg_periksa'])) {
+        $this->notify('failure', 'Kunjungan IGD %s tidak ditemukan.', $no_rawat);
+        redirect(url([ADMIN, 'satu_sehat', 'ermigd']));
+      }
+
+      $pipeline = $service->buildResourceEntries($no_rawat);
+      $validator = new \Plugins\Satu_Sehat\Services\SatuSehatValidator();
+      $validation = $validator->validate($pipeline['entries']);
+
+      $sections = $service->getErmSections($no_rawat);
+      $identitas = $sections['identitas_pasien']['rows'];
+      unset($sections['identitas_pasien']);
+
+      $visitMapping = $service->mapping()->getVisitMapping($no_rawat);
+      list($badgeClass, $badgeText) = $this->_ermBadge($visitMapping['status_kirim'] ?? '');
+      $noRawatEnc = convertNorawat($no_rawat);
+
+      return $this->_ermDraw('erm.html', [
+        'detail' => 'ya',
+        'no_rawat' => $no_rawat,
+        'no_rawat_enc' => $noRawatEnc,
+        'badge_html' => '<span class="' . $badgeClass . '">' . $badgeText . '</span>',
+        'identitas' => $identitas,
+        'sections' => array_values($sections),
+        'resource_summary' => $this->_ermSummaryList(\Plugins\Satu_Sehat\Services\SatuSehatBundleBuilder::groupIdsByType($pipeline['entries'])),
+        'validation_errors' => $validation['errors'],
+        'validation_warnings' => $validation['warnings'],
+        'url_sync' => url([ADMIN, 'satu_sehat', 'ermigdsync']),
+        'url_bundle' => url([ADMIN, 'satu_sehat', 'ermigdbundle', $noRawatEnc]),
+        'url_mapping' => url([ADMIN, 'satu_sehat', 'ermigdmapping', $noRawatEnc]),
+        'url_back' => url([ADMIN, 'satu_sehat', 'ermigd']),
+      ], 'ermigd', 'ERM IGD', 'IGD');
+    }
+
+    $tgl_awal = isset($_GET['tgl_awal']) ? (string) $_GET['tgl_awal'] : date('Y-m-01');
+    $tgl_akhir = isset($_GET['tgl_akhir']) ? (string) $_GET['tgl_akhir'] : date('Y-m-d');
+    $cari = trim((string) ($_GET['cari'] ?? ''));
+    $filter_status = trim((string) ($_GET['status_kirim'] ?? ''));
+    $page = max(1, (int) ($_GET['page'] ?? 1));
+    $perPage = 20;
+
+    $filters = [
+      'tgl_awal' => $tgl_awal,
+      'tgl_akhir' => $tgl_akhir,
+      'cari' => $cari,
+      'status_kirim' => $filter_status,
+    ];
+    $total = $service->countVisits($filters);
+    $totalPages = max(1, (int) ceil($total / $perPage));
+    if ($page > $totalPages) {
+      $page = $totalPages;
+    }
+    $rows = $service->getVisitList($filters, $perPage, ($page - 1) * $perPage);
+
+    foreach ($rows as $i => $row) {
+      $enc = convertNorawat((string) ($row['no_rawat'] ?? ''));
+      list($badgeClass, $badgeText) = $this->_ermBadge($row['status_kirim'] ?? '');
+      $rows[$i]['badge_class'] = $badgeClass;
+      $rows[$i]['badge_text'] = $badgeText;
+      $rows[$i]['url_detail'] = url([ADMIN, 'satu_sehat', 'ermigd', $enc]);
+      $rows[$i]['url_bundle'] = url([ADMIN, 'satu_sehat', 'ermigdbundle', $enc]);
+      $rows[$i]['url_mapping'] = url([ADMIN, 'satu_sehat', 'ermigdmapping', $enc]);
+    }
+
+    $start = $total > 0 ? ($page - 1) * $perPage + 1 : 0;
+    $end = min($page * $perPage, $total);
+    $showing = $total > 0
+      ? sprintf('Menampilkan %d-%d dari %d kunjungan', $start, $end, $total)
+      : 'Tidak ada kunjungan';
+
+    return $this->_ermDraw('erm.html', [
+      'detail' => '',
+      'rows' => $rows,
+      'rows_count' => count($rows),
+      'showing' => $showing,
+      'tgl_awal' => $tgl_awal,
+      'tgl_akhir' => $tgl_akhir,
+      'cari' => $cari,
+      'filter_status' => $filter_status,
+      'sel_all' => $filter_status === '' ? 'selected' : '',
+      'sel_belum' => $filter_status === 'belum' ? 'selected' : '',
+      'sel_terkirim' => $filter_status === 'terkirim' ? 'selected' : '',
+      'sel_gagal' => $filter_status === 'gagal' ? 'selected' : '',
+      'sel_invalid' => $filter_status === 'invalid' ? 'selected' : '',
+      'pagination' => $this->_ermPagination(url([ADMIN, 'satu_sehat', 'ermigd']), $page, $totalPages, [
+        'tgl_awal' => $tgl_awal,
+        'tgl_akhir' => $tgl_akhir,
+        'cari' => $cari,
+        'status_kirim' => $filter_status,
+      ]),
+    ], 'ermigd', 'ERM IGD', 'IGD');
+  }
+
+  /** Pratinjau Bundle transaction ERM IGD. */
+  public function getErmigdbundle($no_rawat = null)
+  {
+    $this->_ermAssets();
+    $service = $this->_ermIgd();
+    if ($no_rawat === null || $no_rawat === '') {
+      return $this->_ermDraw('erm.bundle.html', ['no_rawat' => ''], 'ermigd', 'ERM IGD', 'IGD');
+    }
+
+    $no_rawat = $service->normalizeNoRawat($no_rawat);
+    $emr = $service->getEmr($no_rawat);
+    if (empty($emr['reg_periksa'])) {
+      $this->notify('failure', 'Kunjungan IGD %s tidak ditemukan.', $no_rawat);
+      redirect(url([ADMIN, 'satu_sehat', 'ermigd']));
+    }
+
+    $bundle = $service->buildTransactionBundle($no_rawat);
+    $validator = new \Plugins\Satu_Sehat\Services\SatuSehatValidator();
+    $validation = $validator->validate(is_array($bundle['entry'] ?? null) ? $bundle['entry'] : []);
+    $bundleJson = json_encode($bundle, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+    return $this->_ermDraw('erm.bundle.html', [
+      'no_rawat' => $no_rawat,
+      'no_rawat_enc' => convertNorawat($no_rawat),
+      'bundle_json' => htmlspecialchars((string) $bundleJson, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+      'jumlah_entry' => count(is_array($bundle['entry'] ?? null) ? $bundle['entry'] : []),
+      'resource_summary' => $this->_ermSummaryList(\Plugins\Satu_Sehat\Services\SatuSehatBundleBuilder::groupIdsByType(is_array($bundle['entry'] ?? null) ? $bundle['entry'] : [])),
+      'validation_errors' => $validation['errors'],
+      'validation_warnings' => $validation['warnings'],
+      'url_sync' => url([ADMIN, 'satu_sehat', 'ermigdsync']),
+      'url_back' => url([ADMIN, 'satu_sehat', 'ermigd', convertNorawat($no_rawat)]),
+    ], 'ermigd', 'ERM IGD', 'IGD');
+  }
+
+  /** Log sinkronisasi ERM IGD (semua kunjungan / per no_rawat). */
+  public function getErmigdlog($no_rawat = null)
+  {
+    $this->_ermAssets();
+    $service = $this->_ermIgd();
+    $filter = ($no_rawat !== null && $no_rawat !== '') ? $service->normalizeNoRawat($no_rawat) : null;
+    $page = max(1, (int) ($_GET['page'] ?? 1));
+    $perPage = 20;
+
+    $sync = $this->_ermSync($service);
+    $total = $sync->countLogs($filter);
+    $totalPages = max(1, (int) ceil($total / $perPage));
+    if ($page > $totalPages) {
+      $page = $totalPages;
+    }
+    $logs = $sync->getLogs($filter, $perPage, ($page - 1) * $perPage);
+
+    foreach ($logs as $i => $row) {
+      list($badgeClass) = $this->_ermBadge($row['status'] ?? '');
+      $logs[$i]['badge_class'] = $badgeClass;
+      $logs[$i]['status_text'] = strtoupper((string) ($row['status'] ?? ''));
+      $logs[$i]['url_detail'] = url([ADMIN, 'satu_sehat', 'ermigd', convertNorawat((string) ($row['no_rawat'] ?? ''))]);
+      $logs[$i]['request'] = $this->_ermPrettify((string) ($row['request'] ?? ''));
+      $logs[$i]['response'] = $this->_ermPrettify((string) ($row['response'] ?? ''));
+    }
+
+    $start = $total > 0 ? ($page - 1) * $perPage + 1 : 0;
+    $end = min($page * $perPage, $total);
+    $showing = $total > 0
+      ? sprintf('Menampilkan %d-%d dari %d log', $start, $end, $total)
+      : 'Belum ada log';
+
+    return $this->_ermDraw('erm.log.html', [
+      'logs' => $logs,
+      'logs_count' => count($logs),
+      'no_rawat' => (string) ($filter ?? ''),
+      'showing' => $showing,
+      'pagination' => $this->_ermPagination(url([ADMIN, 'satu_sehat', 'ermigdlog']), $page, $totalPages, [
+        'no_rawat' => (string) ($filter ?? ''),
+      ]),
+    ], 'ermigd', 'ERM IGD', 'IGD');
+  }
+
+  /** Mapping resource SATUSEHAT per kunjungan IGD + kesiapan mapping master. */
+  public function getErmigdmapping($no_rawat = null)
+  {
+    $this->_ermAssets();
+    $service = $this->_ermIgd();
+    $vars = [
+      'no_rawat' => '',
+      'counters' => $this->_ermCounters(),
+    ];
+
+    if ($no_rawat !== null && $no_rawat !== '') {
+      $no_rawat = $service->normalizeNoRawat($no_rawat);
+      $emr = $service->getEmr($no_rawat);
+      if (empty($emr['reg_periksa'])) {
+        $this->notify('failure', 'Kunjungan IGD %s tidak ditemukan.', $no_rawat);
+        redirect(url([ADMIN, 'satu_sehat', 'ermigd']));
+      }
+
+      $visitMapping = $service->mapping()->getVisitMapping($no_rawat);
+      $sections = $service->getErmSections($no_rawat);
+      list($badgeClass, $badgeText) = $this->_ermBadge($visitMapping['status_kirim'] ?? '');
+      $resourceMap = json_decode((string) ($visitMapping['resource_map'] ?? ''), true);
+      $noRawatEnc = convertNorawat($no_rawat);
+
+      $vars = array_merge($vars, [
+        'no_rawat' => $no_rawat,
+        'no_rawat_enc' => $noRawatEnc,
+        'identitas' => $sections['identitas_pasien']['rows'],
+        'badge_class' => $badgeClass,
+        'status_text' => $badgeText,
+        'patient_id' => (string) ($visitMapping['patient_id'] ?? ($emr['mapping']['patient_id'] ?? '')),
+        'encounter_id' => (string) ($visitMapping['encounter_id'] ?? ''),
+        'practitioner_id' => (string) ($visitMapping['practitioner_id'] ?? ($emr['mapping']['practitioner_id'] ?? '')),
+        'location_id' => (string) ($visitMapping['location_id'] ?? ($emr['mapping']['location_id'] ?? '')),
+        'organization_id' => (string) ($visitMapping['organization_id'] ?? ($emr['mapping']['organization_id'] ?? '')),
+        'has_resource_map' => is_array($resourceMap) && !empty($resourceMap),
+        'resource_map_json' => is_array($resourceMap)
+          ? htmlspecialchars(json_encode($resourceMap, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), ENT_QUOTES | ENT_HTML5, 'UTF-8')
+          : '',
+        'url_save' => url([ADMIN, 'satu_sehat', 'ermigdmapping', $noRawatEnc]),
+        'url_back' => url([ADMIN, 'satu_sehat', 'ermigd', $noRawatEnc]),
+      ]);
+    }
+
+    return $this->_ermDraw('erm.mapping.html', $vars, 'ermigd', 'ERM IGD', 'IGD');
+  }
+
+  /** Sinkronisasi (ajax): kirim Bundle transaction ERM IGD ke SATUSEHAT. */
+  public function postErmigdsync($no_rawat = null)
+  {
+    header('Content-Type: application/json; charset=utf-8');
+    $service = $this->_ermIgd();
+    if ($no_rawat === null || $no_rawat === '') {
+      $no_rawat = (string) ($_POST['no_rawat'] ?? '');
+    }
+    $no_rawat = $service->normalizeNoRawat($no_rawat);
+    if ($no_rawat === '') {
+      http_response_code(422);
+      echo json_encode(['status' => 'error', 'message' => 'No. rawat wajib diisi.'], JSON_UNESCAPED_UNICODE);
+      exit;
+    }
+
+    $result = $this->_ermSync($service)->sync($no_rawat);
+    echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+  }
+
+  /** Simpan mapping resource SATUSEHAT per kunjungan IGD. */
+  public function postErmigdmapping($no_rawat = null)
+  {
+    $service = $this->_ermIgd();
+    if ($no_rawat === null || $no_rawat === '') {
+      $no_rawat = (string) ($_POST['no_rawat'] ?? '');
+    }
+    $no_rawat = $service->normalizeNoRawat($no_rawat);
+    if ($no_rawat === '') {
+      $this->notify('failure', 'No. rawat wajib diisi.');
+      redirect(url([ADMIN, 'satu_sehat', 'ermigdmapping']));
+    }
+
+    $fields = [];
+    foreach (['patient_id', 'encounter_id', 'practitioner_id', 'location_id', 'organization_id'] as $field) {
+      $fields[$field] = trim((string) ($_POST[$field] ?? ''));
+    }
+    $service->mapping()->saveVisitMapping($no_rawat, $fields);
+    $this->notify('success', 'Mapping resource SATUSEHAT untuk %s telah disimpan.', $no_rawat);
+    redirect(url([ADMIN, 'satu_sehat', 'ermigdmapping', convertNorawat($no_rawat)]));
+  }
+
+  // ------------------------------------------------------------------
+  // Hook untuk ErmFromSatuSehatHelper (plugin klaim_bpjs_satusehat).
+  // ------------------------------------------------------------------
+
+  private function _getEmrByNoRawat($no_rawat)
+  {
+    return $this->_ermRalan()->getEmr($no_rawat);
+  }
+
+  private function _buildLocalEncounterFhir($no_rawat, $emr = null, $ermType = null)
+  {
+    return $this->_ermRalan()->hookGroup($no_rawat, 'encounter', $ermType, $emr);
+  }
+
+  private function _buildLocalConditionFhir($no_rawat, $emr = null, $encounter = null)
+  {
+    return $this->_ermRalan()->hookGroup($no_rawat, 'condition', null, $emr);
+  }
+
+  private function _buildLocalClinicalImpressionFhir($no_rawat, $emr = null, $encounter = null, $condition = null)
+  {
+    return $this->_ermRalan()->hookGroup($no_rawat, 'clinical_impression', null, $emr);
+  }
+
+  private function _buildLocalProcedureFhir($no_rawat, $emr = null, $encounter = null)
+  {
+    return $this->_ermRalan()->hookGroup($no_rawat, 'procedure', null, $emr);
+  }
+
+  private function _buildLocalMedicationFhir($no_rawat, $emr = null, $encounter = null)
+  {
+    return $this->_ermRalan()->hookGroup($no_rawat, 'medication', null, $emr);
+  }
+
+  private function _buildLocalLaboratoryFhir($no_rawat, $emr = null, $encounter = null)
+  {
+    return $this->_ermRalan()->hookGroup($no_rawat, 'laboratory', null, $emr);
+  }
+
+  private function _buildLocalRadiologyFhir($no_rawat, $emr = null, $encounter = null)
+  {
+    return $this->_ermRalan()->hookGroup($no_rawat, 'radiology', null, $emr);
+  }
+
+  private function _buildCompositionBundle($no_rawat, $emr = null, $payloads = null)
+  {
+    return $this->_ermRalan()->buildDocumentBundle($no_rawat, is_array($payloads) ? $payloads : null);
+  }
+
+  public function getSsrmeBaseUrl()
+  {
+    $customUrl = !empty($this->ssrme_url) ? $this->ssrme_url : $this->settings->get('satu_sehat.ssrme_url');
+    if (!empty($customUrl)) {
+      return rtrim($customUrl, '/');
+    }
+    $authUrl = !empty($this->authurl) ? $this->authurl : $this->settings->get('satu_sehat.authurl');
+    if (strpos((string)$authUrl, '-stg') !== false || strpos((string)$authUrl, 'dto.') !== false) {
+      return 'https://api-satusehat-stg.dto.kemkes.go.id/ssrme/v2';
+    }
+    return 'https://api-satusehat.kemkes.go.id/ssrme/v2';
+  }
+
+public function callSsrme($endpoint, array $payload)
+{
+  $token = $this->getAccessToken();
+  if (empty($token)) {
+    $token = $this->getAccessToken(true);
+  }
+  if (empty($token)) {
+    return [
+      'http_code' => 401,
+      'error' => 'Gagal mendapatkan OAuth2 Access Token Satu Sehat. Periksa Client ID & Secret Key.',
+      'data' => null
+    ];
+  }
+  $url = $this->getSsrmeBaseUrl() . '/' . ltrim($endpoint, '/');
+  $ch = curl_init($url);
+  curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST => true,
+    CURLOPT_POSTFIELDS => json_encode($payload),
+    CURLOPT_HTTPHEADER => [
+      'Authorization: Bearer ' . $token,
+      'Content-Type: application/json',
+      'Accept: application/json'
+    ],
+    CURLOPT_TIMEOUT => 30,
+    CURLOPT_SSL_VERIFYPEER => false,
+    CURLOPT_SSL_VERIFYHOST => false
+  ]);
+  $response = curl_exec($ch);
+  $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+  $curlError = curl_error($ch);
+  curl_close($ch);
+  if ($curlError) {
+    return [
+      'http_code' => 500,
+      'error' => 'cURL Error: ' . $curlError,
+      'data' => null
+    ];
+  }
+  $decoded = json_decode($response, true);
+  return [
+    'http_code' => $httpCode,
+    'raw' => $response,
+    'data' => $decoded
+  ];
+}
+
+public function resolveSsrmePayload($no_rawat)
+{
+  $no_rawat = revertNoRawat($no_rawat);
+  $no_rkm_medis = $this->core->getRegPeriksaInfo('no_rkm_medis', $no_rawat);
+  if (empty($no_rkm_medis)) {
+    return [
+      'success' => false,
+      'message' => 'Data registrasi tidak ditemukan untuk No. Rawat: ' . $no_rawat
+    ];
+  }
+  $no_ktp_pasien = $this->core->getPasienInfo('no_ktp', $no_rkm_medis);
+  $nama_pasien = $this->core->getPasienInfo('nm_pasien', $no_rkm_medis);
+  // Ambil IHS Pasien
+  $patient_id = '';
+  if (!empty($no_ktp_pasien)) {
+    $pResp = $this->getPatient($no_ktp_pasien);
+    $pJson = json_decode($pResp, true);
+    if (!empty($pJson['entry'][0]['resource']['id'])) {
+      $patient_id = $pJson['entry'][0]['resource']['id'];
+    }
+  }
+  // Fallback: jika belum dapat, coba ambil dari riwayat Encounter yang tersimpan
+  if (empty($patient_id)) {
+    $ss_response = $this->db('mlite_satu_sehat_response')->where('no_rawat', $no_rawat)->oneArray();
+    if (!empty($ss_response['id_encounter'])) {
+      $enc_curl = curl_init();
+      curl_setopt_array($enc_curl, [
+        CURLOPT_URL => $this->fhirurl . '/Encounter/' . $ss_response['id_encounter'],
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER => [
+          'Content-Type: application/json',
+          'Authorization: Bearer ' . $this->getAccessToken(),
+        ],
+        CURLOPT_TIMEOUT => 15,
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYHOST => false
+      ]);
+      $enc_raw = curl_exec($enc_curl);
+      curl_close($enc_curl);
+      $enc_json = json_decode($enc_raw, true);
+      if (!empty($enc_json['subject']['reference'])) {
+        $patient_id = str_replace('Patient/', '', $enc_json['subject']['reference']);
+      }
+    }
+  }
+  // Ambil Praktisi / Dokter
+  $kd_dokter = $this->core->getRegPeriksaInfo('kd_dokter', $no_rawat);
+  $practitioner_id = '';
+  $mappingPraktisi = $this->db('mlite_satu_sehat_mapping_praktisi')->select('practitioner_id')->where('kd_dokter', $kd_dokter)->oneArray();
+  if (!empty($mappingPraktisi['practitioner_id'])) {
+    $practitioner_id = $mappingPraktisi['practitioner_id'];
+  } else {
+    $nik_dokter = $this->core->getPegawaiInfo('no_ktp', $kd_dokter);
+    if (!empty($nik_dokter)) {
+      $dResp = $this->getPractitioner($nik_dokter);
+      $dJson = json_decode($dResp, true);
+      if (!empty($dJson['entry'][0]['resource']['id'])) {
+        $practitioner_id = $dJson['entry'][0]['resource']['id'];
+      }
+    }
+  }
+  $nama_dokter = $this->core->getPegawaiInfo('nama', $kd_dokter);
+  if (empty($nama_dokter)) {
+    $nama_dokter = $this->core->getDokterInfo('nm_dokter', $kd_dokter);
+  }
+  if (empty($nama_dokter)) {
+    $nama_dokter = 'Dokter Pemeriksa';
+  }
+  // Ambil Organization
+  $organization_id = !empty($this->organizationid) ? $this->organizationid : $this->settings->get('satu_sehat.organizationid');
+  $organization_name = $this->settings->get('settings.nama_instansi') ?: 'Fasilitas Pelayanan Kesehatan';
+  $baseInfo = [
+    'no_rawat' => $no_rawat,
+    'no_rkm_medis' => $no_rkm_medis,
+    'nama_pasien' => $nama_pasien,
+    'no_ktp_pasien' => $no_ktp_pasien,
+    'nama_dokter' => $nama_dokter,
+    'patient_id' => $patient_id,
+    'practitioner_id' => $practitioner_id,
+    'organization_id' => $organization_id,
+    'organization_name' => $organization_name
+  ];
+  if (empty($patient_id)) {
+    return [
+      'success' => false,
+      'message' => 'Pasien "' . $nama_pasien . '" (NIK: ' . ($no_ktp_pasien ?: '-') . ') belum memiliki IHS Number di Satu Sehat. Pastikan NIK pasien valid dan telah terdaftar di Kemenkes RI.',
+      'info' => $baseInfo
+    ];
+  }
+  if (empty($practitioner_id)) {
+    return [
+      'success' => false,
+      'message' => 'IHS Praktisi untuk dokter "' . $nama_dokter . '" belum ditemukan. Silakan petakan dokter di menu Mapping Praktisi Satu Sehat.',
+      'info' => $baseInfo
+    ];
+  }
+  if (empty($organization_id)) {
+    return [
+      'success' => false,
+      'message' => 'Organization ID Satu Sehat belum diatur di menu Pengaturan Satu Sehat.',
+      'info' => $baseInfo
+    ];
+  }
+  return [
+    'success' => true,
+    'payload' => [
+      'patient_id' => (string) $patient_id,
+      'patient_name' => (string) $nama_pasien,
+      'practitioner_id' => (string) $practitioner_id,
+      'practitioner_name' => (string) $nama_dokter,
+      'organization_id' => (string) $organization_id,
+      'organization_name' => (string) $organization_name
+    ],
+    'info' => $baseInfo
+  ];
+}
+
+public function postRmeApi($no_rawat = null)
+{
+  header('Content-Type: application/json');
+  if (empty($no_rawat)) {
+    $no_rawat = isset($_POST['no_rawat']) ? $_POST['no_rawat'] : (isset($_GET['no_rawat']) ? $_GET['no_rawat'] : '');
+  }
+  if (empty($no_rawat)) {
+    echo json_encode(['status' => 'error', 'message' => 'No. Rawat tidak boleh kosong']);
+    exit();
+  }
+  $resolved = $this->resolveSsrmePayload($no_rawat);
+  if (!$resolved['success']) {
+    echo json_encode([
+      'status' => 'error',
+      'message' => $resolved['message'],
+      'info' => $resolved['info'] ?? null
+    ]);
+    exit();
+  }
+  $payload = $resolved['payload'];
+  // 1. Coba Buka RME Nasional (SHL - Shared Health Link)
+  $shlRes = $this->callSsrme('/ntl/shl', $payload);
+  $httpCode = $shlRes['http_code'] ?? 0;
+  $shlData = $shlRes['data'] ?? [];
+  if ($httpCode === 200 && !empty($shlData['data']['shlinkUrl'])) {
+    echo json_encode([
+      'status' => 'success',
+      'type' => 'shl',
+      'shlinkUrl' => $shlData['data']['shlinkUrl'],
+      'message' => 'Akses RME Nasional berhasil dibuka.',
+      'info' => $resolved['info']
+    ]);
+    exit();
+  }
+  // 2. Jika Consent Required (403 atau pesan CONSENT_REQUIRED)
+  $msg = $shlData['meta']['message'] ?? ($shlData['message'] ?? '');
+  if ($httpCode === 403 || stripos($msg, 'CONSENT_REQUIRED') !== false) {
+    // Panggil CHL (Consent Health Link)
+    $chlRes = $this->callSsrme('/ntl/chl', $payload);
+    $chlData = $chlRes['data'] ?? [];
+    $chlHttpCode = $chlRes['http_code'] ?? 0;
+    if ($chlHttpCode === 200 && !empty($chlData['data']['verificationUrl'])) {
+      $verificationUrl = $chlData['data']['verificationUrl'];
+      $qrCodeUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=' . urlencode($verificationUrl);
+      echo json_encode([
+        'status' => 'consent_required',
+        'type' => 'chl',
+        'verificationUrl' => $verificationUrl,
+        'qrCodeUrl' => $qrCodeUrl,
+        'message' => 'Persetujuan Pasien Diperlukan (Consent Required). Minta pasien memindai QR Code atau membuka tautan persetujuan Satu Sehat Mobile.',
+        'info' => $resolved['info']
+      ]);
+      exit();
+    } else {
+      $chlErrMsg = $chlData['meta']['message'] ?? ($chlData['message'] ?? ($chlRes['error'] ?? 'Gagal membuat Consent Health Link'));
+      echo json_encode([
+        'status' => 'error',
+        'message' => 'Persetujuan pasien diperlukan, namun gagal membuat link persetujuan: ' . $chlErrMsg,
+        'detail' => $chlData,
+        'info' => $resolved['info']
+      ]);
+      exit();
+    }
+  }
+  // 3. Error lainnya dari Satu Sehat
+  $errMsg = $shlData['meta']['message'] ?? ($shlData['message'] ?? ($shlRes['error'] ?? ('Gagal membuka RME Nasional (HTTP ' . $httpCode . ')')));
+  echo json_encode([
+    'status' => 'error',
+    'message' => $errMsg,
+    'detail' => $shlData,
+    'info' => $resolved['info']
+  ]);
+  exit();
+}
+
+public function getRme($no_rawat = null)
+{
+  if (!empty($no_rawat)) {
+    $no_rawat = revertNoRawat($no_rawat);
+    $resolved = $this->resolveSsrmePayload($no_rawat);
+    echo $this->draw('rme.html', [
+      'no_rawat' => htmlspecialchars_array($no_rawat),
+      'resolved' => htmlspecialchars_array($resolved),
+      'ssrme_base_url' => $this->getSsrmeBaseUrl()
+    ]);
+    exit();
+  }
+  $this->_addHeaderFiles();
+  // Halaman Standalone RME Nasional
+  $tanggal_awal = isset($_GET['tanggal_awal']) ? $_GET['tanggal_awal'] : (isset($_POST['tanggal_awal']) ? $_POST['tanggal_awal'] : date('Y-m-d'));
+  $tanggal_akhir = isset($_GET['tanggal_akhir']) ? $_GET['tanggal_akhir'] : (isset($_POST['tanggal_akhir']) ? $_POST['tanggal_akhir'] : date('Y-m-d'));
+  $status_lanjut = isset($_GET['status_lanjut']) ? $_GET['status_lanjut'] : (isset($_POST['status_lanjut']) ? $_POST['status_lanjut'] : 'Ralan');
+  $query = $this->db('reg_periksa')
+    ->join('pasien', 'pasien.no_rkm_medis=reg_periksa.no_rkm_medis')
+    ->join('dokter', 'dokter.kd_dokter=reg_periksa.kd_dokter')
+    ->join('poliklinik', 'poliklinik.kd_poli=reg_periksa.kd_poli')
+    ->select([
+      'reg_periksa.no_rawat',
+      'reg_periksa.no_rkm_medis',
+      'reg_periksa.tgl_registrasi',
+      'reg_periksa.jam_reg',
+      'reg_periksa.status_lanjut',
+      'reg_periksa.stts',
+      'pasien.nm_pasien',
+      'pasien.no_ktp',
+      'dokter.nm_dokter',
+      'poliklinik.nm_poli'
+    ])
+    ->where('reg_periksa.tgl_registrasi', '>=', $tanggal_awal)
+    ->where('reg_periksa.tgl_registrasi', '<=', $tanggal_akhir);
+  if (!empty($status_lanjut)) {
+    $query->where('reg_periksa.status_lanjut', $status_lanjut);
+  }
+  $pasien_list = $query->desc('reg_periksa.jam_reg')->toArray();
+  return $this->draw('rme_manage.html', [
+    'pasien_list' => $pasien_list,
+    'tanggal_awal' => $tanggal_awal,
+    'tanggal_akhir' => $tanggal_akhir,
+    'status_lanjut' => $status_lanjut,
+    'ssrme_base_url' => $this->getSsrmeBaseUrl()
+  ]);
+}
 
   private function _addHeaderFiles()
   {

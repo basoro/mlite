@@ -1,8 +1,8 @@
-# Plugin Surat-Surat
+### Plugin Surat-Surat
 
 Dokumentasi singkat penggunaan modul **Surat-Surat** di mLITE untuk penerbitan surat rujukan, surat keterangan sakit, dan surat keterangan sehat pasien.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Surat-Surat**.
@@ -12,7 +12,7 @@ Dokumentasi singkat penggunaan modul **Surat-Surat** di mLITE untuk penerbitan s
   - Surat Sakit
   - Surat Sehat
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Surat Rujukan**
    - Buka submenu **Surat Rujukan**.
@@ -38,7 +38,7 @@ Dokumentasi singkat penggunaan modul **Surat-Surat** di mLITE untuk penerbitan s
    - Setiap submenu dilengkapi kolom pencarian berdasarkan nomor surat atau nama pasien.
    - Gunakan tombol **Edit** untuk mengubah data dan **Hapus** untuk menghapus surat.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Pengaturan Kop dan Footer Surat**
    - Akses **Pengaturan** (getSettings) pada modul Surat-Surat.
@@ -54,7 +54,7 @@ Dokumentasi singkat penggunaan modul **Surat-Surat** di mLITE untuk penerbitan s
    - Plugin ini terintegrasi otomatis dengan modul Rawat Jalan melalui event `rawat_jalan.surat_menu`.
    - Pastikan modul Rawat Jalan aktif agar tautan cetak surat muncul pada halaman kunjungan pasien.
 
-## Catatan
+#### Catatan
 
 - Nomor surat diisi manual; pastikan menggunakan format penomoran yang konsisten sesuai kebijakan fasilitas kesehatan.
 - Data dokter dan SIP dokter diambil otomatis dari data kunjungan (no rawat) yang terhubung ke tabel `reg_periksa`, `dokter`, dan `pasien`.

@@ -13,20 +13,13 @@ class Autoloader
      */
     public static function init(string $className): void
     {
-        // Convert namespace to file path
+        // Convert namespace to file path. Selalu absolut dari BASE_DIR supaya
+        // tidak bergantung pada CWD proses PHP-FPM (open_basedir bisa menolak
+        // path relatif saat CWD bukan direktori aplikasi).
         $classNameParts = explode('\\', $className);
         $file = array_pop($classNameParts);
-        $file = strtolower(implode('/', $classNameParts)) . '/' . $file . '.php';
+        $file = BASE_DIR . '/' . strtolower(implode('/', $classNameParts)) . '/' . $file . '.php';
 
-        // Handle different script locations
-        $scriptName = $_SERVER['SCRIPT_NAME'] ?? '';
-        if (strpos($scriptName, '/' . ADMIN . '/') !== false) {
-            $file = '../' . $file;
-        }
-        if (strpos($scriptName, '/api/v2/') !== false) {
-            $file = '../../' . $file;
-        }
-        
         // Load the class file if it exists and is readable
         if (is_readable($file)) {
             require_once($file);

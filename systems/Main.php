@@ -30,6 +30,17 @@ abstract class Main
         }
         QueryWrapper::connect($dsn, DBUSER, DBPASS);
 
+        // Folder tmp dipakai updater, cache, dan berkas sementara. Pastikan
+        // selalu ada agar instalasi baru tidak gagal menulis ke dalamnya.
+        if (!is_dir(BASE_DIR . '/tmp')) {
+            mkdir(BASE_DIR . '/tmp', 0755);
+        }
+
+        // admin/tmp menyimpan QR dan hasil cetak yang dibuat plugin.
+        if (!is_dir(BASE_DIR . '/' . ADMIN . '/tmp')) {
+            mkdir(BASE_DIR . '/' . ADMIN . '/tmp', 0755);
+        }
+
         if (!is_dir(WEBAPPS_PATH)) {
             mkdir(WEBAPPS_PATH, 0777);
         }
@@ -94,11 +105,20 @@ abstract class Main
             mkdir(UPLOADS."/radiologi", 0777);
         }
         
+        $adminThemeDir = admin_theme_dir();
+        $adminThemeLogo = THEMES.'/'.$adminThemeDir.'/img/logo.png';
+        $adminThemeWallpaper = THEMES.'/'.$adminThemeDir.'/img/wallpaper.jpg';
+        if (!file_exists($adminThemeLogo)) {
+            $adminThemeLogo = THEMES.'/admin/img/logo.png';
+        }
+        if (!file_exists($adminThemeWallpaper)) {
+            $adminThemeWallpaper = THEMES.'/admin/img/wallpaper.jpg';
+        }
         if (!file_exists(UPLOADS.'/settings/logo.png')) {
-            copy(THEMES.'/admin/img/logo.png', UPLOADS.'/settings/logo.png');
+            copy($adminThemeLogo, UPLOADS.'/settings/logo.png');
         }
         if (!file_exists(UPLOADS.'/settings/wallpaper.jpg')) {
-            copy(THEMES.'/admin/img/wallpaper.jpg', UPLOADS.'/settings/wallpaper.jpg');
+            copy($adminThemeWallpaper, UPLOADS.'/settings/wallpaper.jpg');
         }
 
         $this->settings = new Settings($this);
@@ -108,6 +128,11 @@ abstract class Main
         $this->router = new Router;
 
         $this->append(base64_decode('PG1ldGEgbmFtZT0iZ2VuZXJhdG9yIiBjb250ZW50PSJNZWRpYyBMSVRFIEluZG9uZXNpYSIgLz4='), 'header');
+
+        // Lisensi membaca pengaturan lewat $GLOBALS['core']. Tanpa ini,
+        // License::can()/payload() menganggap instalasi belum punya core dan
+        // seluruh gate modul/tema berbayar tidak pernah aktif.
+        $GLOBALS['core'] = $this;
     }
 
     public function db($table = null)
@@ -204,7 +229,10 @@ abstract class Main
             return '<strong>Upstream Server</strong><br />The server is not valid. Please correct it or go to settings module and save.';
         }
 
-        return trim($buffer);
+        // Hanya HTML yang boleh di-trim. trim() membuang byte NUL/whitespace di
+        // akhir sehingga unduhan biner (ZIP modul, berkas) terpotong beberapa
+        // byte dan ditolak klien walau status HTTP 200.
+        return $isHTML ? trim($buffer) : $buffer;
     }
 
     public function loginCheck()
@@ -230,8 +258,14 @@ abstract class Main
                 } else {
                     redirect(url([ADMIN, 'dashboard', 'main']));
                 }
-            } elseif (!isset($_GET['t']) || ($_SESSION['token'] != @$_GET['t'])) {
-                return false;
+            } else {
+                $expected = (string) ($_SESSION['token'] ?? '');
+                $provided = csrfTokenFromRequest();
+
+                // Token CSRF bisa dikirim lewat query ?t=, field _token, atau header X-CSRF-Token
+                if ($expected === '' || $provided === null || !hash_equals($expected, (string) $provided)) {
+                    return false;
+                }
             }
 
             return true;
@@ -362,9 +396,9 @@ abstract class Main
           }
 
           // Jika tidak ada di type, coba parse langsung dari SQL CREATE TABLE.
-          $sqlMaster = "SELECT sql FROM sqlite_master WHERE type='table' AND name='$table_name'";
+          $sqlMaster = "SELECT sql FROM sqlite_master WHERE type='table' AND name=?";
           $stmtMaster = $this->db()->pdo()->prepare($sqlMaster);
-          $stmtMaster->execute();
+          $stmtMaster->execute([$table_name]);
           $tableDef = $stmtMaster->fetchColumn();
 
           if (is_string($tableDef) && preg_match('/`?' . preg_quote($column_name, '/') . '`?\s+(?:enum|set)\s*\(([^)]+)\)/i', $tableDef, $enumMatch)) {
@@ -517,11 +551,14 @@ abstract class Main
         $q = $this->db('booking_registrasi')
             ->where('tanggal_periksa', $date);
 
+        // Nomor antrean booking mengikuti konvensi setNoReg: per poli,
+        // dan per dokter bila settings.dokter_ralan_per_dokter aktif.
+        if ($kd_poli !== null) {
+            $q->where('kd_poli', $kd_poli);
+        }
+
         if ($this->settings->get('settings.dokter_ralan_per_dokter') == 'true') {
             $q->where('kd_dokter', $kd_dokter);
-        } else {
-            $q->where('kd_poli', $kd_poli)
-            ->where('kd_dokter', $kd_dokter);
         }
 
         $urut = $q->nextRightNumber('no_reg', 3);
@@ -529,6 +566,37 @@ abstract class Main
         $next_no_reg = sprintf('%03d', $urut);
 
         return $next_no_reg;
+    }
+
+    /**
+     * Hitung no_reg antrean berikutnya per kd_poli (dan kd_dokter bila
+     * settings.dokter_ralan_per_dokter aktif) dengan memperhatikan kedua
+     * sumber antrean: reg_periksa (daftar langsung) dan booking_registrasi
+     * (antrean online), sehingga nomor tidak dobel dan tetap berurutan.
+     */
+    public function setNoAntrian($kd_dokter, $kd_poli, $date)
+    {
+        $perDokter = $this->settings->get('settings.dokter_ralan_per_dokter') == 'true';
+
+        $q = $this->db('reg_periksa')
+            ->where('tgl_registrasi', $date)
+            ->where('kd_poli', $kd_poli);
+        if ($perDokter) {
+            $q->where('kd_dokter', $kd_dokter);
+        }
+        $rowReg = $q->select(['max' => $q->maxRightInt('no_reg', 3)])->oneArray();
+        $urutReg = isset($rowReg['max']) ? (int) $rowReg['max'] : 0;
+
+        $q = $this->db('booking_registrasi')
+            ->where('tanggal_periksa', $date)
+            ->where('kd_poli', $kd_poli);
+        if ($perDokter) {
+            $q->where('kd_dokter', $kd_dokter);
+        }
+        $rowBooking = $q->select(['max' => $q->maxRightInt('no_reg', 3)])->oneArray();
+        $urutBooking = isset($rowBooking['max']) ? (int) $rowBooking['max'] : 0;
+
+        return sprintf('%03d', max($urutReg, $urutBooking) + 1);
     }
 
     public function setNoResep($date)
@@ -701,9 +769,33 @@ abstract class Main
         }
         if($this->userHasRole($this->getUserInfo('role', $_SESSION['mlite_user'], true), 'admin')) {
             $permissions = array('can_create' => 'true', 'can_read' => 'true', 'can_update' => 'true', 'can_delete' => 'true');
-        }    
+        }
+
+        // Semua konsumen (template & modul) membandingkan nilai dengan 'true'/'false',
+        // sedangkan data lama / hasil import bisa berisi '1'/'0'. Samakan di sini
+        // agar tidak ada pembanding yang salah baca.
+        foreach (['can_create', 'can_read', 'can_update', 'can_delete'] as $key) {
+            if (array_key_exists($key, $permissions) && $permissions[$key] !== null) {
+                $permissions[$key] = $this->normalizePermissionValue($permissions[$key]);
+            }
+        }
 
         return $permissions;
+    }
+
+    /**
+     * Samakan nilai permission menjadi string 'true'/'false'.
+     *
+     * Skema menyimpan boolean sebagai teks ('true'/'false'), tetapi data lama atau
+     * hasil import bisa berupa '1'/'0'. Dipakai oleh checkPermission() dan
+     * loadCrudPermissions() supaya semua pembanding membaca nilai yang sama.
+     *
+     * @param  mixed $value
+     * @return string 'true' atau 'false'
+     */
+    public function normalizePermissionValue($value): string
+    {
+        return in_array(strtolower(trim((string) $value)), ['true', '1'], true) ? 'true' : 'false';
     }
 
     public function loadModules()
@@ -932,8 +1024,12 @@ abstract class Main
         if (!$mlite_crud_permissions) {
             return true; 
         }
-        
-        return isset($mlite_crud_permissions[$action]) && $mlite_crud_permissions[$action] == 'true';
+
+        if (!isset($mlite_crud_permissions[$action]) || $mlite_crud_permissions[$action] === null) {
+            return false;
+        }
+
+        return $this->normalizePermissionValue($mlite_crud_permissions[$action]) === 'true';
     }
 
     private function userHasRole($roleValue, string $targetRole): bool

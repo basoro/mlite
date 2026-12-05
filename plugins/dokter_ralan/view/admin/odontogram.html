@@ -1,445 +1,898 @@
 <style media="screen">
-  table td,
-  table th {
-    padding: 5px;
+  #tabs-odontogram:not(.active),
+  #tabs-peta-mukosa:not(.active),
+  #tabs-ohis:not(.active) {
+    display: none !important;
+  }
+  #tabs-odontogram.active,
+  #tabs-peta-mukosa.active,
+  #tabs-ohis.active {
+    display: block !important;
+  }
+  #odontogramModal .modal-dialog {
+    width: 94%;
+    max-width: 1280px;
   }
   .table-odontogram {
-  	width: 100%;
-  	overflow-y: auto;
-  	_overflow: auto;
-  	margin: 0 0 1em;
-  	padding-right: 0px;
+    width: 100%;
+    overflow-x: auto;
+    background-color: #ffffff;
+    border: 1px solid #dbe3ec;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    padding: 16px;
   }
-  .gigi_posterior{
-      background: url("{?=url()?}/plugins/dokter_ralan/img/posterior.png");
-      background-repeat: no-repeat;
-      background-size: 100% 100%;
+  .table-peta-mukosa {
+    width: 100%;
+    overflow-x: auto;
+    background-color: #ffffff;
+    border: 1px solid #dbe3ec;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    padding: 16px;
   }
-  .gigi_anterior{
-      background: url("{?=url()?}/plugins/dokter_ralan/img/anterior.png");
-      background-repeat: no-repeat;
-      background-size: 100% 100%;
+  .odontogram-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #e2e8f0;
   }
-  td.name { font-weight: bold; font-size: 14px; }
-  input.odont_input, .odont_color {
-  	width: 25px;
-  	height: 25px;
-  	padding: 6px 6px;
-  	font-weight: bold;
-  	font-size: 14px;
-  	text-align: center;
+  .odontogram-panel-head h5 {
+    margin: 0 !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
   }
-
-
-  /* Form styles */
-  div.form-container { margin: 10px; padding: 5px; background-color: #FFF; }
-
-  p.legend { margin-bottom: 1em; }
-  p.legend em { color: #C00; font-style: normal; }
-
-  div.form-container div.controlset {display: block; float:left; width: 100%; padding: 0.25em 0;}
-
-  div.form-container div.controlset label,
-  div.form-container div.controlset input,
-  div.form-container div.controlset div { display: inline; float: left; }
-
-  div.form-container div.controlset label { width: 100px;}
-
-  div.color_picker {
-  	height: 25px;
-  	width: 25px;
-  	padding: 0 !important;
-  	border: 1px solid #ccc;
-  	background: url(arrow.gif) no-repeat top right;
-  	cursor: pointer;
-  	line-height: 16px;
+  .odontogram-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    width: 100%;
   }
-
-  div#color_selector {
-  	width: 106px;
-  	position: absolute;
-  	border: 1px solid #598FEF;
-  	background-color: #EFEFEF;
-  	padding: 2px;
+  .odontogram-toolbar label {
+    margin: 0 !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    color: #334155 !important;
+    white-space: nowrap;
   }
-  div#color_custom {width: 100%; float:left }
-  div#color_custom label {font-size: 95%; color: #2F2F2F; margin: 5px 2px; width: 25%}
-  div#color_custom input {margin: 5px 2px; padding: 0; font-size: 95%; border: 1px solid #000; width: 65%; }
-
-  div.color_swatch {
-  	height: 20px;
-  	width: 20px;
-  	border: 1px solid #000;
-  	margin: 2px;
-  	float: left;
-  	cursor: pointer;
-  	line-height: 12px;
+  .odontogram-select-wrap {
+    flex: 1 1 260px;
+    min-width: 240px;
+    max-width: 400px;
+  }
+  .odontogram-toolbar .btn {
+    border-radius: 6px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    padding: 6px 12px !important;
+    text-transform: none !important;
+    transform: none !important;
+  }
+  .odontogram-canvas-box {
+    min-width: 700px;
+    padding: 20px 16px;
+    background: #fcfdff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    margin-bottom: 14px;
+  }
+  .odontogram-row {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 18px;
+  }
+  .tooth-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .tooth-label {
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #64748b;
+    margin-bottom: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .tooth-label-bot {
+    margin-top: 8px;
+    margin-bottom: 0;
+  }
+  .tooth-svg-wrapper {
+    position: relative;
+    cursor: pointer;
+    width: 32px;
+    height: 32px;
+    transition: transform 0.18s ease;
+  }
+  .tooth-svg-wrapper:hover {
+    transform: scale(1.12);
+  }
+  .tooth-polygon {
+    stroke: #94a3b8;
+    transition: fill 0.18s ease;
+  }
+  .tooth-polygon:hover {
+    stroke: #0f172a;
+    stroke-width: 2;
+  }
+  .tooth-gap {
+    width: 24px;
+  }
+  .tooth-separator {
+    height: 3px;
+    width: 100%;
+    background: linear-gradient(90deg, transparent, #cbd5e1 15%, #cbd5e1 85%, transparent);
+    border-radius: 4px;
+    margin-bottom: 18px;
+  }
+  .mukosa-region {
+    stroke: #94a3b8;
+    stroke-width: 1;
+    transition: fill 0.18s ease;
+    cursor: pointer;
+  }
+  .mukosa-region:hover {
+    stroke: #0f172a;
+    stroke-width: 2;
+  }
+  .mukosa-label {
+    font-size: 10px;
+    font-weight: 700;
+    fill: #334155;
+    pointer-events: none;
+    text-anchor: middle;
+  }
+  .rsgm-odo-kondisi-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 5px;
+    background-color: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .edit-catatan .catatan-text:empty::before {
+    content: "Klik 2x tambah catatan...";
+    color: #94a3b8;
+    font-style: italic;
+    font-size: 11.5px;
+  }
+  .rsgm-ohis-matrix {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .rsgm-ohis-cell {
+    background: #ffffff;
+    border: 1px solid #dbe3ec;
+    border-radius: 7px;
+    padding: 8px 10px;
+    text-align: center;
+  }
+  .rsgm-ohis-tooth-tag {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    color: #475569;
+    margin-bottom: 5px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
   }
 </style>
+
 <div class="modal-header">
-    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span> Tutup</button>
-    <h4 class="modal-title">Riwayat Odontogram</h4>
+  <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+  <h4 class="modal-title"><i class="fa fa-medkit text-primary"></i> Pemeriksaan Odontogram, Peta Mukosa &amp; OHIS</h4>
 </div>
-<div class="modal-body">
-  <ul class="nav nav-tabs" id="tabContent">
-    <li class="active"><a href="#tabs-odontogram" data-toggle="tab">Odontogram</a></li>
-    <li><a href="#tabs-ohis" data-toggle="tab">OHIS</a></li>
+
+<div class="modal-body" style="background-color: #f8fafc;">
+  <ul class="nav nav-tabs rsgm-rincian-tabs" id="odontogram-tabs" style="margin-bottom: 14px;">
+    <li class="active"><a href="#tabs-odontogram" data-toggle="tab"><i class="fa fa-th"></i> Odontogram</a></li>
+    <li><a href="#tabs-peta-mukosa" data-toggle="tab"><i class="fa fa-heartbeat"></i> Peta Mukosa</a></li>
+    <li><a href="#tabs-ohis" data-toggle="tab"><i class="fa fa-calculator"></i> Indeks OHIS</a></li>
   </ul>
 
   <div class="tab-content">
-  
     <div class="tab-pane active" id="tabs-odontogram">
-      <h4>Odontogram</h4>
       <div class="table-odontogram">
-        <table style="margin: 0 auto; width: 600px; text-align: center;">
-          <tr>
-          <td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td>
-          </tr>
-          <tr>
-          <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.18.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.17.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.16.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.15.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.14.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.13.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.12.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.11.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.21.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.22.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.23.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.24.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.25.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.26.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.27.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.28.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          </tr>
-          <tr>
-            <td style="height: 5px;"> </td>
-          </tr>
-          <tr>
-          <td> </td>
-          <td> </td>
-          <td> </td>
-          <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.55.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.54.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.53.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.52.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.51.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.61.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.62.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.63.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.64.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-          <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.65.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td> </td>
-            <td> </td>
-            <td> </td>
+        <div class="odontogram-panel-head">
+          <h5><span class="rsgm-rincian-icon rsgm-rincian-icon-blue"><i class="fa fa-th"></i></span> Peta Odontogram Gigi</h5>
+          <span class="text-muted" style="font-size: 11.5px;"><i class="fa fa-hand-pointer-o"></i> Pilih kondisi lalu klik penampang elemen gigi</span>
+        </div>
 
-            </tr>
-          <tr>
-            <td> </td><td> </td><td> </td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td> </td><td> </td><td> </td>
-          </tr>
-          <tr>
-            <td> </td>
-            <td> </td>
-            <td> </td>
-            <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.85.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.84.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.83.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.82.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.81.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.71.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.72.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.73.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.74.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.75.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td> </td>
-            <td> </td>
-            <td> </td>
-            </tr>
-            <tr>
-              <td style="height: 5px;"> </td>
-            </tr>
-            <tr>
-            <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.48.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.47.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.46.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.45.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.44.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.43.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.42.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.41.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.31.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.32.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_anterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.33.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.34.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.35.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.36.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.37.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            <td class="gigi_posterior" style="height: 40px; width: 40px;padding:0;margin:0;"><i class="fa fa-{?=isset_or($odt.38.kondisi, '')?}" style="font-size: 2.1em;"></i></td>
-            </tr>
+        <div class="odontogram-toolbar">
+          <label for="tool-select"><i class="fa fa-stethoscope text-primary"></i> Kondisi / Tindakan:</label>
+          <div class="odontogram-select-wrap">
+            <select id="tool-select" class="form-control">
+              <option value="sou">⚪ Normal / Baik (sou)</option>
+              <option value="car">⚫ Karies (car)</option>
+              <option value="amf">⬛ Tambalan Amalgam (amf)</option>
+              <option value="cof">▦ Tambalan Composite (cof)</option>
+              <option value="fis">❇ Fissure Sealant (fis)</option>
+              <option value="nvt">▽ Gigi Non-Vital (nvt)</option>
+              <option value="rct">▼ Perawatan Saluran Akar (rct)</option>
+              <option value="non">∅ Tidak Ada / Tidak Diketahui (non)</option>
+              <option value="une">⊘ Un-Erupted (une)</option>
+              <option value="pre">◬ Partial Erupt (pre)</option>
+              <option value="ano">❓ Anomali (ano)</option>
+              <option value="imv">⊘ Impaksi (imv)</option>
+              <option value="att">◬ Atrisi (att)</option>
+              <option value="abr">◬ Abrasi (abr)</option>
+              <option value="cfr"># Fraktur Mahkota (cfr)</option>
+              <option value="fmc">🔲 Full Metal Crown (fmc)</option>
+              <option value="poc">⏸ Porcelain Crown (poc)</option>
+              <option value="mpc">⏸ Metal Porcelain Crown (mpc)</option>
+              <option value="gmc">🔲 Gold Metal Crown (gmc)</option>
+              <option value="rrx">V Sisa Akar (rrx)</option>
+              <option value="mis">❌ Gigi Hilang (mis)</option>
+              <option value="ipx">🔩 Implant (ipx)</option>
+              <option value="meb">━ Metal Bridge (meb)</option>
+              <option value="pob">━ Porcelain Bridge (pob)</option>
+              <option value="pon">━ Pontic (pon)</option>
+              <option value="frm">≚ Frame Denture (frm)</option>
+              <option value="acr">≚ Acrylic Denture (acr)</option>
+              <option value="prd">≚ Partial Denture (prd)</option>
+              <option value="fld">≚ Full Denture (fld)</option>
+              <option value="gif">⚪ GIC/Silika (gif)</option>
+              <option value="dia">↔ Diastema (dia)</option>
+              <option value="custom">✍️ Custom / Lainnya (custom)</option>
+            </select>
+          </div>
+          <button id="btn-reset-odontogram" class="btn btn-danger"><i class="fa fa-refresh"></i> Reset Semua</button>
+        </div>
 
-          <tr>
-            <td>8</td><td>7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td>
-          </tr>
-        </table>
-        <br/><br/>
-        <table style="margin: 0 auto; width: 450px;">
-          <tr>
-            <td><span class="fa fa-Erupsi fa-2x"></span></td>
-            <td> = Erupsi</td>
-            <td><span class="fa fa-Tanggal fa-2x"></td>
-            <td> = Hilang</td>
-            <td><span class="fa fa-Karies fa-2x"></td>
-            <td> = Karies</td>
-          </tr>
-          <tr>
-            <td style="height: 5px;"> </td>
-          </tr>
-          <tr>
-            <td><span class="fa fa-Akar fa-2x"></td>
-            <td> = Sisa Akar</td>
-            <td><span class="fa fa-Tambalan fa-2x"></td>
-            <td> = Tambalan</td>
-            <td><span class="fa fa-Goyang fa-2x"></td>
-            <td> = Goyang</td>
-          </tr>
-        </table>
-        <br/><br/>  
-      </div>
-      <div class="row clearfix">
-        <div class="form-odontogram">
-          <div class="col-md-6">
-            <div class="form-group">
-              <label for="hasil">Elemen Pemeriksaan</label>
-              <select name="gg_xx" id="gg_xx" class="form-control">
-                <option value="">------------</option>
-                <option value="gg_18">Gigi 18</option>
-                <option value="gg_17">Gigi 17</option>
-                <option value="gg_16">Gigi 16</option>
-                <option value="gg_15">Gigi 15</option>
-                <option value="gg_14">Gigi 14</option>
-                <option value="gg_13">Gigi 13</option>
-                <option value="gg_12">Gigi 12</option>
-                <option value="gg_11">Gigi 11</option>
-                <option value="gg_21">Gigi 21</option>
-                <option value="gg_22">Gigi 22</option>
-                <option value="gg_23">Gigi 23</option>
-                <option value="gg_24">Gigi 24</option>
-                <option value="gg_25">Gigi 25</option>
-                <option value="gg_26">Gigi 26</option>
-                <option value="gg_27">Gigi 27</option>
-                <option value="gg_28">Gigi 28</option>
-                <option value="gg_38">Gigi 38</option>
-                <option value="gg_37">Gigi 37</option>
-                <option value="gg_36">Gigi 36</option>
-                <option value="gg_35">Gigi 35</option>
-                <option value="gg_34">Gigi 34</option>
-                <option value="gg_33">Gigi 33</option>
-                <option value="gg_32">Gigi 32</option>
-                <option value="gg_41">Gigi 31</option>
-                <option value="gg_41">Gigi 41</option>
-                <option value="gg_42">Gigi 42</option>
-                <option value="gg_43">Gigi 43</option>
-                <option value="gg_44">Gigi 44</option>
-                <option value="gg_45">Gigi 45</option>
-                <option value="gg_46">Gigi 46</option>
-                <option value="gg_47">Gigi 47</option>
-                <option value="gg_48">Gigi 48</option>
-                <option value="gg_55">Gigi 55</option>
-                <option value="gg_54">Gigi 54</option>
-                <option value="gg_53">Gigi 53</option>
-                <option value="gg_52">Gigi 52</option>
-                <option value="gg_51">Gigi 51</option>
-                <option value="gg_61">Gigi 61</option>
-                <option value="gg_62">Gigi 62</option>
-                <option value="gg_63">Gigi 63</option>
-                <option value="gg_64">Gigi 64</option>
-                <option value="gg_65">Gigi 65</option>
-                <option value="gg_75">Gigi 75</option>
-                <option value="gg_74">Gigi 74</option>
-                <option value="gg_73">Gigi 73</option>
-                <option value="gg_72">Gigi 72</option>
-                <option value="gg_71">Gigi 71</option>
-                <option value="gg_81">Gigi 81</option>
-                <option value="gg_82">Gigi 82</option>
-                <option value="gg_83">Gigi 83</option>
-                <option value="gg_84">Gigi 84</option>
-                <option value="gg_85">Gigi 85</option>
-              </select>
+        <svg height="0" width="0" style="position:absolute">
+          <defs>
+            <pattern id="cof-pattern" width="8" height="8" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+              <line x1="0" y1="0" x2="0" y2="8" stroke="#1e293b" stroke-width="2" />
+            </pattern>
+            <pattern id="fis-pattern" width="8" height="8" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+              <line x1="0" y1="0" x2="0" y2="8" stroke="#f472b6" stroke-width="3" />
+            </pattern>
+            <pattern id="poc-pattern" width="8" height="8" patternUnits="userSpaceOnUse">
+              <line x1="4" y1="0" x2="4" y2="8" stroke="#1e293b" stroke-width="2" />
+            </pattern>
+          </defs>
+        </svg>
+
+        <div class="odontogram-canvas-box">
+          <div id="row-top-adult" class="odontogram-row"></div>
+          <div id="row-top-child" class="odontogram-row"></div>
+          <div class="tooth-separator"></div>
+          <div id="row-bot-child" class="odontogram-row"></div>
+          <div id="row-bot-adult" class="odontogram-row"></div>
+        </div>
+
+        <div class="tampildata">
+          <div class="rsgm-rincian-card">
+            <div class="rsgm-rincian-card-head">
+              <div class="rsgm-rincian-card-title">
+                <span class="rsgm-rincian-icon rsgm-rincian-icon-blue"><i class="fa fa-history"></i></span>
+                <div>
+                  <h5>History Odontogram</h5>
+                  <small>Klik 2x pada kolom Kondisi atau Catatan untuk mengubah data secara langsung</small>
+                </div>
+              </div>
+              <span class="rsgm-rincian-total">Total: <strong>{?=count($odontogram)?}</strong> catatan</span>
             </div>
-          </div>
-          <div class="col-md-6">
-            <div class="form-group">
-              <label for="hasil">Kondisi Pemeriksaan</label>
-              <select name="kondisi" id="kondisi" class="form-control">
-                <option value="">------------</option>
-                <option value="Erupsi">Erupsi</option>
-                <option value="Tanggal">Tanggal</option>
-                <option value="Karies">Karies</option>
-                <option value="Sisak Akar">Sisa Akar</option>
-                <option value="Tumpat">Tumpatan</option>
-                <option value="Goyang">Goyang</option>
-              </select>
+            <div class="rsgm-rincian-card-body" style="padding: 0;">
+              <div class="table-responsive">
+                <table class="table table-bordered table-hover rsgm-rincian-table display nowrap" width="100%">
+                  <thead>
+                    <tr>
+                      <th style="width: 115px;">Tanggal</th>
+                      <th style="width: 150px;">Elemen</th>
+                      <th style="width: 130px;">Kondisi</th>
+                      <th>Catatan</th>
+                      <th class="text-center" style="width: 90px;">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {if: !empty($odontogram)}
+                      {loop: $odontogram}
+                        <tr>
+                          <td>{?=isset_or($value.tgl_input)?}</td>
+                          <td><strong>{?=str_replace('gg_','Gigi ',$value.pemeriksaan)?}</strong></td>
+                          <td class="edit-kondisi" title="Klik 2x untuk edit kondisi" style="cursor: pointer;" data-tgl_input="{?=isset_or($value.tgl_input)?}" data-pemeriksaan="{?=isset_or($value.pemeriksaan)?}" data-kondisi="{?=isset_or($value.kondisi)?}"><span class="kondisi-text rsgm-odo-kondisi-pill">{?=isset_or($value.kondisi)?}</span><input type="text" class="form-control input-sm input-kondisi" value="{?=isset_or($value.kondisi)?}" style="display:none;" /></td>
+                          <td class="edit-catatan" title="Klik 2x untuk edit catatan" style="cursor: pointer;" data-tgl_input="{?=isset_or($value.tgl_input)?}" data-pemeriksaan="{?=isset_or($value.pemeriksaan)?}" data-kondisi="{?=isset_or($value.kondisi)?}"><span class="catatan-text">{?=isset_or($value.catatan)?}</span><input type="text" class="form-control input-sm input-catatan" value="{?=isset_or($value.catatan)?}" style="display:none;" /></td>
+                          <td class="text-center"><a href="#" class="btn btn-xs btn-danger delete" data-id="{?=isset_or($value.id)?}" data-tgl_input="{?=isset_or($value.tgl_input)?}" data-pemeriksaan="{?=isset_or($value.pemeriksaan)?}" data-kondisi="{?=isset_or($value.kondisi)?}" data-catatan="{?=isset_or($value.catatan)?}"><span class="fa fa-trash"></span> <span class="hidden-xs">Hapus</span></a></td>
+                        </tr>
+                      {/loop}
+                    {else}
+                      <tr class="rsgm-empty-row">
+                        <td colspan="5" class="text-center text-muted" style="padding: 18px !important;"><i class="fa fa-info-circle"></i> Belum ada riwayat pemeriksaan odontogram.</td>
+                      </tr>
+                    {/if}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
-          <div class="col-md-12">
-            <div class="form-group">
-              <label for="jenis">Catatan Pemeriksaan</label>
-              <textarea name="catatan" id="catatan" class="form-control" col="4" row="4"></textarea>
-            </div>
-          </div>
-          <div class="col-md-12">
-              <button class="btn btn-success simpan">Simpan</button>
           </div>
         </div>
-      </div>
-      <br>
-      <div class="tampildata">
-        <h4>History Odontogram</h4>
-        <table class="table table-bordered table-striped table-hover display nowrap" width="100%">
-          <thead>
-            <tr>
-              <th>Tanggal</th>
-              <th>Elemen</th>
-              <th>Kondisi</th>
-              <th>Catatan</th>
-              <th>Aksi</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loop: $odontogram}
-              <tr>
-                <td>{?=isset_or($value.tgl_input)?}</td>
-                <td>{?=str_replace('gg_','Gigi ',$value.pemeriksaan)?}</td>
-                <td>{?=isset_or($value.kondisi)?}</td>
-                <td>{?=isset_or($value.catatan)?}</td>
-                <td><a href="#" class="btn btn-xs btn-danger delete" data-tgl_input="{?=isset_or($value.tgl_input)?}" data-pemeriksaan="{?=isset_or($value.pemeriksaan)?}" data-kondisi="{?=isset_or($value.kondisi)?}" data-catatan="{?=isset_or($value.catatan)?}"><span class="fa fa-trash"></span><span class="hidden-xs">Hapus</span></a></td>
-              </tr>
-            {/loop}
-          </tbody>
-        </table>
       </div>
     </div>
-    
+
+    <div class="tab-pane" id="tabs-peta-mukosa">
+      <div class="table-peta-mukosa">
+        <div class="odontogram-panel-head">
+          <h5><span class="rsgm-rincian-icon rsgm-rincian-icon-rose"><i class="fa fa-heartbeat"></i></span> Peta Mukosa Rongga Mulut</h5>
+        </div>
+
+        <div class="odontogram-toolbar">
+          <label for="mukosa-tool-select"><i class="fa fa-eyedropper text-danger"></i> Kelainan:</label>
+          <div class="odontogram-select-wrap" style="max-width: 260px;">
+            <select id="mukosa-tool-select" class="form-control">
+              <option value="nrm">⚪ Normal / Hapus (nrm)</option>
+              <option value="uls" selected>🟡 Ulserasi / Afta (uls)</option>
+              <option value="lpk">⬜ Leukoplakia (lpk)</option>
+              <option value="eri">🟥 Eritroplakia (eri)</option>
+              <option value="knd">❄️ Kandidiasis (knd)</option>
+              <option value="bjk">🟣 Benjolan / Tumor (bjk)</option>
+              <option value="pmb">🌸 Pembengkakan (pmb)</option>
+              <option value="pig">🟤 Pigmentasi / Melanin (pig)</option>
+              <option value="trm">🟠 Trauma / Luka (trm)</option>
+              <option value="vrs">🔵 Varises (vrs)</option>
+            </select>
+          </div>
+          <button id="btn-reset-mukosa" class="btn btn-warning"><i class="fa fa-check-circle"></i> Set DBN / Reset</button>
+        </div>
+
+        <div style="background: #fcfdff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; min-width: 360px;">
+          <svg id="svg-peta-mukosa" viewBox="0 0 750 780" style="width:100%; height:auto; display:block;"></svg>
+        </div>
+
+        <div class="tampildata-mukosa"></div>
+      </div>
+    </div>
+
     <div class="tab-pane" id="tabs-ohis">
-      <div class="ohis clearfix">
-        <h4>OHIS</h4>
-        <div class="form-group">
-          <div class="col-md-12">
-              <h5>Debris Index</h5>
-              <div class="form-inline">
-                  <div class="form-group">
-                      <input type="text" name="d_16" class="form-control" placeholder="16"/>
-                  </div>
-                  <div class="form-group">
-                      <input type="text" name="d_11" class="form-control" placeholder="11"/>
-                  </div>
-                  <div class="form-group">
-                      <input type="text" name="d_26" class="form-control" placeholder="26"/>
-                  </div>
-              </div>
-              <div class="form-inline">
-                <div class="form-group">
-                    <input type="text" name="d_46" class="form-control" placeholder="46"/>
-                </div>
-                <div class="form-group">
-                    <input type="text" name="d_31" class="form-control" placeholder="31"/>
-                </div>
-                <div class="form-group">
-                    <input type="text" name="d_36" class="form-control" placeholder="36"/>
-                </div>
-              </div>
-          </div>
-          <div class="col-md-12">
-            <h5>Calculus Index</h5>
-            <div class="form-inline">
-              <div class="form-group">
-                  <input type="text" name="c_16" class="form-control" placeholder="16"/>
-              </div>
-              <div class="form-group">
-                  <input type="text" name="c_11" class="form-control" placeholder="11"/>
-              </div>
-              <div class="form-group">
-                  <input type="text" name="c_26" class="form-control" placeholder="26"/>
-              </div>
-            </div>
-            <div class="form-inline">
-              <div class="form-group">
-                  <input type="text" name="c_46" class="form-control" placeholder="46"/>
-              </div>
-              <div class="form-group">
-                  <input type="text" name="c_31" class="form-control" placeholder="31"/>
-              </div>
-              <div class="form-group">
-                  <input type="text" name="c_36" class="form-control" placeholder="36"/>
-              </div>
+      <div class="ohis rsgm-reg-shell" style="margin-bottom: 16px;">
+        <div class="rsgm-reg-header">
+          <div class="rsgm-reg-header-title">
+            <span class="rsgm-reg-icon"><i class="fa fa-calculator"></i></span>
+            <div>
+              <h5>Input Indeks Kebersihan Mulut (OHIS)</h5>
+              <small>Masukkan skor indeks 0 – 3 pada masing-masing gigi indeks untuk Debris &amp; Calculus</small>
             </div>
           </div>
-          <div class="col-md-12">
-            <div class="form-group">
-              <br>
-              <button class="btn btn-success simpanohis">Simpan</button>
+        </div>
+        <div class="rsgm-reg-body">
+          <div class="row">
+            <div class="col-md-6">
+              <div class="rsgm-soap-section" style="margin-bottom: 10px;">
+                <div class="rsgm-soap-sec-title">
+                  <span class="rsgm-soap-tag rsgm-soap-tag-s">DI</span> Debris Index (DI-S)
+                </div>
+                <div class="rsgm-ohis-matrix">
+                  <div class="rsgm-ohis-cell">
+                    <span class="rsgm-ohis-tooth-tag">Gigi 16</span>
+                    <input type="text" name="d_16" class="form-control text-center" placeholder="16" />
+                  </div>
+                  <div class="rsgm-ohis-cell">
+                    <span class="rsgm-ohis-tooth-tag">Gigi 11</span>
+                    <input type="text" name="d_11" class="form-control text-center" placeholder="11" />
+                  </div>
+                  <div class="rsgm-ohis-cell">
+                    <span class="rsgm-ohis-tooth-tag">Gigi 26</span>
+                    <input type="text" name="d_26" class="form-control text-center" placeholder="26" />
+                  </div>
+                  <div class="rsgm-ohis-cell">
+                    <span class="rsgm-ohis-tooth-tag">Gigi 46</span>
+                    <input type="text" name="d_46" class="form-control text-center" placeholder="46" />
+                  </div>
+                  <div class="rsgm-ohis-cell">
+                    <span class="rsgm-ohis-tooth-tag">Gigi 31</span>
+                    <input type="text" name="d_31" class="form-control text-center" placeholder="31" />
+                  </div>
+                  <div class="rsgm-ohis-cell">
+                    <span class="rsgm-ohis-tooth-tag">Gigi 36</span>
+                    <input type="text" name="d_36" class="form-control text-center" placeholder="36" />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="rsgm-soap-section" style="margin-bottom: 10px;">
+                <div class="rsgm-soap-sec-title">
+                  <span class="rsgm-soap-tag rsgm-soap-tag-o">CI</span> Calculus Index (CI-S)
+                </div>
+                <div class="rsgm-ohis-matrix">
+                  <div class="rsgm-ohis-cell">
+                    <span class="rsgm-ohis-tooth-tag">Gigi 16</span>
+                    <input type="text" name="c_16" class="form-control text-center" placeholder="16" />
+                  </div>
+                  <div class="rsgm-ohis-cell">
+                    <span class="rsgm-ohis-tooth-tag">Gigi 11</span>
+                    <input type="text" name="c_11" class="form-control text-center" placeholder="11" />
+                  </div>
+                  <div class="rsgm-ohis-cell">
+                    <span class="rsgm-ohis-tooth-tag">Gigi 26</span>
+                    <input type="text" name="c_26" class="form-control text-center" placeholder="26" />
+                  </div>
+                  <div class="rsgm-ohis-cell">
+                    <span class="rsgm-ohis-tooth-tag">Gigi 46</span>
+                    <input type="text" name="c_46" class="form-control text-center" placeholder="46" />
+                  </div>
+                  <div class="rsgm-ohis-cell">
+                    <span class="rsgm-ohis-tooth-tag">Gigi 31</span>
+                    <input type="text" name="c_31" class="form-control text-center" placeholder="31" />
+                  </div>
+                  <div class="rsgm-ohis-cell">
+                    <span class="rsgm-ohis-tooth-tag">Gigi 36</span>
+                    <input type="text" name="c_36" class="form-control text-center" placeholder="36" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="rsgm-reg-footer">
+          <button type="button" class="btn btn-primary simpanohis"><i class="fa fa-save"></i> Simpan Penilaian OHIS</button>
+        </div>
+      </div>
+
+      <div class="tampildataohis">
+        <div class="rsgm-rincian-card">
+          <div class="rsgm-rincian-card-head">
+            <div class="rsgm-rincian-card-title">
+              <span class="rsgm-rincian-icon rsgm-rincian-icon-emerald"><i class="fa fa-check-square-o"></i></span>
+              <div>
+                <h5>History OHIS</h5>
+                <small>Riwayat penilaian Debris Index, Calculus Index, dan Kriteria OHIS</small>
+              </div>
+            </div>
+            <span class="rsgm-rincian-total">Total: <strong>{?=count($ohis)?}</strong> entri</span>
+          </div>
+          <div class="rsgm-rincian-card-body" style="padding: 0;">
+            <div class="table-responsive">
+              <table class="table table-bordered table-hover rsgm-rincian-table display nowrap" width="100%">
+                <thead>
+                  <tr>
+                    <th style="width: 130px;">Tanggal</th>
+                    <th>Debris Index</th>
+                    <th>Calculus Index</th>
+                    <th>Index OHIS</th>
+                    <th>Kriteria OHIS</th>
+                    <th class="text-center" style="width: 90px;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {if: !empty($ohis)}
+                    {loop: $ohis}
+                      <tr>
+                        <td>{?=isset_or($value.tgl_input)?}</td>
+                        <td>{?=isset_or($value.debris)?}</td>
+                        <td>{?=isset_or($value.calculus)?}</td>
+                        <td><strong>{?=isset_or($value.nilai)?}</strong></td>
+                        <td><span class="label label-info" style="font-size: 11px; border-radius: 5px; padding: 3px 8px;">{?=isset_or($value.kriteria)?}</span></td>
+                        <td class="text-center"><a href="#" class="btn btn-xs btn-danger deleteohis" data-tgl_input="{?=isset_or($value.tgl_input)?}"><span class="fa fa-trash"></span> <span class="hidden-xs">Hapus</span></a></td>
+                      </tr>
+                    {/loop}
+                  {else}
+                    <tr class="rsgm-empty-row">
+                      <td colspan="6" class="text-center text-muted" style="padding: 18px !important;"><i class="fa fa-info-circle"></i> Belum ada riwayat pemeriksaan OHIS.</td>
+                    </tr>
+                  {/if}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
       </div>
-      <div class="tampildataohis">
-        <h4>History OHIS</h4>
-        <table class="table table-bordered table-striped table-hover display nowrap" width="100%">
-          <thead>
-            <tr>
-              <th>Tanggal</th>
-              <th>Debris Index</th>
-              <th>Calculus Index</th>
-              <th>Index OHIS</th>
-              <th>Kriteria OHIS</th>
-              <th>Aksi</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loop: $ohis}
-              <tr>
-                <td>{?=isset_or($value.tgl_input)?}</td>
-                <td>{?=isset_or($value.debris)?}</td>
-                <td>{?=isset_or($value.calculus)?}</td>
-                <td>{?=isset_or($value.nilai)?}</td>
-                <td>{?=isset_or($value.kriteria)?}</td>
-                <td><a href="#" class="btn btn-xs btn-danger deleteohis" data-tgl_input="{?=isset_or($value.tgl_input)?}"><span class="fa fa-trash"></span><span class="hidden-xs">Hapus</span></a></td>
-              </tr>
-            {/loop}
-          </tbody>
-        </table>
-      </div>      
-    </div> 
+    </div>
   </div>
 </div>
 
 <div class="modal-footer">
-    <button type="button" class="btn btn-primary" data-dismiss="modal">Tutup</button>
+  <button type="button" id="btn-sign-odontogram" class="btn btn-primary"><i class="fa fa-pencil"></i> Tanda Tangani</button>
+  <button type="button" id="btn-pdf-odontogram" class="btn btn-danger"><i class="fa fa-file-pdf-o"></i> Cetak PDF</button>
+  <button type="button" class="btn btn-default" data-dismiss="modal"><i class="fa fa-times"></i> Tutup</button>
 </div>
 
 <script type="text/javascript">
-  $('select').selectator();
+  $('#tabs-odontogram select').selectator();
 </script>
 <script type="text/javascript">
 $(document).ready(function(){
-  $(".simpan").click(function(){
-    var baseURL = mlite.url + '/' + mlite.admin;
-    var id_pasien = $('input:text[name=no_rkm_medis]').val();
-    var gg_xx = $('select[name=gg_xx]').val();
-    var kondisi = $('select[name=kondisi]').val();
-    var catatan = $('textarea[name=catatan]').val();
-    var url = baseURL + '/dokter_ralan/odontogramsave/?t=' + mlite.token;
-    $.post(url,{
-      no_rkm_medis:id_pasien,
-      pemeriksaan:gg_xx,
-      kondisi:kondisi,
-      catatan: catatan
-    } ,function(data) {
-      $('.tampildata').load(baseURL + '/dokter_ralan/odontogramtampil/' + id_pasien + '?t=' + mlite.token);
-    });
+  const anteriorTeeth = [13,12,11,21,22,23, 43,42,41,31,32,33, 53,52,51,61,62,63, 83,82,81,71,72,73];
+  const topAdult = [18,17,16,15,14,13,12,11, 21,22,23,24,25,26,27,28];
+  const topChild = [55,54,53,52,51, 61,62,63,64,65];
+  const botChild = [85,84,83,82,81, 71,72,73,74,75];
+  const botAdult = [48,47,46,45,44,43,42,41, 31,32,33,34,35,36,37,38];
+
+  let activeTool = 'normal';
+  let gigiSelection = {};
+  
+  function getFill(tooth, surface) {
+      const state = gigiSelection[tooth] && gigiSelection[tooth][surface] ? gigiSelection[tooth][surface] : [];
+      if (!Array.isArray(state)) return 'white';
+      if (state.includes('karies') || state.includes('car')) return '#1e293b';
+      if (state.includes('tambalan') || state.includes('amf')) return '#1e293b';
+      if (state.includes('cof')) return 'url(#cof-pattern)';
+      if (state.includes('fis')) return 'url(#fis-pattern)';
+      if (state.includes('poc') || state.includes('ipx') || state.includes('pob')) return 'url(#poc-pattern)';
+      if (state.includes('scaling')) return 'url(#scaling-pattern)';
+      if (state.includes('custom')) return '#e9d5ff';
+      return 'white';
+  }
+
+  function getStroke(tooth, surface) {
+      const centerState = gigiSelection[tooth] && gigiSelection[tooth]['center'] ? gigiSelection[tooth]['center'] : [];
+      if (Array.isArray(centerState) && (centerState.includes('fmc') || centerState.includes('meb'))) return 'stroke="#1e293b" stroke-width="3"';
+      return 'stroke="#94a3b8" stroke-width="1"';
+  }
+
+  function renderTooth(t, isBottom, rowArray = null, index = -1) {
+      const isAnterior = anteriorTeeth.includes(t);
+      const centerState = gigiSelection[t] && gigiSelection[t]['center'] ? gigiSelection[t]['center'] : [];
+      const topState = gigiSelection[t] && gigiSelection[t]['top'] ? gigiSelection[t]['top'] : [];
+      
+      const isMissing = (Array.isArray(centerState) && (centerState.includes('missing') || centerState.includes('mis'))) || (Array.isArray(topState) && topState.includes('mis'));
+      const isRrx = (Array.isArray(centerState) && centerState.includes('rrx')) || (Array.isArray(topState) && topState.includes('rrx'));
+      
+      let polygons = '';
+      if (isAnterior) {
+          polygons += `<polygon class="tooth-polygon" data-tooth="${t}" data-surface="top" points="0,0 40,0 30,20 10,20" fill="${getFill(t, 'top')}" ${getStroke(t, 'top')}/>`;
+          polygons += `<polygon class="tooth-polygon" data-tooth="${t}" data-surface="right" points="40,0 40,40 30,20" fill="${getFill(t, 'right')}" ${getStroke(t, 'right')}/>`;
+          polygons += `<polygon class="tooth-polygon" data-tooth="${t}" data-surface="bottom" points="40,40 0,40 10,20 30,20" fill="${getFill(t, 'bottom')}" ${getStroke(t, 'bottom')}/>`;
+          polygons += `<polygon class="tooth-polygon" data-tooth="${t}" data-surface="left" points="0,40 0,0 10,20" fill="${getFill(t, 'left')}" ${getStroke(t, 'left')}/>`;
+      } else {
+          polygons += `<polygon class="tooth-polygon" data-tooth="${t}" data-surface="top" points="0,0 40,0 30,10 10,10" fill="${getFill(t, 'top')}" ${getStroke(t, 'top')}/>`;
+          polygons += `<polygon class="tooth-polygon" data-tooth="${t}" data-surface="right" points="40,0 40,40 30,30 30,10" fill="${getFill(t, 'right')}" ${getStroke(t, 'right')}/>`;
+          polygons += `<polygon class="tooth-polygon" data-tooth="${t}" data-surface="bottom" points="40,40 0,40 10,30 30,30" fill="${getFill(t, 'bottom')}" ${getStroke(t, 'bottom')}/>`;
+          polygons += `<polygon class="tooth-polygon" data-tooth="${t}" data-surface="left" points="0,40 0,0 10,10 10,30" fill="${getFill(t, 'left')}" ${getStroke(t, 'left')}/>`;
+          polygons += `<rect class="tooth-polygon" data-tooth="${t}" data-surface="center" x="10" y="10" width="20" height="20" fill="${getFill(t, 'center')}" ${getStroke(t, 'center')}/>`;
+      }
+
+      let overlays = '';
+      if (isMissing) {
+          overlays += `<line x1="0" y1="0" x2="40" y2="40" stroke="#ef4444" stroke-width="5" pointer-events="none"/><line x1="40" y1="0" x2="0" y2="40" stroke="#ef4444" stroke-width="5" pointer-events="none"/>`;
+      }
+      if (Array.isArray(centerState) && centerState.includes('pon')) {
+          overlays += `<line x1="0" y1="0" x2="40" y2="40" stroke="#1e293b" stroke-width="5" pointer-events="none"/><line x1="40" y1="0" x2="0" y2="40" stroke="#1e293b" stroke-width="5" pointer-events="none"/>`;
+      }
+      if (isRrx) {
+          overlays += `<line x1="0" y1="0" x2="20" y2="40" stroke="#ef4444" stroke-width="5" pointer-events="none"/><line x1="40" y1="0" x2="20" y2="40" stroke="#ef4444" stroke-width="5" pointer-events="none"/>`;
+      }
+
+      let rootMarker = '';
+      if (Array.isArray(centerState) && (centerState.includes('nvt') || centerState.includes('rct'))) {
+          const fillRoot = centerState.includes('rct') ? '#1e293b' : 'white';
+          if (!isBottom) {
+              rootMarker = `<polygon points="10,0 30,0 20,-20" fill="${fillRoot}" stroke="#1e293b" stroke-width="2" pointer-events="none"/>`;
+          } else {
+              rootMarker = `<polygon points="10,40 30,40 20,60" fill="${fillRoot}" stroke="#1e293b" stroke-width="2" pointer-events="none"/>`;
+          }
+      }
+
+      let textAnnotation = '';
+      const textStates = ['non', 'une', 'pre', 'ano', 'meb', 'pob', 'pon', 'frm', 'acr', 'ipx', 'imv', 'att', 'abr', 'cfr', 'gif', 'mpc', 'gmc', 'prd', 'fld', 'dia'];
+      let foundTexts = [];
+      if (Array.isArray(centerState)) {
+          textStates.forEach(ts => {
+              if (centerState.includes(ts)) {
+                  foundTexts.push(ts.toUpperCase());
+              }
+          });
+      }
+      if (foundTexts.length > 0) {
+          textAnnotation = `<text x="20" y="${isBottom ? 65 : -10}" font-size="11" font-weight="bold" fill="#1e293b" text-anchor="middle" pointer-events="none">${foundTexts.join('-')}</text>`;
+      }
+
+      let bridgeLine = '';
+      if (rowArray && index >= 0 && Array.isArray(centerState) && (centerState.includes('meb') || centerState.includes('pob') || centerState.includes('pon'))) {
+          let isLeftConnected = false;
+          let isRightConnected = false;
+          let gapLeft = 5;
+          let gapRight = 5;
+          
+          if (index > 0) {
+              let leftTooth = rowArray[index - 1];
+              let leftCenterState = gigiSelection[leftTooth] && gigiSelection[leftTooth]['center'] ? gigiSelection[leftTooth]['center'] : [];
+              if (leftCenterState.includes('meb') || leftCenterState.includes('pob') || leftCenterState.includes('pon')) {
+                  isLeftConnected = true;
+                  if (leftTooth == 11 || leftTooth == 51 || leftTooth == 81 || leftTooth == 41) {
+                      gapLeft = 25;
+                  }
+              }
+          }
+          
+          if (index < rowArray.length - 1) {
+              let rightTooth = rowArray[index + 1];
+              let rightCenterState = gigiSelection[rightTooth] && gigiSelection[rightTooth]['center'] ? gigiSelection[rightTooth]['center'] : [];
+              if (rightCenterState.includes('meb') || rightCenterState.includes('pob') || rightCenterState.includes('pon')) {
+                  isRightConnected = true;
+                  if (t == 11 || t == 51 || t == 81 || t == 41) {
+                      gapRight = 25;
+                  }
+              }
+          }
+          
+          let yPos = isBottom ? 75 : -35;
+          let startX = isLeftConnected ? -gapLeft : 20;
+          let endX = isRightConnected ? 40 + gapRight : 20;
+          let isPon = centerState.includes('pon');
+          
+          bridgeLine += `<line x1="${startX}" y1="${yPos}" x2="${endX}" y2="${yPos}" stroke="#1e293b" stroke-width="4" stroke-linecap="round" pointer-events="none"/>`;
+          
+          if (!isPon) {
+              bridgeLine += `<line x1="20" y1="${yPos}" x2="20" y2="${isBottom ? 45 : -5}" stroke="#1e293b" stroke-width="4" stroke-linecap="round" pointer-events="none"/>`;
+          }
+      }
+
+      const labelTop = !isBottom ? `<div class="tooth-label">${t}</div>` : '';
+      const labelBot = isBottom ? `<div class="tooth-label tooth-label-bot">${t}</div>` : '';
+
+      return `
+        <div class="tooth-wrapper" style="margin-bottom: 35px; margin-top: 35px;">
+          ${labelTop}
+          <div class="tooth-svg-wrapper">
+              <svg viewBox="0 0 40 40" class="w-full h-full drop-shadow-sm" style="overflow: visible;">
+                  ${bridgeLine}
+                  ${polygons}
+                  ${overlays}
+                  ${rootMarker}
+                  ${textAnnotation}
+              </svg>
+          </div>
+          ${labelBot}
+        </div>
+      `;
+  }
+  
+  function renderOdontogram() {
+      let topAdultHtml = '';
+      topAdult.forEach((t, i) => {
+          topAdultHtml += renderTooth(t, false, topAdult, i);
+          if (t == 11) topAdultHtml += `<div class="tooth-gap"></div>`;
+      });
+      $('#row-top-adult').html(topAdultHtml);
+
+      let topChildHtml = '';
+      topChild.forEach((t, i) => {
+          topChildHtml += renderTooth(t, false, topChild, i);
+          if (t == 51) topChildHtml += `<div class="tooth-gap"></div>`;
+      });
+      $('#row-top-child').html(topChildHtml);
+
+      let botChildHtml = '';
+      botChild.forEach((t, i) => {
+          botChildHtml += renderTooth(t, true, botChild, i);
+          if (t == 81) botChildHtml += `<div class="tooth-gap"></div>`;
+      });
+      $('#row-bot-child').html(botChildHtml);
+
+      let botAdultHtml = '';
+      botAdult.forEach((t, i) => {
+          botAdultHtml += renderTooth(t, true, botAdult, i);
+          if (t == 41) botAdultHtml += `<div class="tooth-gap"></div>`;
+      });
+      $('#row-bot-adult').html(botAdultHtml);
+  }
+
+  function parseData(rawData) {
+      gigiSelection = {};
+      if(rawData) {
+          rawData.forEach(function(item){
+              var p = item.pemeriksaan;
+              var parts = p.split('_');
+              if(parts.length >= 3) {
+                  var t = parts[1];
+                  var surf = parts[2];
+                  if(!gigiSelection[t]) gigiSelection[t] = {};
+                  if(!gigiSelection[t][surf]) gigiSelection[t][surf] = [];
+                  gigiSelection[t][surf].push(item.kondisi.toLowerCase());
+              } else if (parts.length == 2) {
+                  var t = parts[1];
+                  if(!gigiSelection[t]) gigiSelection[t] = {};
+                  if(!gigiSelection[t]['center']) gigiSelection[t]['center'] = [];
+                  gigiSelection[t]['center'].push(item.kondisi.toLowerCase());
+              }
+          });
+      }
+      renderOdontogram();
+  }
+
+  var rawOdontogram = {?=json_encode($odontogram)?};
+  parseData(rawOdontogram);
+
+  $('#tool-select').change(function(){
+      activeTool = $(this).val();
   });
-  $(".delete").click(function(){
+
+  $("#btn-reset-odontogram").click(function(e){
+      e.preventDefault();
+      var id_pasien = $('input:text[name=no_rkm_medis]').val();
+      if (!id_pasien) {
+          alert('Pilih pasien terlebih dahulu.');
+          return;
+      }
+      if(confirm('Apakah Anda yakin ingin menghapus semua data odontogram untuk pasien ini?')) {
+          var baseURL = mlite.url + '/' + mlite.admin;
+          var url = baseURL + '/dokter_ralan/odontogramdelete/?t=' + mlite.token;
+          $.post(url, {
+              no_rkm_medis: id_pasien
+          }, function(data) {
+              gigiSelection = {};
+              renderOdontogram();
+              $('.tampildata').load(baseURL + '/dokter_ralan/odontogramtampil/' + id_pasien + '?t=' + mlite.token);
+          });
+      }
+  });
+
+  $("#tabs-odontogram").on('click', '.tooth-polygon', function(){
+      var tooth = $(this).attr('data-tooth');
+      var surface = $(this).attr('data-surface');
+      var baseURL = mlite.url + '/' + mlite.admin;
+      var id_pasien = $('input:text[name=no_rkm_medis]').val();
+      
+      var kondisi = activeTool;
+      var url = baseURL + '/dokter_ralan/odontogramsave/?t=' + mlite.token;
+      
+      var pemeriksaanVal = 'gg_' + tooth + '_' + surface;
+      const centerTools = ['mis', 'rrx', 'cfr', 'fmc', 'poc', 'nvt', 'rct', 'non', 'une', 'pre', 'ano', 'ipx', 'meb', 'pob', 'pon', 'frm', 'acr', 'imv', 'att', 'abr', 'gif', 'mpc', 'gmc', 'prd', 'fld', 'dia'];
+      var targetSurface = surface;
+      if (centerTools.includes(activeTool)) {
+          pemeriksaanVal = 'gg_' + tooth + '_center';
+          targetSurface = 'center';
+      }
+
+      var existingState = false;
+      if (gigiSelection[tooth] && gigiSelection[tooth][targetSurface] && gigiSelection[tooth][targetSurface].includes(activeTool)) {
+          existingState = true;
+      }
+
+      if (existingState && activeTool !== 'sou') {
+          var delUrl = baseURL + '/dokter_ralan/odontogramdelete/?t=' + mlite.token;
+          var delId = null;
+          for(var i = 0; i < rawOdontogram.length; i++) {
+              if(rawOdontogram[i].pemeriksaan === pemeriksaanVal && String(rawOdontogram[i].kondisi).toLowerCase() === String(kondisi).toLowerCase()) {
+                  delId = rawOdontogram[i].id;
+                  break;
+              }
+          }
+          var delData = {
+              no_rkm_medis: id_pasien,
+              pemeriksaan: pemeriksaanVal,
+              kondisi: kondisi
+          };
+          if(delId) delData.id = delId;
+          $.post(delUrl, delData, function(data) {
+              gigiSelection[tooth][targetSurface] = gigiSelection[tooth][targetSurface].filter(k => k !== activeTool);
+              renderOdontogram();
+              $('.tampildata').load(baseURL + '/dokter_ralan/odontogramtampil/' + id_pasien + '?t=' + mlite.token);
+          });
+      } else {
+          $.post(url, {
+              no_rkm_medis: id_pasien,
+              pemeriksaan: pemeriksaanVal,
+              kondisi: kondisi,
+              catatan: ''
+          }, function(data) {
+              if(activeTool === 'sou') {
+                  if(gigiSelection[tooth] && gigiSelection[tooth][surface]) {
+                      gigiSelection[tooth][surface] = [];
+                  }
+              } else if(centerTools.includes(activeTool)) {
+                  if(!gigiSelection[tooth]) gigiSelection[tooth] = {};
+                  if(!gigiSelection[tooth]['center']) gigiSelection[tooth]['center'] = [];
+                  if(!gigiSelection[tooth]['center'].includes(activeTool)) gigiSelection[tooth]['center'].push(activeTool);
+              } else {
+                  if(!gigiSelection[tooth]) gigiSelection[tooth] = {};
+                  if(!gigiSelection[tooth][surface]) gigiSelection[tooth][surface] = [];
+                  if(!gigiSelection[tooth][surface].includes(activeTool)) gigiSelection[tooth][surface].push(activeTool);
+              }
+              renderOdontogram();
+              
+              $('.tampildata').load(baseURL + '/dokter_ralan/odontogramtampil/' + id_pasien + '?t=' + mlite.token);
+          });
+      }
+  });
+  $("#tabs-odontogram").on("dblclick", ".edit-catatan", function() {
+      var $td = $(this);
+      $td.find(".catatan-text").hide();
+      var $input = $td.find(".input-catatan");
+      $input.show().focus();
+  });
+  
+  $("#tabs-odontogram").on("blur", ".input-catatan", function() {
+      var $input = $(this);
+      var $td = $input.closest("td");
+      var newCatatan = $input.val();
+      var oldCatatan = $td.find(".catatan-text").text();
+      
+      if (newCatatan !== oldCatatan) {
+          var baseURL = mlite.url + '/' + mlite.admin;
+          var id_pasien = $('input:text[name=no_rkm_medis]').val();
+          var url = baseURL + '/dokter_ralan/odontogramupdatecatatan/?t=' + mlite.token;
+          
+          $.post(url, {
+              no_rkm_medis: id_pasien,
+              pemeriksaan: $td.attr("data-pemeriksaan"),
+              kondisi: $td.attr("data-kondisi"),
+              tgl_input: $td.attr("data-tgl_input"),
+              catatan: newCatatan
+          }, function(data) {
+              $td.find(".catatan-text").text(newCatatan);
+              $td.find(".catatan-text").show();
+              $input.hide();
+              $td.next('td').find('.delete').attr('data-catatan', newCatatan);
+          });
+      } else {
+          $td.find(".catatan-text").show();
+          $input.hide();
+      }
+  });
+
+  $("#tabs-odontogram").on("keypress", ".input-catatan", function(e) {
+      if (e.which == 13) {
+          $(this).blur();
+      }
+  });
+
+  $("#tabs-odontogram").on("dblclick", ".edit-kondisi", function() {
+      var $td = $(this);
+      $td.find(".kondisi-text").hide();
+      var $input = $td.find(".input-kondisi");
+      $input.show().focus();
+  });
+
+  $("#tabs-odontogram").on("blur", ".input-kondisi", function() {
+      var $input = $(this);
+      var $td = $input.closest("td");
+      var newKondisi = $input.val();
+      var oldKondisi = $td.find(".kondisi-text").text();
+
+      if (newKondisi !== oldKondisi) {
+          var baseURL = mlite.url + '/' + mlite.admin;
+          var id_pasien = $('input:text[name=no_rkm_medis]').val();
+          var url = baseURL + '/dokter_ralan/odontogramupdatecatatan/?t=' + mlite.token;
+
+          $.post(url, {
+              no_rkm_medis: id_pasien,
+              pemeriksaan: $td.attr("data-pemeriksaan"),
+              kondisi: oldKondisi,
+              tgl_input: $td.attr("data-tgl_input"),
+              catatan: $td.closest('tr').find('.catatan-text').text(),
+              kondisi_baru: newKondisi
+          }, function(data) {
+              $td.find(".kondisi-text").text(newKondisi);
+              $td.attr("data-kondisi", newKondisi);
+              $td.find(".kondisi-text").show();
+              $input.hide();
+              $td.closest('tr').find('.delete').attr('data-kondisi', newKondisi);
+          });
+      } else {
+          $td.find(".kondisi-text").show();
+          $input.hide();
+      }
+  });
+
+  $("#tabs-odontogram").on("keypress", ".input-kondisi", function(e) {
+      if (e.which == 13) {
+          $(this).blur();
+      }
+  });
+
+  $("#tabs-odontogram").on("click", ".delete", function(e){
+    e.preventDefault();
     var baseURL = mlite.url + '/' + mlite.admin;
     var id_pasien = $('input:text[name=no_rkm_medis]').val();
     var gg_xx  = $(this).attr("data-pemeriksaan");
@@ -449,12 +902,28 @@ $(document).ready(function(){
     var url = baseURL + '/dokter_ralan/odontogramdelete/?t=' + mlite.token;
     $.post(url,{
       no_rkm_medis:id_pasien,
+      id: $(this).attr("data-id"),
       pemeriksaan:gg_xx,
       kondisi:kondisi,
       catatan: catatan,
       tgl_input: tgl_input
     } ,function(data) {
-      $('.tampildata').load(baseURL + '/dokter_ralan/odontogramtampil/' + id_pasien + '?t=' + mlite.token);
+      $('.tampildata').load(baseURL + '/dokter_ralan/odontogramtampil/' + id_pasien + '?t=' + mlite.token, function() {
+          var parts = gg_xx.split('_');
+          if(parts.length >= 3) {
+              var t = parts[1];
+              var surf = parts[2];
+              if(gigiSelection[t] && gigiSelection[t][surf]) {
+                  gigiSelection[t][surf] = gigiSelection[t][surf].filter(k => k !== kondisi);
+              }
+          } else if (parts.length == 2) {
+              var t = parts[1];
+              if(gigiSelection[t] && gigiSelection[t]['center']) {
+                  gigiSelection[t]['center'] = gigiSelection[t]['center'].filter(k => k !== kondisi);
+              }
+          }
+          renderOdontogram();
+      });
     });
   });
   $(".simpanohis").click(function(){
@@ -491,7 +960,8 @@ $(document).ready(function(){
       $('.tampildataohis').load(baseURL + '/dokter_ralan/ohistampil/' + id_pasien + '?t=' + mlite.token);
     });
   });  
-  $(".deleteohis").click(function(){
+  $(".deleteohis").click(function(e){
+    e.preventDefault();
     var baseURL = mlite.url + '/' + mlite.admin;
     var id_pasien = $('input:text[name=no_rkm_medis]').val();
     var tgl_input  = $(this).attr("data-tgl_input");
@@ -503,5 +973,319 @@ $(document).ready(function(){
       $('.tampildataohis').load(baseURL + '/dokter_ralan/ohistampil/' + id_pasien + '?t=' + mlite.token);
     });
   });  
+
+  // ===== Peta Mukosa Rongga Mulut =====
+  var activeMukosaTool = 'uls';
+  var mukosaSelection = {};
+
+  const MUKOSA_CONDITIONS = {
+      nrm: { name: 'Normal', fill: null },
+      uls: { name: 'Ulserasi/Afta', fill: '#fde047' },
+      lpk: { name: 'Leukoplakia', fill: '#ffffff' },
+      eri: { name: 'Eritroplakia', fill: '#ef4444' },
+      knd: { name: 'Kandidiasis', fill: 'url(#knd-pattern)' },
+      bjk: { name: 'Benjolan/Tumor', fill: '#a855f7' },
+      pmb: { name: 'Pembengkakan', fill: '#f9a8d4' },
+      pig: { name: 'Pigmentasi', fill: '#78350f' },
+      trm: { name: 'Trauma/Luka', fill: '#fb923c' },
+      vrs: { name: 'Varises', fill: '#3b82f6' }
+  };
+
+  const MUKOSA_REGIONS = [
+      { id: '42', el: 'path', attr: 'd="M 130 90 Q 200 40 270 90 Q 200 70 130 90 Z"', label: '42', lx: 200, ly: 75 },
+      { id: '5', el: 'path', attr: 'd="M 135 100 Q 200 75 265 100 Q 200 115 135 100 Z"', label: '5', lx: 200, ly: 95 },
+      { id: '8', el: 'path', attr: 'd="M 145 125 Q 200 115 255 125 Q 200 135 145 125 Z"', label: '8', lx: 200, ly: 127 },
+      { id: '14', el: 'path', attr: 'd="M 155 145 Q 200 135 245 145 Q 200 155 155 145 Z"', label: '14', lx: 200, ly: 147 },
+      { id: '20', el: 'path', attr: 'd="M 165 165 Q 200 155 235 165 Q 200 175 165 165 Z"', label: '20', lx: 200, ly: 167 },
+      { id: '36', el: 'path', attr: 'd="M 170 180 L 200 180 L 200 300 Q 150 280 170 180 Z"', label: '36', lx: 185, ly: 240 },
+      { id: '37', el: 'path', attr: 'd="M 200 180 L 230 180 Q 250 280 200 300 Z"', label: '37', lx: 215, ly: 240 },
+      { id: '38', el: 'path', attr: 'd="M 175 305 L 200 305 L 200 350 Q 160 340 175 305 Z"', label: '38', lx: 185, ly: 325 },
+      { id: '39', el: 'path', attr: 'd="M 200 305 L 225 305 Q 240 340 200 350 Z"', label: '39', lx: 215, ly: 325 },
+      { id: '40', el: 'path', attr: 'd="M 150 365 L 180 365 C 160 380 160 400 180 430 Q 140 390 150 365 Z"', label: '40', lx: 165, ly: 390 },
+      { id: '41', el: 'path', attr: 'd="M 220 365 L 250 365 Q 260 390 220 430 C 240 400 240 380 220 365 Z"', label: '41', lx: 235, ly: 390 },
+      { id: '19', el: 'path', attr: 'd="M 165 185 L 155 185 Q 135 240 160 300 L 170 300 Q 145 240 165 185 Z"', label: '19', lx: 155, ly: 240 },
+      { id: '13', el: 'path', attr: 'd="M 150 185 L 140 185 Q 120 240 150 310 L 160 310 Q 130 240 150 185 Z"', label: '13', lx: 140, ly: 240 },
+      { id: '7', el: 'path', attr: 'd="M 135 185 L 125 185 Q 105 240 135 320 L 145 320 Q 115 240 135 185 Z"', label: '7', lx: 125, ly: 240 },
+      { id: '21', el: 'path', attr: 'd="M 235 185 L 245 185 Q 265 240 240 300 L 230 300 Q 255 240 235 185 Z"', label: '21', lx: 245, ly: 240 },
+      { id: '15', el: 'path', attr: 'd="M 250 185 L 260 185 Q 280 240 250 310 L 240 310 Q 270 240 250 185 Z"', label: '15', lx: 260, ly: 240 },
+      { id: '9', el: 'path', attr: 'd="M 265 185 L 275 185 Q 295 240 265 320 L 255 320 Q 285 240 265 185 Z"', label: '9', lx: 275, ly: 240 },
+      { id: '2', el: 'ellipse', attr: 'cx="70" cy="250" rx="40" ry="60"', label: '2', lx: 70, ly: 255 },
+      { id: '4', el: 'ellipse', attr: 'cx="330" cy="250" rx="40" ry="60"', label: '4', lx: 330, ly: 255 },
+      { id: '1', el: 'rect', attr: 'x="10" y="240" width="20" height="20" rx="5"', label: '1', lx: 20, ly: 255 },
+      { id: '3', el: 'rect', attr: 'x="370" y="240" width="20" height="20" rx="5"', label: '3', lx: 380, ly: 255 },
+      { id: '35', el: 'path', attr: 'd="M 170 410 Q 200 430 230 410 C 230 460 170 460 170 410 Z"', label: '35', lx: 200, ly: 440 },
+      { id: '33', el: 'path', attr: 'd="M 170 470 L 200 470 L 200 600 C 160 550 160 510 170 470 Z"', label: '33', lx: 185, ly: 540 },
+      { id: '34', el: 'path', attr: 'd="M 200 470 L 230 470 C 240 510 240 550 200 600 Z"', label: '34', lx: 215, ly: 540 },
+      { id: '30_{left}', el: 'path', attr: 'd="M 160 500 C 140 540 160 600 185 615 L 195 605 C 170 590 155 540 160 500 Z"', label: '30', lx: 160, ly: 560 },
+      { id: '31_{left}', el: 'path', attr: 'd="M 240 500 C 260 540 240 600 215 615 L 205 605 C 230 590 245 540 240 500 Z"', label: '31', lx: 240, ly: 560 },
+      { id: '32_{left}', el: 'path', attr: 'd="M 185 620 Q 200 640 215 620 C 205 610 195 610 185 620 Z"', label: '32', lx: 200, ly: 625 },
+      { id: '32', el: 'path', attr: 'd="M 530 220 Q 550 190 570 220 Q 550 240 530 220 Z"', label: '32', lx: 550, ly: 218 },
+      { id: '28', el: 'path', attr: 'd="M 520 230 L 550 230 L 550 380 C 510 350 510 280 520 230 Z"', label: '28', lx: 535, ly: 300 },
+      { id: '29', el: 'path', attr: 'd="M 550 230 L 580 230 C 590 280 590 350 550 380 Z"', label: '29', lx: 565, ly: 300 },
+      { id: '30_{right}', el: 'path', attr: 'd="M 515 250 C 495 300 510 370 540 395 L 550 385 C 520 360 505 300 515 250 Z"', label: '30', lx: 510, ly: 320 },
+      { id: '31_{right}', el: 'path', attr: 'd="M 585 250 C 605 300 590 370 560 395 L 550 385 C 580 360 595 300 585 250 Z"', label: '31', lx: 590, ly: 320 },
+      { id: '26', el: 'path', attr: 'd="M 525 395 Q 550 420 575 395 Q 550 440 525 395 Z"', label: '26', lx: 550, ly: 415 },
+      { id: '25', el: 'path', attr: 'd="M 500 360 C 520 390 535 390 520 415 Q 490 390 500 360 Z"', label: '25', lx: 510, ly: 390 },
+      { id: '27', el: 'path', attr: 'd="M 600 360 C 580 390 565 390 580 415 Q 610 390 600 360 Z"', label: '27', lx: 590, ly: 390 },
+      { id: '23', el: 'path', attr: 'd="M 520 445 Q 550 465 580 445 Q 550 485 520 445 Z"', label: '23', lx: 550, ly: 463 },
+      { id: '22', el: 'path', attr: 'd="M 480 380 Q 500 430 515 450 Q 485 440 480 380 Z"', label: '22', lx: 495, ly: 425 },
+      { id: '24', el: 'path', attr: 'd="M 620 380 Q 600 430 585 450 Q 615 440 620 380 Z"', label: '24', lx: 605, ly: 425 },
+      { id: '17', el: 'path', attr: 'd="M 510 490 Q 550 510 590 490 Q 550 530 510 490 Z"', label: '17', lx: 550, ly: 508 },
+      { id: '16', el: 'path', attr: 'd="M 465 390 Q 485 450 505 495 Q 470 470 465 390 Z"', label: '16', lx: 480, ly: 450 },
+      { id: '18', el: 'path', attr: 'd="M 635 390 Q 615 450 595 495 Q 630 470 635 390 Z"', label: '18', lx: 620, ly: 450 },
+      { id: '11', el: 'path', attr: 'd="M 500 535 Q 550 560 600 535 Q 550 580 500 535 Z"', label: '11', lx: 550, ly: 555 },
+      { id: '10', el: 'path', attr: 'd="M 450 400 Q 470 470 495 540 Q 455 500 450 400 Z"', label: '10', lx: 468, ly: 480 },
+      { id: '12', el: 'path', attr: 'd="M 650 400 Q 630 470 605 540 Q 645 500 650 400 Z"', label: '12', lx: 632, ly: 480 },
+      { id: '6', el: 'path', attr: 'd="M 480 585 Q 550 620 620 585 Q 550 645 480 585 Z"', label: '6', lx: 550, ly: 610 },
+      { id: '43', el: 'path', attr: 'd="M 470 650 Q 550 700 630 650 Q 550 730 470 650 Z"', label: '43', lx: 550, ly: 685 }
+  ];
+
+  const MUKOSA_NAMES = {
+      '42': 'Labium superior', '5': 'Bibir permukaan dalam, atas', '8': 'Mucobucofold rahang atas anterior',
+      '14': 'Gingiva labialis anterior rahang atas', '20': 'Gingiva lingualis anterior rahang atas',
+      '36': 'Palatum durum dextra', '37': 'Palatum durum sinistra', '38': 'Palatum molle dextra',
+      '39': 'Palatum molle sinistra', '40': 'Arcus palatoglosus dextra', '41': 'Arcus palatoglosus sinistra',
+      '19': 'Gingiva lingualis posterior-dextra rahang atas', '13': 'Gingiva bukalis posterior-dextra rahang atas',
+      '7': 'Mucobucofold rahang atas posterior-dextra', '21': 'Gingiva lingualis posterior-sinistra rahang atas',
+      '15': 'Gingiva bukalis posterior-sinistra rahang atas', '9': 'Mucobucofold rahang atas posterior-sinistra',
+      '2': 'Mukosa bukal dextra', '4': 'Mukosa bukal sinistra', '1': 'Sudut mulut dextra', '3': 'Sudut mulut sinistra',
+      '35': '1/3 posterior lidah', '33': '2/3 anterior dorsum lidah dextra', '34': '2/3 anterior dorsum lidah sinistra',
+      '30_{left}': 'Lateral dextra lidah', '31_{left}': 'Lateral sinistra lidah', '32_{left}': 'Anterior/apex lidah (dorsum)',
+      '32': 'Anterior/apex lidah', '28': 'Ventral lidah dextra', '29': 'Ventral lidah sinistra',
+      '30_{right}': 'Lateral dextra lidah (ventral)', '31_{right}': 'Lateral sinistra lidah (ventral)',
+      '26': 'Dasar mulut anterior', '25': 'Dasar mulut posterior dextra', '27': 'Dasar mulut posterior sinistra',
+      '23': 'Gingiva lingualis anterior rahang bawah', '22': 'Gingiva lingualis posterior dextra rahang bawah',
+      '24': 'Gingiva lingualis posterior sinistra rahang bawah', '17': 'Gingiva labialis anterior rahang bawah',
+      '16': 'Gingiva bukalis posterior-dextra rahang bawah', '18': 'Gingiva bukalis posterior-sinistra rahang bawah',
+      '11': 'Mucobucofold rahang bawah anterior', '10': 'Mucobucofold rahang bawah posterior-dextra',
+      '12': 'Mucobucofold rahang bawah posterior-sinistra', '6': 'Bibir permukaan dalam bawah', '43': 'Labium inferior'
+  };
+
+  function getMukosaFill(regionId) {
+      var st = mukosaSelection[regionId];
+      if (Array.isArray(st)) {
+          for (var i = st.length - 1; i >= 0; i--) {
+              var c = MUKOSA_CONDITIONS[st[i]];
+              if (c && c.fill) return c.fill;
+          }
+      }
+      return '#fee2e2';
+  }
+
+  function renderMukosaMap() {
+      let shapes = '';
+      let labels = '';
+      MUKOSA_REGIONS.forEach(function(r){
+          shapes += `<${r.el} class="mukosa-region" data-region="${r.id}" ${r.attr} fill="${getMukosaFill(r.id)}"><title>${MUKOSA_NAMES[r.id]}</title></${r.el}>`;
+          labels += `<text class="mukosa-label" x="${r.lx}" y="${r.ly}" font-size="12" font-weight="bold" alignment-baseline="middle">${r.label}</text>`;
+      });
+      $('#svg-peta-mukosa').html(shapes + labels);
+  }
+
+  function parseMukosaData(jsonStr) {
+      mukosaSelection = {};
+      if (jsonStr) {
+          try {
+              var parsed = JSON.parse(jsonStr);
+              if (parsed && typeof parsed === 'object') mukosaSelection = parsed;
+          } catch(e) {
+              mukosaSelection = {};
+          }
+      }
+      renderMukosaMap();
+  }
+
+  function buildKelainanSummary() {
+      var parts = [];
+      Object.keys(mukosaSelection).forEach(function(region){
+          var arr = mukosaSelection[region];
+          if (Array.isArray(arr) && arr.length) {
+              var names = arr.map(function(c){ return MUKOSA_CONDITIONS[c] ? MUKOSA_CONDITIONS[c].name : c; });
+              parts.push(MUKOSA_NAMES[region] + ': ' + names.join(', '));
+          }
+      });
+      return parts.length > 0 ? parts.join('; ') : 'Dalam Batas Normal (DBN)';
+  }
+
+  var currentNoRawat = {?=json_encode(!empty($no_rawat) ? $no_rawat : '')?} || $('input:text[name=no_rawat]').val();
+  var currentNoRkmMedis = {?=json_encode(!empty($no_rkm_medis) ? $no_rkm_medis : '')?} || $('input:text[name=no_rkm_medis]').val();
+
+  function savePetaMukosa() {
+      var baseURL = mlite.url + '/' + mlite.admin;
+      var no_rawat = currentNoRawat || $('input:text[name=no_rawat]').val();
+      var id_pasien = currentNoRkmMedis || $('input:text[name=no_rkm_medis]').val();
+      if (!no_rawat && !id_pasien) {
+          alert('No Rawat tidak ditemukan.');
+          return;
+      }
+      Object.keys(mukosaSelection).forEach(function(k){
+          if (!Array.isArray(mukosaSelection[k]) || !mukosaSelection[k].length) delete mukosaSelection[k];
+      });
+
+      $.post(baseURL + '/dokter_ralan/petamukosasave/?t=' + mlite.token, {
+          no_rawat: no_rawat,
+          no_rkm_medis: id_pasien,
+          gambar: Object.keys(mukosaSelection).length > 0 ? JSON.stringify(mukosaSelection) : '{}',
+          kelainan: buildKelainanSummary()
+      }, function(data) {
+          try {
+              var res = typeof data === 'object' ? data : JSON.parse(data);
+              if (res && res.status === 'error') {
+                  alert('Gagal menyimpan peta mukosa: ' + (res.message || 'Terjadi kesalahan sistem'));
+              }
+          } catch(e) {}
+          if (id_pasien) {
+              $('.tampildata-mukosa').load(baseURL + '/dokter_ralan/petamukosatampil/' + id_pasien + '?t=' + mlite.token);
+          }
+      });
+  }
+
+  var rawPetaMukosaState = {?=json_encode(!empty($peta_mukosa_gambar) ? $peta_mukosa_gambar : '')?};
+  parseMukosaData(rawPetaMukosaState);
+
+  $('#mukosa-tool-select').change(function(){
+      activeMukosaTool = $(this).val();
+  });
+
+  $("#tabs-peta-mukosa").on('click', '.mukosa-region', function(){
+      var region = $(this).attr('data-region');
+      if (activeMukosaTool === 'nrm') {
+          mukosaSelection[region] = [];
+      } else {
+          if (!mukosaSelection[region]) mukosaSelection[region] = [];
+          if (mukosaSelection[region].includes(activeMukosaTool)) {
+              mukosaSelection[region] = mukosaSelection[region].filter(c => c !== activeMukosaTool);
+          } else {
+              mukosaSelection[region].push(activeMukosaTool);
+          }
+      }
+      renderMukosaMap();
+      savePetaMukosa();
+  });
+
+  $("#btn-reset-mukosa").click(function(e){
+      e.preventDefault();
+      var no_rawat = currentNoRawat || $('input:text[name=no_rawat]').val();
+      if (!no_rawat && !currentNoRkmMedis) {
+          alert('Pilih pasien terlebih dahulu.');
+          return;
+      }
+      if (confirm('Apakah Anda yakin ingin mengatur peta mukosa menjadi Dalam Batas Normal (DBN)?')) {
+          mukosaSelection = {};
+          renderMukosaMap();
+          savePetaMukosa();
+      }
+  });
+
+  (function(){
+      var baseURL = mlite.url + '/' + mlite.admin;
+      var id_pasien = currentNoRkmMedis || $('input:text[name=no_rkm_medis]').val();
+      if (id_pasien) {
+          $('.tampildata-mukosa').load(baseURL + '/dokter_ralan/petamukosatampil/' + id_pasien + '?t=' + mlite.token);
+      }
+  })();
+
+  // Edit Catatan Peta Mukosa (Double Click)
+  $("#tabs-peta-mukosa").on("dblclick", ".edit-catatan-mukosa", function() {
+      var $td = $(this);
+      $td.find(".catatan-mukosa-text").hide();
+      var $input = $td.find(".input-catatan-mukosa");
+      $input.data("prev-val", $input.val());
+      $input.show().focus().select();
+  });
+
+  $("#tabs-peta-mukosa").on("blur", ".input-catatan-mukosa", function() {
+      var $input = $(this);
+      var $td = $input.closest("td");
+      var newCatatan = $.trim($input.val());
+      var no_rawat = $td.attr("data-no_rawat");
+      var $textSpan = $td.find(".catatan-mukosa-text");
+      var prevVal = $input.data("prev-val");
+      if (typeof prevVal === "undefined") {
+          prevVal = "";
+      }
+
+      if (newCatatan !== prevVal) {
+          var baseURL = mlite.url + '/' + mlite.admin;
+          var url = baseURL + '/dokter_ralan/petamukosaupdatecatatan/?t=' + mlite.token;
+
+          $.post(url, {
+              no_rawat: no_rawat,
+              catatan: newCatatan
+          }, function(data) {
+              try {
+                  var res = typeof data === 'object' ? data : JSON.parse(data);
+                  if (res && res.status === 'error') {
+                      alert('Gagal memperbarui catatan: ' + (res.message || 'Terjadi kesalahan sistem'));
+                      $input.val(prevVal);
+                      $textSpan.show();
+                      $input.hide();
+                      return;
+                  }
+              } catch(e) {}
+              $input.data("prev-val", newCatatan);
+              $input.val(newCatatan);
+              if (newCatatan.length > 0) {
+                  $textSpan.text(newCatatan);
+              } else {
+                  $textSpan.html('<span class="text-muted" style="font-style: italic;">(Klik 2x untuk catatan)</span>');
+              }
+              $textSpan.show();
+              $input.hide();
+          }).fail(function(){
+              alert('Gagal menghubungi server saat menyimpan catatan.');
+              $input.val(prevVal);
+              $textSpan.show();
+              $input.hide();
+          });
+      } else {
+          $textSpan.show();
+          $input.hide();
+      }
+  });
+
+  $("#tabs-peta-mukosa").on("keydown", ".input-catatan-mukosa", function(e) {
+      if (e.which == 13) {
+          e.preventDefault();
+          $(this).blur();
+      } else if (e.which == 27) {
+          e.preventDefault();
+          var $td = $(this).closest("td");
+          var prevVal = $(this).data("prev-val");
+          if (typeof prevVal !== "undefined") {
+              $(this).val(prevVal);
+          }
+          $(this).hide();
+          $td.find(".catatan-mukosa-text").show();
+      }
+  });
+
+  // ===== Cetak PDF Odontogram, Peta Mukosa & OHIS =====
+  $('#btn-pdf-odontogram').on('click', function(e){
+      e.preventDefault();
+      var id_pasien = currentNoRkmMedis || $('input:text[name=no_rkm_medis]').val();
+      if (!id_pasien) {
+          alert('Pilih pasien terlebih dahulu.');
+          return;
+      }
+      var url = mlite.url + '/' + mlite.admin + '/dokter_ralan/odontogrampdf/' + encodeURIComponent(id_pasien) + '?t=' + mlite.token;
+      var no_rawat = currentNoRawat || $('input:text[name=no_rawat]').val();
+      if (no_rawat) {
+          url += '&no_rawat=' + encodeURIComponent(String(no_rawat).replace(/\//g, ''));
+      }
+      window.open(url, '_blank');
+  });
+
+  // ===== Tanda Tangan Elektronik (plugin e-Signature) =====
+  $('#btn-sign-odontogram').on('click', function(e){
+      e.preventDefault();
+      var no_rawat = currentNoRawat || $('input:text[name=no_rawat]').val();
+      if (!no_rawat) {
+          alert('No rawat tidak ditemukan. Tanda tangan elektronik memerlukan data kunjungan.');
+          return;
+      }
+      var url = mlite.url + '/' + mlite.admin + '/esignature/sign/odontogram/' + encodeURIComponent(String(no_rawat).replace(/\//g, '')) + '?t=' + mlite.token;
+      window.open(url, 'signwindow', 'width=620,height=560');
+  });
 });
 </script>

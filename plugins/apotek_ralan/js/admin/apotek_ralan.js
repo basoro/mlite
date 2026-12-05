@@ -405,6 +405,25 @@ $("#rincian").on("click",".hapus_resep_obat", function(event){
         tgl_peresepan: tgl_peresepan,
         jam_peresepan: jam_peresepan
       } ,function(data) {
+
+        // server mengirim HTML alert ketika penghapusan gagal (status tetap 200)
+        if (typeof data === 'string' && data.indexOf('alert-danger') !== -1) {
+          $('#notif').html(data).show();
+          return;
+        }
+        var res = data;
+        try { if (typeof res === 'string') res = JSON.parse(res); } catch(e) { res = {}; }
+        if (res && (res.status == 'success' || res.status == 'error')) {
+          var audio = new Audio('{?=url()?}/assets/sound/' + res.status + '.mp3');
+          audio.play();
+        }
+        if(typeof ws != 'undefined' && typeof ws.readyState != 'undefined' && ws.readyState == 1){
+          let payload = {
+              'action' : 'simpan',
+              'modul' : 'apotek_ralan'
+          }
+          ws.send(JSON.stringify(payload));
+        }
         var url = baseURL + '/apotek_ralan/rincian?t=' + mlite.token;
         $.post(url, {no_rawat : no_rawat,
         }, function(data) {
@@ -412,13 +431,42 @@ $("#rincian").on("click",".hapus_resep_obat", function(event){
           $("#rincian").html(data).show();
         });
         $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
-        "Data rincian rawat jalan telah dihapus!"+
+        "e-Resep telah dihapus!"+
         "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        "</div>").show();
+      }).fail(function(xhr) {
+        // permintaan ditolak server (mis. CSRF 403) atau error jaringan
+        var pesan = 'e-Resep gagal dihapus!';
+        try {
+          var res = JSON.parse(xhr.responseText);
+          if (res && res.message) { pesan = res.message; }
+        } catch (e) {}
+        $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
+        "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        $("<div>").text(pesan).html()+
         "</div>").show();
       });
     }
   });
 });
+
+// Ambil pesan error dari respons validasi.
+// Saat terjadi exception, admin/index.php mengembalikan alert HTML dengan HTTP 200,
+// sehingga kegagalan validasi sebelumnya tidak pernah terlihat pengguna.
+function mlitePesanErrorValidasi(data) {
+  if (typeof data !== 'string' || data.indexOf('alert-danger') === -1) {
+    return '';
+  }
+  var wrapper = document.createElement('div');
+  wrapper.innerHTML = data;
+  var judul = wrapper.querySelector('h4');
+  var isi = wrapper.querySelector('p');
+  var teks = judul ? judul.textContent.trim() : '';
+  if (isi && isi.textContent.trim()) {
+    teks += (teks ? ': ' : '') + isi.textContent.trim();
+  }
+  return teks || 'terjadi kesalahan pada server';
+}
 
 // ketika tombol validasi_resep_obat ditekan
 $("#rincian").on("click",".validasi_resep_obat", function(event){
@@ -522,14 +570,43 @@ $("#rincian").on("click",".validasi_resep_obat", function(event){
         aturan_pakai: JSON.stringify(aturanPakaiData)
       } ,function(data) {
         console.log(data);
+        var errValidasi = mlitePesanErrorValidasi(data);
+        var res = data;
+        try { if (typeof res === 'string') res = JSON.parse(res); } catch(e) { res = {}; }
+        if (!errValidasi && res && (res.status == 'success' || res.status == 'error')) {
+          var audio = new Audio('{?=url()?}/assets/sound/' + res.status + '.mp3');
+          audio.play();
+        }
+        if(!errValidasi && typeof ws != 'undefined' && typeof ws.readyState != 'undefined' && ws.readyState == 1){
+          let payload = {
+              'action' : 'simpan',
+              'modul' : 'apotek_ralan'
+          }
+          ws.send(JSON.stringify(payload));
+        }
         var url = baseURL + '/apotek_ralan/rincian?t=' + mlite.token;
         $.post(url, {no_rawat : no_rawat,
         }, function(data) {
           // tampilkan data
           $("#rincian").html(data).show();
         });
+        if (errValidasi) {
+          // kegagalan validasi ditampilkan ke pengguna, bukan diam-diam
+          $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
+          "Validasi resep gagal. " + errValidasi +
+          "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+          "</div>").show();
+          return;
+        }
         $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
         "Data rincian rawat jalan telah disimpan!"+
+        "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        "</div>").show();
+      })
+      .fail(function(xhr) {
+        var errValidasi = mlitePesanErrorValidasi(xhr ? xhr.responseText : '');
+        $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
+        "Validasi resep gagal" + (xhr && xhr.status ? " (HTTP " + xhr.status + ")" : "") + ". " + (errValidasi || 'koneksi ke server gagal') +
         "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
         "</div>").show();
       });
@@ -556,6 +633,25 @@ $("#rincian").on("click",".hapus_resep_dokter", function(event){
         no_rawat: no_rawat,
         kd_jenis_prw: kd_jenis_prw
       } ,function(data) {
+
+        // server mengirim HTML alert ketika penghapusan gagal (status tetap 200)
+        if (typeof data === 'string' && data.indexOf('alert-danger') !== -1) {
+          $('#notif').html(data).show();
+          return;
+        }
+        var res = data;
+        try { if (typeof res === 'string') res = JSON.parse(res); } catch(e) { res = {}; }
+        if (res && (res.status == 'success' || res.status == 'error')) {
+          var audio = new Audio('{?=url()?}/assets/sound/' + res.status + '.mp3');
+          audio.play();
+        }
+        if(typeof ws != 'undefined' && typeof ws.readyState != 'undefined' && ws.readyState == 1){
+          let payload = {
+              'action' : 'simpan',
+              'modul' : 'apotek_ralan'
+          }
+          ws.send(JSON.stringify(payload));
+        }
         var url = baseURL + '/apotek_ralan/rincian?t=' + mlite.token;
         $.post(url, {no_rawat : no_rawat,
         }, function(data) {
@@ -563,8 +659,19 @@ $("#rincian").on("click",".hapus_resep_dokter", function(event){
           $("#rincian").html(data).show();
         });
         $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
-        "Data rincian rawat jalan telah dihapus!"+
+        "Obat pada e-Resep telah dihapus!"+
         "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        "</div>").show();
+      }).fail(function(xhr) {
+        // permintaan ditolak server (mis. CSRF 403) atau error jaringan
+        var pesan = 'Obat pada e-Resep gagal dihapus!';
+        try {
+          var res = JSON.parse(xhr.responseText);
+          if (res && res.message) { pesan = res.message; }
+        } catch (e) {}
+        $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
+        "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        $("<div>").text(pesan).html()+
         "</div>").show();
       });
     }
@@ -596,7 +703,26 @@ $("#rincian").on("click",".hapus_obat", function(event){
         jam: jam, 
         jml: jml
       } ,function(data) {
+
+        // server mengirim HTML alert ketika penghapusan gagal (status tetap 200)
+        if (typeof data === 'string' && data.indexOf('alert-danger') !== -1) {
+          $('#notif').html(data).show();
+          return;
+        }
         console.log(data);
+        var res = data;
+        try { if (typeof res === 'string') res = JSON.parse(res); } catch(e) { res = {}; }
+        if (res && (res.status == 'success' || res.status == 'error')) {
+          var audio = new Audio('{?=url()?}/assets/sound/' + res.status + '.mp3');
+          audio.play();
+        }
+        if(typeof ws != 'undefined' && typeof ws.readyState != 'undefined' && ws.readyState == 1){
+          let payload = {
+              'action' : 'simpan',
+              'modul' : 'apotek_ralan'
+          }
+          ws.send(JSON.stringify(payload));
+        }
         var url = baseURL + '/apotek_ralan/rincian?t=' + mlite.token;
         $.post(url, {no_rawat : no_rawat,
         }, function(data) {
@@ -604,8 +730,19 @@ $("#rincian").on("click",".hapus_obat", function(event){
           $("#rincian").html(data).show();
         });
         $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
-        "Data rincian rawat jalan telah dihapus!"+
+        "Obat telah dihapus!"+
         "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        "</div>").show();
+      }).fail(function(xhr) {
+        // permintaan ditolak server (mis. CSRF 403) atau error jaringan
+        var pesan = 'Obat gagal dihapus!';
+        try {
+          var res = JSON.parse(xhr.responseText);
+          if (res && res.message) { pesan = res.message; }
+        } catch (e) {}
+        $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
+        "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        $("<div>").text(pesan).html()+
         "</div>").show();
       });
     }
@@ -635,7 +772,26 @@ $("#rincian").on("click",".hapus_obat_racikan", function(event){
         no_racik: no_racik,
         jml: jml
       } ,function(data) {
+
+        // server mengirim HTML alert ketika penghapusan gagal (status tetap 200)
+        if (typeof data === 'string' && data.indexOf('alert-danger') !== -1) {
+          $('#notif').html(data).show();
+          return;
+        }
         console.log(data);
+        var res = data;
+        try { if (typeof res === 'string') res = JSON.parse(res); } catch(e) { res = {}; }
+        if (res && (res.status == 'success' || res.status == 'error')) {
+          var audio = new Audio('{?=url()?}/assets/sound/' + res.status + '.mp3');
+          audio.play();
+        }
+        if(typeof ws != 'undefined' && typeof ws.readyState != 'undefined' && ws.readyState == 1){
+          let payload = {
+              'action' : 'simpan',
+              'modul' : 'apotek_ralan'
+          }
+          ws.send(JSON.stringify(payload));
+        }
         var url = baseURL + '/apotek_ralan/rincian?t=' + mlite.token;
         $.post(url, {no_rawat : no_rawat,
         }, function(data) {
@@ -643,10 +799,74 @@ $("#rincian").on("click",".hapus_obat_racikan", function(event){
           $("#rincian").html(data).show();
         });
         $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
-        "Data rincian rawat jalan telah dihapus!"+
+        "Obat racikan telah dihapus!"+
         "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
         "</div>").show();
+      }).fail(function(xhr) {
+        // permintaan ditolak server (mis. CSRF 403) atau error jaringan
+        var pesan = 'Obat racikan gagal dihapus!';
+        try {
+          var res = JSON.parse(xhr.responseText);
+          if (res && res.message) { pesan = res.message; }
+        } catch (e) {}
+        $('#notif').html("<div class=\"alert alert-danger alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
+        "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+        $("<div>").text(pesan).html()+
+        "</div>").show();
       });
+    }
+  });
+});
+
+$("#rincian").on("click", ".bayar_parsial_obat", function(event){
+  var baseURL = mlite.url + '/' + mlite.admin;
+  event.preventDefault();
+
+  var no_rawat = $(this).attr("data-no_rawat");
+  if(!no_rawat) {
+    no_rawat = $('input:hidden[name=no_rawat_parsial_obat]').val();
+  }
+  var metode = $('select[name=metode_parsial_obat]').val();
+  var jumlah = $('input[name=jumlah_bayar_parsial_obat]').val();
+
+  if(!jumlah || parseFloat(jumlah) <= 0) {
+    alert('Nominal bayar masih kosong!');
+    return;
+  }
+
+  var url = baseURL + '/apotek_ralan/bayarparsial?t=' + mlite.token;
+  $.post(url, {
+    no_rawat: no_rawat,
+    metode: metode,
+    jumlah_bayar: jumlah
+  }, function(data) {
+    var res = data;
+    try {
+      if (typeof data === 'string') {
+        res = JSON.parse(data);
+      }
+    } catch (e) {
+      res = {status: 'error', message: 'Respon tidak valid.'};
+    }
+
+    if (res.status === 'success' || res.status === 'error') {
+      var audio = new Audio('{?=url()?}/assets/sound/' + res.status + '.mp3');
+      audio.play();
+    }
+
+    if (res.status === 'success') {
+      window.open(baseURL + '/apotek_ralan/notaparsial?show=kecil&pembayaran_id=' + res.pembayaran_id + '&t=' + mlite.token);
+      var url2 = baseURL + '/apotek_ralan/rincian?t=' + mlite.token;
+      $.post(url2, {no_rawat: no_rawat}, function(html) {
+        $("#rincian").html(html).show();
+      });
+      $('input[name=jumlah_bayar_parsial_obat]').val('');
+      $('#notif').html("<div class=\"alert alert-success alert-dismissible fade in\" role=\"alert\" style=\"border-radius:0px;margin-top:-15px;\">"+
+      (res.message ? res.message : "Pembayaran parsial berhasil disimpan.")+
+      "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
+      "</div>").show();
+    } else {
+      alert(res.message ? res.message : 'Gagal menyimpan pembayaran parsial.');
     }
   });
 });
@@ -719,10 +939,22 @@ $(document).on('click', '.table-responsive [data-toggle="dropdown"]', function (
     var URL_WEBSOCKET = "wss://<?php echo $_SERVER['HTTP_HOST'] ?>:3892";
   {/if}
 
-  var ws = new WebSocket(URL_WEBSOCKET);
+  var ws;
   var baseURL = mlite.url + '/' + mlite.admin;
-  
-  ws.onmessage = function(response){
+
+  function koneksiWebsocket() {
+    ws = new WebSocket(URL_WEBSOCKET);
+    ws.onmessage = ws_onmessage;
+
+    ws.onclose = function(){
+      // Jika terputus dari websocket server, maka mencoba terhubung kembali
+      // tiap 5 detik; onmessage dan onclose ikut terpasang ulang pada
+      // koneksi yang baru sehingga update tetap berjalan setelah reconnect.
+      setTimeout(koneksiWebsocket, 5000);
+    };
+  }
+
+  var ws_onmessage = function(response){
     try{
       output = JSON.parse(response.data);
       if(output['action'] == 'simpan'){
@@ -731,7 +963,7 @@ $(document).on('click', '.table-responsive [data-toggle="dropdown"]', function (
         }
       }
       if(output['action'] == 'permintaan_resep'){
-        if(output['modul'] == 'dokter_ralan'){
+        if(output['modul'] == 'dokter_ralan' || output['modul'] == 'dokter_ranap'){
           var audio = new Audio('{?=url()?}/assets/sound/alarm.mp3');
           audio.play();    
         }
@@ -742,19 +974,7 @@ $(document).on('click', '.table-responsive [data-toggle="dropdown"]', function (
   }
   
   
-  ws.onclose = function(){
-    // Jika terputus dari websocket server, maka mencoba terhubung kembali.
-    var interval_reconnect_ws = setInterval(function(){
-      if(ws.readyState != 0){
-        if(ws.readyState == 1){ // readyState = 1 (Open) , berarti sudah terhubung dengan websocket. Maka gak perlu interval lagi.
-          clearInterval(interval_reconnect_ws);
-        }else{
-          ws = new WebSocket(URL_WEBSOCKET);	
-        }
-      }
-      
-    },5000);
-  }   
+  koneksiWebsocket();
 
 {/if}
 
@@ -866,8 +1086,8 @@ $(document).on("click", ".pilih_barang_modal", function(){
                         var $btn = $('button[data-no_resep="' + currentNoResep + '"][data-no_racik="' + currentNoRacik + '"][data-tipe="racikan"]');
                         var $tbody = $btn.closest('tbody.resep-group');
                         
-                        var ralan = parseFloat(result.ralan);
-                        var formattedRalan = isNaN(ralan) ? '0' : ralan.toLocaleString('id-ID');
+                        var totalHarga = parseFloat(result.total_harga !== undefined ? result.total_harga : result.ralan);
+                        var formattedRalan = isNaN(totalHarga) ? '0' : totalHarga.toLocaleString('id-ID');
                         
                         var newRow = '<tr class="item-row" data-nama_brng="' + result.nama_brng + '" data-stok="999" data-jml="' + result.jml + '" data-kandungan="' + result.kandungan + '" data-kapasitas="' + result.kapasitas + '" data-ralan="' + result.ralan + '">' +
                             '<td>' + result.nama_brng + '</td>' +
@@ -929,16 +1149,16 @@ $(document).on("click", ".pilih_barang_modal", function(){
                                     var $tbody = $btn.closest('tbody.resep-group');
     
                                     // Buat baris baru
-                                    var ralan = parseFloat(result.ralan);
-                                    var formattedRalan = isNaN(ralan) ? '0' : ralan.toLocaleString('id-ID');
+                                    var totalHarga = parseFloat(result.total_harga !== undefined ? result.total_harga : result.ralan);
+                                    var formattedRalan = isNaN(totalHarga) ? '0' : totalHarga.toLocaleString('id-ID');
     
-                                    var newRow = '<tr class="item-row" data-nama_brng="' + result.nama_brng + '" data-stok="999" data-jml="' + result.jml + '">' +
+                                    var newRow = '<tr class="item-row" data-nama_brng="' + result.nama_brng + '" data-stok="999" data-jml="' + result.jml + '" data-ralan="' + result.ralan + '">' +
                                         '<td>' + result.nama_brng + '</td>' +
                                         '<td><input type="number" class="form-control input-sm jumlah_obat" data-kode_brng="' + result.kode_brng + '" value="' + result.jml + '" style="width: 50px;"></td>' +
                                         '<td>' + result.aturan_pakai + ' <button type="button" class="btn btn-danger btn-xs cetak_etiket" data-kode_brng="' + result.kode_brng + '" data-no_rawat="' + currentNoRawat + '" data-tgl_peresepan="' + currentTglPeresepan + '" data-jam_peresepan="' + currentJamPeresepan + '" data-tipe="nonracikan"><i class="fa fa-print"></i></button> <button type="button" class="btn btn-danger btn-xs hapus_obat" data-kode_brng="' + result.kode_brng + '" data-no_rawat="' + currentNoRawat + '" data-tgl_peresepan="' + currentTglPeresepan + '" data-jam_peresepan="' + currentJamPeresepan + '" data-jml="' + result.jml + '"><i class="fa fa-trash"></i></button></td>' +
                                         '<td><input type="text" class="form-control input-sm embalase" data-kode_brng="' + result.kode_brng + '" value="' + result.embalase + '" style="width: 80px;"></td>' +
                                         '<td><input type="text" class="form-control input-sm tuslah" data-kode_brng="' + result.kode_brng + '" value="' + result.tuslah + '" style="width: 80px;"></td>' +
-                                        '<td>Rp. <span class="pull-right">' + formattedRalan + '</span></td>' +
+                                        '<td>Rp. <span class="pull-right total_harga_display">' + formattedRalan + '</span></td>' +
                                         '</tr>';
                                         
                                     $tbody.append(newRow);
@@ -1011,3 +1231,31 @@ $(document).on('input', '.jumlah_obat, .kandungan_obat, .embalase, .tuslah', fun
         $tbody.closest('table').find('.total_biaya_racikan_display').text(formattedTotalBiaya);
     }
 });
+
+// Buka layanan obat otomatis bila halaman dibuka dengan ?no_rawat=... (mis. tautan dari modul lain).
+{if: $this->core->checkPermission($this->core->getUserInfo('username'), 'can_update', 'apotek_ralan') == true}
+$(function () {
+  var $manage = $('#manage');
+  var noRawat = $manage.data('auto-no-rawat');
+
+  if (!noRawat) {
+    return;
+  }
+
+  var baseURL = mlite.url + '/' + mlite.admin;
+
+  $('input:text[name=no_rawat]').val(noRawat);
+  $('input:text[name=no_rkm_medis]').val($manage.data('auto-no-rkm-medis') || '');
+  $('input:text[name=nm_pasien]').val($manage.data('auto-nm-pasien') || '');
+  $('#display').hide();
+  $('#notif').hide();
+
+  $.post(baseURL + '/apotek_ralan/rincian?t=' + mlite.token, {no_rawat: noRawat}, function (data) {
+    $('#modal_gudangbarang').remove();
+    $('.modal-backdrop').remove();
+    $('body').removeClass('modal-open');
+    $('#form_rincian').show();
+    $('#rincian').html(data).show();
+  });
+});
+{/if}

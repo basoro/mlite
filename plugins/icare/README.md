@@ -1,15 +1,15 @@
-# Plugin iCare
+### Plugin iCare
 
 Modul bridging iCare BPJS untuk mengakses riwayat pelayanan peserta BPJS Kesehatan secara langsung dari API BPJS.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **iCare**.
 - Pilih submenu sesuai kebutuhan:
   - Kelola
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Petugas menggunakan modul ini untuk melihat riwayat pelayanan kesehatan peserta BPJS dari sistem iCare:
 
@@ -21,7 +21,7 @@ Petugas menggunakan modul ini untuk melihat riwayat pelayanan kesehatan peserta 
      - **Mode FKTP (PCare)**: menggunakan endpoint PCare (`PcareService::postIcare`).
    - Data riwayat mencakup daftar kunjungan sebelumnya peserta di berbagai fasilitas kesehatan.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Konfigurasi Koneksi iCare**
    - Buka submenu **Kelola**.
@@ -44,7 +44,7 @@ Petugas menggunakan modul ini untuk melihat riwayat pelayanan kesehatan peserta 
    - Untuk mode PCare, sistem juga menggunakan `pcare.consumerID`, `pcare.consumerSecret`, dan `pcare.consumerUserKey`.
    - Pastikan plugin PCare sudah dikonfigurasi jika ingin menggunakan fitur riwayat FKTP.
 
-## Catatan
+#### Catatan
 
 - Otentikasi API BPJS menggunakan HMAC-SHA256 dengan timestamp berbasis UTC.
 - Respons API dienkripsi dengan algoritma LZ-String; modul akan mendekripsi otomatis.

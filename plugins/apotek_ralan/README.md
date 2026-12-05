@@ -1,15 +1,15 @@
-# Plugin Apotek Ralan
+### Plugin Apotek Ralan
 
 Dokumentasi singkat penggunaan modul **Apotek Rawat Jalan** di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Apotek Ralan**.
 - Pilih submenu sesuai kebutuhan:
   - Kelola
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Petugas apotek rawat jalan menggunakan menu **Kelola** untuk seluruh proses pelayanan resep:
 
@@ -33,7 +33,7 @@ Petugas apotek rawat jalan menggunakan menu **Kelola** untuk seluruh proses pela
 4. **Rincian Resep**
    - Buka **Rincian** untuk melihat detail biaya dan item resep yang sudah diproses.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Konfigurasi Depo Apotek Ralan**
    - Pastikan pengaturan `farmasi.deporalan` sudah mengarah ke kode bangsal/gudang apotek rawat jalan yang benar (diatur di modul Farmasi/Settings).
@@ -43,7 +43,7 @@ Petugas apotek rawat jalan menggunakan menu **Kelola** untuk seluruh proses pela
    - Jika modul **VClaim** aktif, kolom SEP akan ditampilkan pada daftar pasien di Kelola.
    - Pastikan modul VClaim sudah dikonfigurasi sebelum menggunakan fitur ini.
 
-## Catatan
+#### Catatan
 
 - Resep hanya dapat diproses untuk pasien yang sudah terdaftar di rawat jalan (tabel `reg_periksa`).
 - Validasi resep harus dilakukan sebelum obat dapat diserahkan kepada pasien.

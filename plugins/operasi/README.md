@@ -1,8 +1,8 @@
-# Plugin Operasi
+### Plugin Operasi
 
 Dokumentasi singkat penggunaan modul **Operasi** di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Operasi**.
@@ -13,7 +13,7 @@ Dokumentasi singkat penggunaan modul **Operasi** di mLITE.
   - Obat Operasi
   - Laporan Operasi
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Pasien Operasi**
    - Pilih rentang tanggal operasi lalu klik filter.
@@ -37,7 +37,7 @@ Dokumentasi singkat penggunaan modul **Operasi** di mLITE.
    - Isi data laporan termasuk permintaan PA (Patologi Anatomi) jika diperlukan.
    - Ubah atau hapus laporan yang sudah tersimpan.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Paket Operasi**
    - Tambah paket operasi baru: isi kode paket, nama perawatan, kategori, kelas, penjamin, dan rincian biaya (operator 1–3, asisten, anestesi, bidan, alat, sewa OK, sarpras, dll.).
@@ -53,7 +53,7 @@ Dokumentasi singkat penggunaan modul **Operasi** di mLITE.
    - Pengguna dengan role `medis` hanya dapat melihat data operasi yang menjadi operator1-nya sendiri.
    - Pengguna dengan role lain dapat melihat semua data operasi.
 
-## Catatan
+#### Catatan
 
 - Paket operasi harus sudah tersedia sebelum input pasien operasi agar biaya terhitung otomatis.
 - Jika modul VClaim aktif, data pasien operasi dapat diintegrasikan dengan bridging SEP.

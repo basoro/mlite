@@ -38,7 +38,13 @@
             </tr>
             <tr>
                 <td><strong>Tautan Dokumen:</strong></td>
-                <td style="word-break: break-all; font-family: monospace;"><a href="{?=url(WEBAPPS_URL.'/berkasrawat/'.$berkas_perawatan.lokasi_file)?}">[DOKUMEN DIGITAL]</a></td>
+                <td style="word-break: break-all; font-family: monospace;">
+                    {if: isset($berkas_perawatan.lokasi_file)}
+                        <a href="{?=url(WEBAPPS_URL.'/berkasrawat/'.$berkas_perawatan.lokasi_file)?}">[DOKUMEN DIGITAL]</a>
+                    {else}
+                        -
+                    {/if}
+                </td>
             </tr>
             <tr>
                 <td><strong>Legal Basis:</strong></td>
@@ -46,7 +52,11 @@
             </tr>
         </table>
         <div style="margin-top: 20px; text-align: center;">
+            {if: !empty($signature.signature_path)}
              <img src="{?=url(WEBAPPS_URL.'/berkas/esignature/'.$signature.signature_path)?}" style="max-width: 200px; border: 1px dashed #ccc;">
+            {else}
+             <p style="font-size: 0.9em; color: #555;">Ditandatangani dengan passphrase pribadi penandatangan.</p>
+            {/if}
         </div>
     {else}
         <div class="error">

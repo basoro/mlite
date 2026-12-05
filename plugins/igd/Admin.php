@@ -35,9 +35,41 @@ class Admin extends AdminModule
         if(isset($_POST['status_bayar'])) {
           $status_bayar = $_POST['status_bayar'];
         }
+        // Tautan paginasi membuka manage?tgl_awal=...&page=N
+        if(isset($_GET['tgl_awal']) && $_GET['tgl_awal'] != '') {
+          $tgl_kunjungan = $_GET['tgl_awal'];
+        }
+        if(isset($_GET['tgl_akhir']) && $_GET['tgl_akhir'] != '') {
+          $tgl_kunjungan_akhir = $_GET['tgl_akhir'];
+        }
+        if(isset($_GET['status_periksa'])) {
+          $status_periksa = $_GET['status_periksa'];
+        }
+        $page = isset($_GET['page']) ? (int) $_GET['page'] : 1;
         $cek_vclaim = $this->db('mlite_modules')->where('dir', 'vclaim')->oneArray();
         $master_berkas_digital = $this->db('master_berkas_digital')->toArray();
-        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, $status_bayar);
+        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, $status_bayar, $page);
+
+        // Tautan dari modul lain dapat membawa ?no_rawat=... agar pasien langsung dibuka.
+        $this->assign['auto_no_rawat'] = '';
+        $this->assign['auto_no_rkm_medis'] = '';
+        $this->assign['auto_nm_pasien'] = '';
+        $this->assign['auto_umur'] = '';
+        if (isset($_GET['no_rawat']) && $_GET['no_rawat'] !== '') {
+            $autoReg = $this->db('reg_periksa')
+                ->join('pasien', 'pasien.no_rkm_medis=reg_periksa.no_rkm_medis')
+                ->where('reg_periksa.no_rawat', $_GET['no_rawat'])
+                ->where('reg_periksa.kd_poli', $this->settings('settings', 'igd'))
+                ->where('reg_periksa.status_lanjut', 'Ralan')
+                ->oneArray();
+            if (!empty($autoReg)) {
+                $this->assign['auto_no_rawat'] = $autoReg['no_rawat'];
+                $this->assign['auto_no_rkm_medis'] = $autoReg['no_rkm_medis'];
+                $this->assign['auto_nm_pasien'] = $autoReg['nm_pasien'];
+                $this->assign['auto_umur'] = trim($autoReg['umurdaftar'] . ' ' . $autoReg['sttsumur']);
+            }
+        }
+
         return $this->draw('manage.html', [
           'rawat_jalan' => htmlspecialchars_array($this->assign), 
           'cek_vclaim' => htmlspecialchars_array($cek_vclaim), 
@@ -66,13 +98,15 @@ class Admin extends AdminModule
           $status_periksa = $_POST['status_periksa'];
         }
         $cek_vclaim = $this->db('mlite_modules')->where('dir', 'vclaim')->oneArray();
-        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa);
+        $page = isset($_POST['page']) ? (int) $_POST['page'] : (isset($_GET['page']) ? (int) $_GET['page'] : 1);
+        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, '', $page);
         echo $this->draw('display.html', ['rawat_jalan' => htmlspecialchars_array($this->assign), 'cek_vclaim' => htmlspecialchars_array($cek_vclaim), 'admin_mode' => $this->settings->get('settings.admin_mode')]);
         exit();
     }
 
-    public function _Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa='', $status_bayar='')
+    public function _Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa='', $status_bayar='', $page=1)
     {
+        ini_set('memory_limit', '512M');
         $this->_addHeaderFiles();
 
         if (!is_array($this->assign)) {
@@ -115,9 +149,49 @@ class Admin extends AdminModule
           $sql .= " AND reg_periksa.status_bayar = 'Sudah Bayar'";
         }
 
-        $stmt = $this->db()->pdo()->prepare($sql);
+        $page = max(1, (int) $page);
+        $perpage = 50;
+        $countStmt = $this->db()->pdo()->prepare("SELECT COUNT(*) FROM ($sql) AS sub");
+        $countStmt->execute($params);
+        $totalRows = (int) $countStmt->fetchColumn();
+        $totalPages = max(1, (int) ceil($totalRows / $perpage));
+        if ($page > $totalPages) {
+          $page = $totalPages;
+        }
+        $offset = ($page - 1) * $perpage;
+
+        // Daftar dibatasi per halaman agar filter periode lebar tidak menghabiskan memori.
+        $stmt = $this->db()->pdo()->prepare($sql
+          . " ORDER BY reg_periksa.tgl_registrasi DESC, reg_periksa.jam_reg DESC, reg_periksa.no_rawat DESC"
+          . ' LIMIT ' . $perpage . ' OFFSET ' . $offset);
         $stmt->execute($params);
         $rows = $stmt->fetchAll();
+
+        $this->assign['total_rows'] = $totalRows;
+        $this->assign['page'] = $page;
+        $this->assign['perpage'] = $perpage;
+        $this->assign['total_pages'] = $totalPages;
+
+        $pageBase = url([ADMIN, 'igd', 'manage']);
+        $pageQuery = [
+          'tgl_awal' => $tgl_kunjungan,
+          'tgl_akhir' => $tgl_kunjungan_akhir
+        ];
+        if ($status_periksa !== '') {
+          $pageQuery['status_periksa'] = $status_periksa;
+        }
+        $pageUrl = function ($target) use ($pageBase, $pageQuery) {
+          return $pageBase . '&' . http_build_query(array_merge($pageQuery, ['page' => $target]));
+        };
+
+        $this->assign['page_links'] = [];
+        $this->assign['page_links'][] = ['label' => '«', 'url' => $page > 1 ? $pageUrl(1) : '#', 'disabled' => $page <= 1, 'active' => false];
+        $this->assign['page_links'][] = ['label' => '‹', 'url' => $page > 1 ? $pageUrl($page - 1) : '#', 'disabled' => $page <= 1, 'active' => false];
+        for ($i = max(1, $page - 2); $i <= min($totalPages, $page + 2); $i++) {
+          $this->assign['page_links'][] = ['label' => (string) $i, 'url' => $pageUrl($i), 'disabled' => false, 'active' => $i === $page];
+        }
+        $this->assign['page_links'][] = ['label' => '›', 'url' => $page < $totalPages ? $pageUrl($page + 1) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
+        $this->assign['page_links'][] = ['label' => '»', 'url' => $page < $totalPages ? $pageUrl($totalPages) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
 
         // XSS Prevention: Sanitize output
         foreach ($rows as &$row) {
@@ -129,20 +203,32 @@ class Admin extends AdminModule
         }
         unset($row);
 
+        // Nomor SEP seluruh baris halaman ini diambil sekaligus agar tidak ada
+        // query di dalam loop daftar.
+        $sepMap = [];
+        $noRawatList = array_column($rows, 'no_rawat');
+        if (!empty($noRawatList)) {
+          foreach ($this->db('bridging_sep')->where('no_rawat', 'IN', $noRawatList)->toArray() as $sep) {
+            if (!isset($sepMap[$sep['no_rawat']])) {
+              $sepMap[$sep['no_rawat']] = $sep;
+            }
+          }
+        }
+
         $this->assign['list'] = [];
         foreach ($rows as $row) {
-          $bridging_sep = $this->db('bridging_sep')->where('no_rawat', $row['no_rawat'])->oneArray();
-          $row['no_sep'] = isset_or($bridging_sep['no_sep']);
+          $row['no_sep'] = isset($sepMap[$row['no_rawat']]['no_sep']) ? $sepMap[$row['no_rawat']]['no_sep'] : null;
           $this->assign['list'][] = $row;
         }
 
-        if (isset($_POST['no_rawat'])){
+        $selectedNoRawat = isset($_POST['no_rawat']) ? $_POST['no_rawat'] : (isset($_GET['no_rawat']) ? $_GET['no_rawat'] : '');
+        if ($selectedNoRawat !== ''){
           $this->assign['reg_periksa'] = $this->db('reg_periksa')
             ->join('pasien', 'pasien.no_rkm_medis=reg_periksa.no_rkm_medis')
             ->join('poliklinik', 'poliklinik.kd_poli=reg_periksa.kd_poli')
             ->join('dokter', 'dokter.kd_dokter=reg_periksa.kd_dokter')
             ->join('penjab', 'penjab.kd_pj=reg_periksa.kd_pj')
-            ->where('no_rawat', $_POST['no_rawat'])
+            ->where('no_rawat', htmlspecialchars($selectedNoRawat, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'))
             ->oneArray();
         } else {
           $this->assign['reg_periksa'] = [
@@ -282,8 +368,8 @@ class Admin extends AdminModule
           ->where('no_rawat', $_POST['no_rawat'])
           ->oneArray();
         echo $this->draw('stts.daftar.html', [
-          'stts_daftar' => $rawat['stts_daftar'],
-          'stts_daftar_hidden' => $rawat['stts_daftar'],
+          'stts_daftar' => htmlspecialchars_array($rawat['stts_daftar']),
+          'stts_daftar_hidden' => htmlspecialchars_array($rawat['stts_daftar']),
           'bg_status' => ''
         ]);
       }
@@ -368,7 +454,7 @@ class Admin extends AdminModule
           }
         } catch (\Exception $e) {
           $this->db()->pdo()->rollBack();
-          if ($e->getCode() == '23000' || $e->getCode() == 1) { // 1 is for custom error above
+          if (($e->getCode() == '23000' || $e->getCode() == 1) && $retryCount < $maxRetries - 1) { // 1 is for custom error above
             $retryCount++;
             usleep(100000);
             continue;
@@ -546,7 +632,7 @@ class Admin extends AdminModule
             $success = true;
           } catch (\Exception $e) {
             $this->db()->pdo()->rollBack();
-            if ($e->getCode() == '23000') {
+            if ($e->getCode() == '23000' && $retryCount < $maxRetries - 1) {
               $retryCount++;
               usleep(100000);
               continue;
@@ -665,7 +751,7 @@ class Admin extends AdminModule
         }
         $resep[] = $row;
       }
-      echo $this->draw('rincian.html', ['rawat_jl_dr' => $rawat_jl_dr, 'rawat_jl_pr' => $rawat_jl_pr, 'rawat_jl_drpr' => $rawat_jl_drpr, 'jumlah_total' => $jumlah_total, 'jumlah_total_resep' => $jumlah_total_resep, 'resep' => htmlspecialchars_array($resep), 'no_rawat' => htmlspecialchars($_POST['no_rawat'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')]);
+      echo $this->draw('rincian.html', ['rawat_jl_dr' => htmlspecialchars_array($rawat_jl_dr), 'rawat_jl_pr' => htmlspecialchars_array($rawat_jl_pr), 'rawat_jl_drpr' => htmlspecialchars_array($rawat_jl_drpr), 'jumlah_total' => $jumlah_total, 'jumlah_total_resep' => $jumlah_total_resep, 'resep' => htmlspecialchars_array($resep), 'no_rawat' => htmlspecialchars($_POST['no_rawat'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')]);
       exit();
     }
 
@@ -718,7 +804,27 @@ class Admin extends AdminModule
         $result_ranap[] = $row;
       }
 
-      echo $this->draw('soap.html', ['pemeriksaan' => htmlspecialchars_array($result), 'pemeriksaan_ranap' => htmlspecialchars_array($result_ranap), 'diagnosa' => htmlspecialchars_array($diagnosa), 'prosedur' => htmlspecialchars_array($prosedur), 'admin_mode' => $this->settings->get('settings.admin_mode')]);
+      $mapping_snomeds = $this->db('mlite_mapping_snomed_icd')
+        ->where('no_rawat', $_POST['no_rawat'])
+        ->toArray();
+      $mapping_snomed = [];
+      foreach ($mapping_snomeds as $row_mapping_snomed) {
+        $penyakit = $this->db('penyakit')->where('kd_penyakit', $row_mapping_snomed['kd_penyakit'])->oneArray();
+        $row_mapping_snomed['nm_penyakit'] = $penyakit ? $penyakit['nm_penyakit'] : '';
+        $mapping_snomed[] = $row_mapping_snomed;
+      }
+
+      $mapping_snomeds_icd9 = $this->db('mlite_mapping_snomed_icd9')
+        ->where('no_rawat', $_POST['no_rawat'])
+        ->toArray();
+      $mapping_snomed_icd9 = [];
+      foreach ($mapping_snomeds_icd9 as $row_mapping_snomed_icd9) {
+        $tindakan = $this->db('icd9')->where('kode', $row_mapping_snomed_icd9['kd_tindakan'])->oneArray();
+        $row_mapping_snomed_icd9['nm_tindakan'] = $tindakan ? $tindakan['deskripsi_panjang'] : '';
+        $mapping_snomed_icd9[] = $row_mapping_snomed_icd9;
+      }
+
+      echo $this->draw('soap.html', ['pemeriksaan' => htmlspecialchars_array($result), 'pemeriksaan_ranap' => htmlspecialchars_array($result_ranap), 'diagnosa' => htmlspecialchars_array($diagnosa), 'prosedur' => htmlspecialchars_array($prosedur), 'mapping_snomed' => htmlspecialchars_array($mapping_snomed), 'mapping_snomed_icd9' => htmlspecialchars_array($mapping_snomed_icd9), 'admin_mode' => $this->settings->get('settings.admin_mode')]);
       exit();
     }
 
@@ -777,6 +883,19 @@ class Admin extends AdminModule
         ->like('databarang.nama_brng', '%'.htmlspecialchars($_POST['obat'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
         ->limit(10)
         ->toArray();
+      $terapkanBatch = trim((string)$this->settings->get('farmasi.terapkan_no_batch')) !== 'Tidak';
+      foreach ($obat as &$row) {
+        if ($terapkanBatch) {
+          $efo = \Systems\PharmacyBatches::getOldestPortion($this->db()->pdo(), $row['kode_brng'], $this->settings->get('farmasi.igd'));
+          if ($efo && trim((string)$efo['no_batch']) !== '' && $efo['no_batch'] !== '0') {
+            $row['no_batch_fefo'] = $efo['no_batch'];
+            $row['expire_fefo'] = $efo['expire'];
+            $row['stok_batch_fefo'] = $efo['stok'];
+            $row['h_beli_batch_fefo'] = $efo['h_beli'];
+          }
+        }
+      }
+      unset($row);
       echo $this->draw('obat.html', ['obat' => htmlspecialchars_array($obat)]);
       exit();
     }
@@ -821,7 +940,8 @@ class Admin extends AdminModule
           CURLOPT_RETURNTRANSFER => true,
           CURLOPT_ENCODING => '',
           CURLOPT_MAXREDIRS => 10,
-          CURLOPT_TIMEOUT => 0,
+          CURLOPT_TIMEOUT => 45,
+          CURLOPT_CONNECTTIMEOUT => 10,
           CURLOPT_FOLLOWLOCATION => true,
           CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
           CURLOPT_CUSTOMREQUEST => 'POST',
@@ -830,13 +950,14 @@ class Admin extends AdminModule
         ));
 
         $response = curl_exec($curl);
+        $curlError = curl_error($curl);
 
         curl_close($curl);
         $json = json_decode($response, true);
         if($json['status'] == 'Success') {
           echo '<br><img src="'.WEBAPPS_URL.'/berkasrawat/'.$json['msg'].'" width="150" />';
         } else {
-          echo 'Gagal menambahkan gambar';
+          echo 'Gagal menambahkan gambar' . ($curlError !== '' ? ' (Transport: ' . $curlError . ')' : '');
         }
 
       } else {
@@ -1020,25 +1141,72 @@ class Admin extends AdminModule
       exit();
     }
 
+    private function resolveDentalInputNoRawat($no_rkm_medis)
+    {
+      if (!empty($_POST['no_rawat'])) {
+        return $_POST['no_rawat'];
+      }
+      $v = $this->db('reg_periksa')
+        ->where('no_rkm_medis', $no_rkm_medis)
+        ->where('stts', '!=', 'Batal')
+        ->where('tgl_registrasi', '=', date('Y-m-d'))
+        ->desc('jam_reg')
+        ->limit(1)
+        ->oneArray();
+      return $v ? $v['no_rawat'] : '';
+    }
+
     public function postOdontogramSave()
     {
       $_POST['id_user']	= $this->core->getUserInfo('id');
       $_POST['tgl_input'] = date('Y-m-d');
+      $nr = $this->resolveDentalInputNoRawat($_POST['no_rkm_medis']);
+      if ($nr !== '') {
+        $_POST['no_rawat'] = $nr;
+      }
       $query = $this->db('mlite_odontogram')->save($_POST);
       exit();
     }
 
     public function postOdontogramDelete()
     {
-      $_POST['id_user']	= $this->core->getUserInfo('id');
+      $query = $this->db('mlite_odontogram')->where('no_rkm_medis', $_POST['no_rkm_medis']);
+
+      if(!empty($_POST['id'])) {
+        $query = $query->where('id', $_POST['id']);
+      } else {
+        $_POST['id_user']	= $this->core->getUserInfo('id');
+        if(!empty($_POST['pemeriksaan'])) {
+          $query = $query->where('pemeriksaan', $_POST['pemeriksaan']);
+        }
+        if(!empty($_POST['kondisi'])) {
+          $query = $query->where('kondisi', $_POST['kondisi']);
+        }
+        if(!empty($_POST['catatan'])) {
+          $query = $query->where('catatan', $_POST['catatan']);
+        }
+        if(!empty($_POST['tgl_input'])) {
+          $query = $query->where('tgl_input', $_POST['tgl_input']);
+        }
+        $query = $query->where('id_user', $_POST['id_user']);
+      }
+
+      $query->delete();
+      exit();
+    }
+
+    public function postOdontogramUpdateCatatan()
+    {
+      $data = ['catatan' => isset($_POST['catatan']) ? $_POST['catatan'] : ''];
+      if (!empty($_POST['kondisi_baru'])) {
+        $data['kondisi'] = $_POST['kondisi_baru'];
+      }
       $query = $this->db('mlite_odontogram')
       ->where('no_rkm_medis', $_POST['no_rkm_medis'])
       ->where('pemeriksaan', $_POST['pemeriksaan'])
       ->where('kondisi', $_POST['kondisi'])
-      ->where('catatan', $_POST['catatan'])
       ->where('tgl_input', $_POST['tgl_input'])
-      ->where('id_user', $_POST['id_user'])
-      ->delete();
+      ->save($data);
       exit();
     }
 
@@ -1093,15 +1261,46 @@ class Admin extends AdminModule
 
     public function postSaveICD10()
     {
+      $snomed_concept_id = trim((string) ($_POST['snomed_concept_id'] ?? ''));
+      $snomed_term = trim((string) ($_POST['snomed_term'] ?? ''));
+      $snomed_term = strip_tags($snomed_term);
+      $snomed_term = str_replace(["\r", "\n", "\t"], ' ', $snomed_term);
+      $snomed_term = preg_replace('/\s+/', ' ', $snomed_term);
+      $snomed_term = trim(mb_substr($snomed_term, 0, 255));
       $_POST['status_penyakit'] = 'Baru';
-      unset($_POST['nama']);
+      unset($_POST['nama'], $_POST['snomed_concept_id'], $_POST['snomed_term']);
       $this->db('diagnosa_pasien')->save($_POST);
+      if ($snomed_concept_id !== '' && $snomed_term !== '' && $this->isValidSnomedConceptId($snomed_concept_id)) {
+        $this->saveSnomedMappingICD(
+          $_POST['no_rawat'],
+          $_POST['kd_penyakit'],
+          $snomed_concept_id,
+          $snomed_term,
+          $_POST['status_penyakit']
+        );
+      }
       exit();
     }  
 
     public function postHapusICD10()
     {
+      $diagnosa = $this->db('diagnosa_pasien')
+        ->where('no_rawat', $_POST['no_rawat'])
+        ->where('prioritas', $_POST['prioritas'])
+        ->oneArray();
       $this->db('diagnosa_pasien')->where('no_rawat', $_POST['no_rawat'])->where('prioritas', $_POST['prioritas'])->delete();
+      if ($diagnosa) {
+        $masih_ada_diagnosa = $this->db('diagnosa_pasien')
+          ->where('no_rawat', $_POST['no_rawat'])
+          ->where('kd_penyakit', $diagnosa['kd_penyakit'])
+          ->oneArray();
+        if (!$masih_ada_diagnosa) {
+          $this->db('mlite_mapping_snomed_icd')
+            ->where('no_rawat', $_POST['no_rawat'])
+            ->where('kd_penyakit', $diagnosa['kd_penyakit'])
+            ->delete();
+        }
+      }
       exit();
     }
   
@@ -1129,8 +1328,24 @@ class Admin extends AdminModule
 
     public function postSaveICD9()
     {
-      unset($_POST['nama']);
+      $no_rawat = trim((string) ($_POST['no_rawat'] ?? ''));
+      $kd_tindakan = trim((string) ($_POST['kode'] ?? ''));
+      $snomed_concept_id = trim((string) ($_POST['snomed_concept_id'] ?? ''));
+      $snomed_term = trim((string) ($_POST['snomed_term'] ?? ''));
+      $snomed_term = strip_tags($snomed_term);
+      $snomed_term = str_replace(["\r", "\n", "\t"], ' ', $snomed_term);
+      $snomed_term = preg_replace('/\s+/', ' ', $snomed_term);
+      $snomed_term = trim(mb_substr($snomed_term, 0, 255));
+      unset($_POST['nama'], $_POST['snomed_concept_id'], $_POST['snomed_term']);
       $this->db('prosedur_pasien')->save($_POST);
+      if ($snomed_concept_id !== '' && $snomed_term !== '' && $this->isValidSnomedConceptId($snomed_concept_id)) {
+        $this->saveSnomedMappingICD9(
+          $no_rawat,
+          $kd_tindakan,
+          $snomed_concept_id,
+          $snomed_term
+        );
+      }
       exit();
     }
 
@@ -1162,6 +1377,180 @@ class Admin extends AdminModule
   
     }
 
+    public function postSaveMappingSnomedIcd()
+    {
+      $no_rawat = trim((string) ($_POST['no_rawat'] ?? ''));
+      $kd_penyakit = trim((string) ($_POST['kd_penyakit'] ?? ''));
+      $snomed_concept_id = trim((string) ($_POST['snomed_concept_id'] ?? ''));
+      $snomed_term = trim((string) ($_POST['snomed_term'] ?? ''));
+      $status_penyakit = trim((string) ($_POST['status_penyakit'] ?? 'Baru'));
+
+      $isPayloadEmpty = ($no_rawat === '' || $kd_penyakit === '' || $snomed_concept_id === '' || $snomed_term === '');
+      if ($isPayloadEmpty) {
+        echo '0';
+        exit();
+      }
+
+      if (!$this->isValidSnomedConceptId($snomed_concept_id)) {
+        echo '0';
+        exit();
+      }
+
+      if (!$this->db('diagnosa_pasien')->where('no_rawat', $no_rawat)->where('kd_penyakit', $kd_penyakit)->oneArray()) {
+        echo '0';
+        exit();
+      }
+
+      $this->saveSnomedMappingICD($no_rawat, $kd_penyakit, $snomed_concept_id, $snomed_term, $status_penyakit);
+      echo '1';
+      exit();
+    }
+
+    public function postHapusMappingSnomedIcd()
+    {
+      $id = (int) ($_POST['id'] ?? 0);
+      $no_rawat = trim((string) ($_POST['no_rawat'] ?? ''));
+
+      if ($id > 0 && $no_rawat !== '') {
+        $this->db('mlite_mapping_snomed_icd')
+          ->where('id', $id)
+          ->where('no_rawat', $no_rawat)
+          ->delete();
+      }
+
+      exit();
+    }
+
+    public function postSaveMappingSnomedIcd9()
+    {
+      $no_rawat = trim((string) ($_POST['no_rawat'] ?? ''));
+      $kd_tindakan = trim((string) ($_POST['kd_tindakan'] ?? ''));
+      $snomed_concept_id = trim((string) ($_POST['snomed_concept_id'] ?? ''));
+      $snomed_term = trim((string) ($_POST['snomed_term'] ?? ''));
+
+      $isPayloadEmpty = ($no_rawat === '' || $kd_tindakan === '' || $snomed_concept_id === '' || $snomed_term === '');
+      if ($isPayloadEmpty) {
+        echo '0';
+        exit();
+      }
+
+      if (!$this->isValidSnomedConceptId($snomed_concept_id)) {
+        echo '0';
+        exit();
+      }
+
+      $icd9_exists = (bool) $this->db('icd9')->where('kode', $kd_tindakan)->oneArray();
+      if (!$icd9_exists) {
+        echo '0';
+        exit();
+      }
+
+      $this->saveSnomedMappingICD9($no_rawat, $kd_tindakan, $snomed_concept_id, $snomed_term);
+      echo '1';
+      exit();
+    }
+
+    public function postHapusMappingSnomedIcd9()
+    {
+      $id = (int) ($_POST['id'] ?? 0);
+      $no_rawat = trim((string) ($_POST['no_rawat'] ?? ''));
+
+      if ($id > 0 && $no_rawat !== '') {
+        $this->db('mlite_mapping_snomed_icd9')
+          ->where('id', $id)
+          ->where('no_rawat', $no_rawat)
+          ->delete();
+      }
+
+      exit();
+    }
+
+    private function saveSnomedMappingICD($no_rawat, $kd_penyakit, $snomed_concept_id, $snomed_term, $status_penyakit = 'Baru')
+    {
+      $status_penyakit = in_array($status_penyakit, ['Baru', 'Lama'], true) ? $status_penyakit : 'Baru';
+      $data_mapping = [
+        'no_rawat' => $no_rawat,
+        'kd_penyakit' => $kd_penyakit,
+        'snomed_concept_id' => $snomed_concept_id,
+        'snomed_term' => $snomed_term,
+        'status_penyakit' => $status_penyakit
+      ];
+
+      $mapping_tersimpan = $this->db('mlite_mapping_snomed_icd')
+        ->where('no_rawat', $no_rawat)
+        ->where('kd_penyakit', $kd_penyakit)
+        ->where('snomed_concept_id', $snomed_concept_id)
+        ->oneArray();
+
+      if ($mapping_tersimpan) {
+        $this->db('mlite_mapping_snomed_icd')->where('id', $mapping_tersimpan['id'])->save($data_mapping);
+      } else {
+        $this->db('mlite_mapping_snomed_icd')->save($data_mapping);
+      }
+    }
+
+    private function saveSnomedMappingICD9($no_rawat, $kd_tindakan, $snomed_concept_id, $snomed_term)
+    {
+      $snomed_term = strip_tags((string) $snomed_term);
+      $snomed_term = str_replace(["\r", "\n", "\t"], ' ', $snomed_term);
+      $snomed_term = preg_replace('/\s+/', ' ', $snomed_term);
+      $snomed_term = trim(mb_substr($snomed_term, 0, 255));
+      $data_mapping = [
+        'no_rawat' => $no_rawat,
+        'kd_tindakan' => $kd_tindakan,
+        'snomed_concept_id' => $snomed_concept_id,
+        'snomed_term' => $snomed_term
+      ];
+
+      $mapping_tersimpan = $this->db('mlite_mapping_snomed_icd9')
+        ->where('no_rawat', $no_rawat)
+        ->where('kd_tindakan', $kd_tindakan)
+        ->where('snomed_concept_id', $snomed_concept_id)
+        ->oneArray();
+
+      if ($mapping_tersimpan) {
+        $this->db('mlite_mapping_snomed_icd9')->where('id', $mapping_tersimpan['id'])->save($data_mapping);
+      } else {
+        $this->db('mlite_mapping_snomed_icd9')->save($data_mapping);
+      }
+    }
+
+    private function isValidSnomedConceptId($concept_id)
+    {
+      return preg_match('/^[1-9][0-9]{5,17}$/', (string) $concept_id) === 1;
+    }
+
+    public function getAjax()
+    {
+      header('Content-type: application/json');
+      $show = isset($_GET['show']) ? $_GET['show'] : '';
+      switch($show){
+        default:
+          break;
+        case "snomed":
+          $phrase = '';
+          if(isset($_GET['s']))
+            $phrase = $_GET['s'];
+
+          $rows = $this->db('mlite_snomed')
+            ->like('kode', '%'.$phrase.'%')
+            ->orLike('istilah', '%'.$phrase.'%')
+            ->limit(30)
+            ->toArray();
+          $array = [];
+          foreach ($rows as $row) {
+            $array[] = array(
+              'kode' => $row['kode'],
+              'istilah' => $row['istilah'],
+              'text' => $row['kode'] . ' - ' . $row['istilah']
+            );
+          }
+          echo json_encode(htmlspecialchars_array($array), true);
+          break;
+      }
+      exit();
+    }
+
     public function getDisplayICD()
     {
       $no_rawat = $_GET['no_rawat'];
@@ -1186,8 +1575,28 @@ class Admin extends AdminModule
         $row_diagnosa['nama'] = $icd10['nm_penyakit'];
         $diagnosa[] = $row_diagnosa;
       }
-  
-      echo $this->draw('display.icd.html', ['diagnosa' => htmlspecialchars_array($diagnosa), 'prosedur' => htmlspecialchars_array($prosedur)]);
+
+      $mapping_snomeds = $this->db('mlite_mapping_snomed_icd')
+        ->where('no_rawat', $no_rawat)
+        ->toArray();
+      $mapping_snomed = [];
+      foreach ($mapping_snomeds as $row_mapping_snomed) {
+        $penyakit = $this->db('penyakit')->where('kd_penyakit', $row_mapping_snomed['kd_penyakit'])->oneArray();
+        $row_mapping_snomed['nm_penyakit'] = $penyakit ? $penyakit['nm_penyakit'] : '';
+        $mapping_snomed[] = $row_mapping_snomed;
+      }
+
+      $mapping_snomeds_icd9 = $this->db('mlite_mapping_snomed_icd9')
+        ->where('no_rawat', $no_rawat)
+        ->toArray();
+      $mapping_snomed_icd9 = [];
+      foreach ($mapping_snomeds_icd9 as $row_mapping_snomed_icd9) {
+        $tindakan = $this->db('icd9')->where('kode', $row_mapping_snomed_icd9['kd_tindakan'])->oneArray();
+        $row_mapping_snomed_icd9['nm_tindakan'] = $tindakan ? $tindakan['deskripsi_panjang'] : '';
+        $mapping_snomed_icd9[] = $row_mapping_snomed_icd9;
+      }
+
+      echo $this->draw('display.icd.html', ['diagnosa' => htmlspecialchars_array($diagnosa), 'prosedur' => htmlspecialchars_array($prosedur), 'mapping_snomed' => htmlspecialchars_array($mapping_snomed), 'mapping_snomed_icd9' => htmlspecialchars_array($mapping_snomed_icd9)]);
       exit();
     }
 
@@ -1402,7 +1811,7 @@ class Admin extends AdminModule
       $cetak = $this->db('mlite_temporary')->toArray();
 
       $html = $this->draw('cetak.igd.html', [
-        'cetak' => $cetak
+        'cetak' => htmlspecialchars_array($cetak)
       ]);
 
       $mpdf = new \Mpdf\Mpdf([
@@ -1446,6 +1855,7 @@ class Admin extends AdminModule
       $this->tpl->set('settings', $this->tpl->noParse_array(htmlspecialchars_array($settings)));
       $pasien = $this->db('pasien')->where('no_rkm_medis', $no_rkm_medis)->oneArray();
       echo $this->draw('persetujuan.umum.html', ['pasien' => htmlspecialchars_array($pasien)]);
+      echo \Systems\Lib\Event::render('igd.persetujuan_umum_link', [$no_rkm_medis]);
       exit();
     }
     

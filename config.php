@@ -47,7 +47,12 @@ if (DBDRIVER == 'sqlite') {
     $db_host = '';
     $db_user = '';
     $db_pass = '';
-    $db_name = BASE_DIR . '/systems/data/mlite.sdb';
+    // Nama file SQLite bisa diatur lewat SQLITEDATABASE di .env
+    // (mis. systems/data/dev_mlite.sdb); default tetap mlite.sdb.
+    $db_name = env('SQLITEDATABASE') ?: 'systems/data/mlite.sdb';
+    if (!str_starts_with($db_name, '/')) {
+        $db_name = BASE_DIR . '/' . $db_name;
+    }
     $db_port = '';
 } else {
     $db_host = env('MYSQLHOST') ?: 'localhost';
@@ -68,7 +73,7 @@ define('WEBAPPS_URL', env('APPURL') ?: 'http://localhost:8000/uploads'); // Sesu
 define('WEBAPPS_PATH', BASE_DIR . '/uploads');
 
 // Multi APP
-define('MULTI_APP', env('MULTIAPP') ?: 'false');
+define('MULTI_APP', in_array(strtolower(trim((string) env('MULTIAPP'))), ['1', 'true', 'on', 'yes'], true));
 define('MULTI_APP_REDIRECT', env('MULTIAPP_REDIRECT') ?: '');
 
 // Admin cat name
@@ -76,6 +81,15 @@ define('ADMIN', 'admin');
 
 // Themes path
 define('THEMES', BASE_DIR . '/themes');
+
+// Folder layout admin (bukan skin Bootstrap settings.theme_admin).
+// Diatur lewat ADMIN_THEME_DIR di .env; fallback ke "admin" bila kosong
+// atau foldernya tidak tersedia agar admin tidak pernah gagal tampil.
+$adminThemeDir = basename(trim((string) (env('ADMIN_THEME_DIR') ?: 'admin')));
+if ($adminThemeDir === '' || $adminThemeDir === '.' || !is_dir(THEMES . '/' . $adminThemeDir)) {
+    $adminThemeDir = 'admin';
+}
+define('ADMIN_THEME_DIR', $adminThemeDir);
 
 // Modules path
 define('MODULES', BASE_DIR . '/plugins');
@@ -101,9 +115,17 @@ define('BASIC_MODULES', json_encode([
     10 => 'wagateway'
 ]));
 
-// Developer mode
-define('DEV_MODE', env('DEVMODE') ?: 'true');
+// Developer mode, mendukung `DEV_MODE` dan key lama `DEVMODE` di .env
+define('DEV_MODE', filter_var(env('DEV_MODE', env('DEVMODE', true)), FILTER_VALIDATE_BOOLEAN));
 
 define('JWT_SECRET', 'mlite_secret_key_change_me');
+
+// Public key Ed25519 (base64) untuk memverifikasi token lisensi MLITE1.
+// Kosongkan bila instalasi masih memakai kode validasi lama.
+define('LICENSE_PUBLIC_KEY', env('LICENSE_PUBLIC_KEY') ?: '');
+
+// Hanya untuk server lisensi (plugins/licenserver). Jangan diisi di
+// instalasi pelanggan: kunci privat yang bocor bisa menerbitkan lisensi palsu.
+define('LICENSE_PRIVATE_KEY', env('LICENSE_PRIVATE_KEY') ?: BASE_DIR . '/tmp/license-keys/private.key');
 
 ?>

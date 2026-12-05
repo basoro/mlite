@@ -43,39 +43,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 unlink($outputFile);
             }
 
-            $pdo = new PDO("sqlite:$outputFile");
-            $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-            @chmod($outputFile, 0666);
+            require_once $baseDir . '/systems/lib/SqliteImporter.php';
 
-            $pdo->exec("PRAGMA synchronous = OFF");
-            $pdo->exec("PRAGMA journal_mode = MEMORY");
-            $pdo->exec("PRAGMA strict = OFF");
-
-            $sqlContent = file_get_contents($inputFile);
-
-            $sqlContent = preg_replace('/^--.*$/m', '', $sqlContent);
-            $sqlContent = preg_replace('/^\/\*.*\*\/$/m', '', $sqlContent);
-            $sqlContent = preg_replace('/^SET .*$/m', '', $sqlContent);
-
-            $statements = preg_split('/;\s*\n/', $sqlContent);
-
-            foreach ($statements as $statement) {
-                $statement = trim($statement);
-                if (empty($statement))
-                    continue;
-
-                if (stripos($statement, 'CREATE TABLE') === 0) {
-                    processCreateTable($pdo, $statement);
-                } elseif (stripos($statement, 'INSERT INTO') === 0) {
-                    processInsert($pdo, $statement);
-                }
-            }
+            $importer = new \Systems\Lib\SqliteImporter();
+            $result = $importer->import($inputFile, $outputFile);
 
             // Create .env
             $envData = "DBDRIVER=sqlite\n";
             file_put_contents($envFile, $envData);
 
-            $success = "SQLite Database successfully generated!";
+            $success = "SQLite Database successfully generated! ({$result['tables']} tabel, {$result['rows']} data awal)";
             // header('Location: /');
             // exit;
 
@@ -119,6 +96,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Turn off foreign key checks for import
             $pdo->exec("SET foreign_key_checks = 0;");
 
+            // Tabel formulir RME punya ratusan kolom TEXT sehingga MySQL 5.7 dengan
+            // innodb_strict_mode aktif menolak CREATE TABLE (Row size too large).
+            // Mode longgar dipakai saat impor, sama seperti database pengembangan.
+            try {
+                $pdo->exec("SET SESSION innodb_strict_mode = 0");
+            } catch (Exception $e) {
+                // MariaDB / server tanpa variabel ini: abaikan.
+            }
+
             // Clean up to basic statements
             $sqlContent = preg_replace('/^--.*$/m', '', $sqlContent);
             $sqlContent = preg_replace('/^\/\*.*\*\/$/m', '', $sqlContent);
@@ -150,135 +136,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (Exception $e) {
             $error = $e->getMessage();
         }
-    }
-}
-
-// Helper Functions for SQLite parsing 
-function processCreateTable($pdo, $sql)
-{
-    if (!preg_match('/CREATE TABLE `?(\w+)`?/i', $sql, $matches))
-        return;
-    $tableName = $matches[1];
-
-    if (!preg_match('/\((.*)\)[^\)]*$/s', $sql, $matches))
-        return;
-    $body = $matches[1];
-
-    $pkColumn = null;
-    if (preg_match('/PRIMARY KEY\s*\(`?([^`\)]+)`?\)/', $body, $matches)) {
-        $pkColumn = $matches[1];
-        if (strpos($pkColumn, ',') !== false) {
-            $pkColumn = null;
-        }
-    }
-
-    $lines = explode("\n", $body);
-    $columnDefs = [];
-    $constraints = [];
-    $indexes = [];
-
-    foreach ($lines as $line) {
-        $line = trim($line);
-        if ($line === '' || $line === ')')
-            continue;
-        if (substr($line, -1) === ',')
-            $line = substr($line, 0, -1);
-
-        if (preg_match('/^(?:UNIQUE )?KEY `?(\w+)`?\s*\((.*)\)/i', $line, $m)) {
-            $isUnique = (stripos($line, 'UNIQUE') === 0);
-            $indexName = $m[1];
-            $cols = str_replace('`', '', $m[2]);
-            $cols = preg_replace('/\(\d+\)/', '', $cols);
-            $indexes[] = "CREATE " . ($isUnique ? "UNIQUE " : "") . "INDEX IF NOT EXISTS `idx_{$tableName}_{$indexName}` ON `$tableName` ($cols)";
-            continue;
-        }
-
-        if (stripos($line, 'PRIMARY KEY') === 0) {
-            if (!$pkColumn) {
-                $line = preg_replace('/\s+USING\s+\w+/i', '', $line);
-                $constraints[] = $line;
-            }
-            continue;
-        }
-
-        if (stripos($line, 'CONSTRAINT') === 0) {
-            $line = preg_replace('/CONSTRAINT `\w+`/', '', $line);
-            $line = preg_replace('/ON UPDATE CURRENT_TIMESTAMP/i', '', $line);
-            $constraints[] = $line;
-            continue;
-        }
-
-        if (preg_match('/^`?(\w+)`?\s+(.*)$/', $line, $m)) {
-            $colName = $m[1];
-            $def = $m[2];
-
-            $def = preg_replace('/int\(\d+\)/i', 'INTEGER', $def);
-            $def = preg_replace('/tinyint\(\d+\)/i', 'INTEGER', $def);
-            $def = preg_replace('/smallint\(\d+\)/i', 'INTEGER', $def);
-            $def = preg_replace('/bigint\(\d+\)/i', 'INTEGER', $def);
-            $def = preg_replace('/double(\(.*\))?/i', 'REAL', $def);
-            $def = preg_replace('/float(\(.*\))?/i', 'REAL', $def);
-            $def = preg_replace('/decimal(\(.*\))?/i', 'REAL', $def);
-            $def = preg_replace('/varchar\(\d+\)/i', 'TEXT', $def);
-            $def = preg_replace('/char\(\d+\)/i', 'TEXT', $def);
-            $def = preg_replace('/text/i', 'TEXT', $def);
-            $def = preg_replace('/longtext/i', 'TEXT', $def);
-            $def = preg_replace('/mediumtext/i', 'TEXT', $def);
-            $def = preg_replace('/enum\(.*\)/i', 'TEXT', $def);
-            $def = preg_replace('/set\(.*\)/i', 'TEXT', $def);
-            $def = preg_replace('/date/i', 'TEXT', $def);
-            $def = preg_replace('/datetime/i', 'TEXT', $def);
-            $def = preg_replace('/time/i', 'TEXT', $def);
-            $def = preg_replace('/timestamp/i', 'TEXT', $def);
-            $def = preg_replace('/blob/i', 'BLOB', $def);
-            $def = preg_replace('/longblob/i', 'BLOB', $def);
-
-            if (stripos($def, 'AUTO_INCREMENT') !== false) {
-                $def = str_ireplace('AUTO_INCREMENT', '', $def);
-                if ($colName === $pkColumn) {
-                    $def = preg_replace('/(int|integer)\s+(not\s+null)?/i', 'INTEGER PRIMARY KEY AUTOINCREMENT', $def);
-                }
-            }
-
-            $def = str_ireplace('UNSIGNED', '', $def);
-            $def = str_ireplace('ZEROFILL', '', $def);
-            $def = preg_replace('/ON\s+UPDATE\s+CURRENT_TIMESTAMP/i', '', $def);
-            $def = str_ireplace('CURRENT_TIMESTAMP', 'CURRENT_TIMESTAMP', $def);
-
-            if ($colName === $pkColumn && stripos($def, 'PRIMARY KEY') === false) {
-                $def .= ' PRIMARY KEY';
-            }
-
-            $columnDefs[] = "`$colName` $def";
-        }
-    }
-
-    $createSql = "CREATE TABLE `$tableName` (\n" . implode(",\n", array_merge($columnDefs, $constraints)) . "\n)";
-
-    try {
-        $pdo->exec($createSql);
-    } catch (PDOException $e) {
-    }
-
-    foreach ($indexes as $idxSql) {
-        try {
-            $pdo->exec($idxSql);
-        } catch (PDOException $e) {
-        }
-    }
-}
-
-function processInsert($pdo, $sql)
-{
-    $sql = str_replace('\\"', '##DQ##', $sql);
-    $sql = str_replace("'", "''", $sql);
-    $sql = str_replace('"', "'", $sql);
-    $sql = str_replace('##DQ##', '"', $sql);
-    $sql = str_replace('\\\\', '\\', $sql);
-
-    try {
-        $pdo->exec($sql);
-    } catch (PDOException $e) {
     }
 }
 

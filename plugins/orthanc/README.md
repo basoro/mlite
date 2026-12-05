@@ -1,8 +1,8 @@
-# Plugin Orthanc
+### Plugin Orthanc
 
 Dokumentasi singkat penggunaan modul **Orthanc** di mLITE.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Orthanc**.
@@ -10,7 +10,7 @@ Dokumentasi singkat penggunaan modul **Orthanc** di mLITE.
   - Settings
   - Studies
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Studies**
    - Lihat daftar studi DICOM yang tersimpan di server Orthanc.
@@ -30,7 +30,7 @@ Dokumentasi singkat penggunaan modul **Orthanc** di mLITE.
    - Radiolog dapat mengisi hasil pembacaan gambar melalui form hasil baca.
    - Hasil disimpan ke tabel `hasil_radiologi` untuk diakses dari modul klinis.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Settings**
    - Buka submenu **Settings** lalu isi konfigurasi koneksi Orthanc:
@@ -39,17 +39,11 @@ Dokumentasi singkat penggunaan modul **Orthanc** di mLITE.
      - **Password**: kata sandi Orthanc
    - Simpan pengaturan. Koneksi akan digunakan saat mengambil data PACS pasien.
 
-2. **Konfigurasi AI API (Opsional)**
-   - Isi **AI API Key** dan **AI API URL** untuk mengaktifkan fitur analisis AI pada gambar radiologi.
-   - Gunakan tombol **Test OpenAI** untuk memverifikasi bahwa API key dan URL valid sebelum menyimpan.
-   - AI API URL harus menggunakan protokol HTTPS dan domain publik (tidak boleh IP lokal).
-
-3. **Keamanan URL**
+2. **Keamanan URL**
    - Plugin memvalidasi semua URL yang digunakan untuk mengambil gambar dari Orthanc.
    - Hanya URL yang hostnya sesuai dengan server Orthanc yang dikonfigurasi yang diizinkan.
-   - AI API URL harus berupa HTTPS dengan host publik.
 
-## Catatan
+#### Catatan
 
 - Server Orthanc harus dapat diakses dari server mLITE. Pastikan firewall dan jaringan sudah dikonfigurasi dengan benar.
 - Gambar yang disimpan ke SIMRS disimpan di direktori `webapps/radiologi/pages/upload/`.

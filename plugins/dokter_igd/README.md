@@ -1,15 +1,15 @@
-# Plugin Dokter IGD
+### Plugin Dokter IGD
 
 Modul antarmuka dokter untuk pengelolaan rekam medis pasien di unit IGD (Instalasi Gawat Darurat).
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Dokter IGD**.
 - Pilih submenu sesuai kebutuhan:
   - Kelola
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Dokter/perawat IGD menggunakan modul ini untuk mencatat seluruh proses pemeriksaan dan tindakan:
 
@@ -60,7 +60,7 @@ Dokter/perawat IGD menggunakan modul ini untuk mencatat seluruh proses pemeriksa
     - Gunakan fitur **AI SNOMED mapping** untuk membantu pencarian kode ICD dari istilah klinis.
     - Hapus kode diagnosis yang tidak sesuai.
 
-## Panduan Admin
+#### Panduan Admin
 
 Admin memastikan konfigurasi dasar modul Dokter IGD berjalan benar:
 
@@ -77,7 +77,7 @@ Admin memastikan konfigurasi dasar modul Dokter IGD berjalan benar:
 4. **Hak Akses Pengguna**
    - Berikan akses modul Dokter IGD kepada akun dokter/perawat IGD yang berwenang.
 
-## Catatan
+#### Catatan
 
 - Modul ini khusus menampilkan pasien yang terdaftar di poliklinik IGD sesuai kode yang dikonfigurasi di pengaturan sistem.
 - Data SOAP, rincian tindakan, obat, laboratorium, dan radiologi terintegrasi langsung dengan modul billing/keuangan.

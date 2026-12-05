@@ -1,8 +1,8 @@
-# Plugin Master Data
+### Plugin Master Data
 
 Data master awal mLITE yang menyediakan pengelolaan seluruh referensi data pokok sistem, mulai dari SDM (dokter, petugas, spesialis), infrastruktur (poliklinik, bangsal, kamar, ruang OK), farmasi dan barang, hingga data wilayah, penyakit, dan kepegawaian.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **Master Data**.
@@ -53,7 +53,7 @@ Data master awal mLITE yang menyediakan pengelolaan seluruh referensi data pokok
   - Metode Racik
   - Ruang OK
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 Pengguna biasa umumnya hanya membaca data master sebagai referensi. Operasi tambah/ubah/hapus dilakukan oleh admin.
 
@@ -64,7 +64,7 @@ Pengguna biasa umumnya hanya membaca data master sebagai referensi. Operasi tamb
 2. **Melihat Detail**
    - Klik baris data untuk melihat detail lengkap entri master.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **SDM dan Layanan**
    - **Dokter**: tambah/ubah/hapus data dokter (kode, nama, spesialis, status aktif).
@@ -118,7 +118,7 @@ Pengguna biasa umumnya hanya membaca data master sebagai referensi. Operasi tamb
    - **Status WP**: kelola status wajib pajak pegawai.
    - **Bank**: kelola daftar bank untuk data rekening pegawai.
 
-## Catatan
+#### Catatan
 
 - Perubahan pada data master (terutama Dokter, Poliklinik, Penjab, Data Barang, ICD 10) berdampak langsung pada modul lain yang mereferensikan data tersebut; lakukan perubahan dengan hati-hati.
 - Plugin ini juga menyediakan endpoint API (`apiList`) yang memungkinkan akses data master melalui REST API menggunakan autentikasi API key.

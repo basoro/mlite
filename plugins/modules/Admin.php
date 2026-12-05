@@ -3,6 +3,7 @@
 namespace Plugins\Modules;
 
 use Systems\AdminModule;
+use Systems\Lib\License;
 
 class Admin extends AdminModule
 {
@@ -46,6 +47,16 @@ class Admin extends AdminModule
     {
         if (isset($_FILES['zip_module']['tmp_name']) && !FILE_LOCK) {
             $backURL = url([ADMIN, 'modules', 'upload']);
+            $cekUpload = validateUploadedFile(
+                $_FILES['zip_module'],
+                ['zip'],
+                ['application/zip', 'application/x-zip-compressed', 'multipart/x-zip'],
+                50 * 1024 * 1024 // maks 50MB per paket modul
+            );
+            if (isset($cekUpload['error'])) {
+                $this->notify('failure', $cekUpload['error']);
+                redirect($backURL);
+            }
             $file = $_FILES['zip_module']['tmp_name'];
 
             // Verify ZIP and check for malicious files
@@ -118,14 +129,23 @@ class Admin extends AdminModule
         if ((file_exists($files['info']) && file_exists($files['admin'])) || (file_exists($files['info']) && file_exists($files['site']))) {
             $core = $this->core;
             $info = include($files['info']);
-            if (!$this->checkCompatibility(isset_or($info['compatibility']))) {
+            if (!empty($info['requires']) && !License::can($dir)) {
+                $this->notify('failure', 'Tidak dapat mengaktifkan modul %s karena belum termasuk dalam lisensi Anda.', $dir);
+            } elseif (!$this->checkCompatibility(isset_or($info['compatibility']))) {
                 $this->notify('failure', 'Tidak dapat memasang modul %s karena sudah lawas. Silahkan update modul dan coba lagi.', $dir);
             } elseif ($this->db('mlite_modules')->save(['dir' => $dir, 'sequence' => $this->db('mlite_modules')->count()])) {
-                if (isset($info['install'])) {
-                    $info['install']();
-                }
+                try {
+                    if (isset($info['install'])) {
+                        $info['install']();
+                    }
 
-                $this->notify('success', 'Modul %s berhasil diaktifkan.', $dir);
+                    $this->notify('success', 'Modul %s berhasil diaktifkan.', $dir);
+                } catch (\Throwable $e) {
+                    // Gagal install: hapus kembali baris modul agar status tidak setengah terpasang
+                    // dan admin bisa mencoba mengaktifkan lagi setelah masalah diperbaiki.
+                    $this->db('mlite_modules')->where('dir', $dir)->delete();
+                    $this->notify('failure', 'Gagal memasang modul %s: %s', $dir, $e->getMessage());
+                }
             } else {
                 $this->notify('failure', 'Tidak dapat mengaktifkan modul %s.', $dir);
             }

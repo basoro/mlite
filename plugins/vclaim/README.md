@@ -1,8 +1,8 @@
-# Plugin VClaim Request
+### Plugin VClaim Request
 
 Dokumentasi singkat penggunaan modul **VClaim Request** di mLITE untuk bridging API VClaim BPJS Kesehatan, pengelolaan SEP, rujukan, PRB, dan monitoring klaim.
 
-## Akses Modul
+#### Akses Modul
 
 - Masuk ke panel admin mLITE.
 - Buka menu **VClaim Request**.
@@ -19,7 +19,7 @@ Dokumentasi singkat penggunaan modul **VClaim Request** di mLITE untuk bridging 
   - Mapping Poli
   - Mapping Dokter
 
-## Panduan Pengguna (Petugas)
+#### Panduan Pengguna (Petugas)
 
 1. **Peserta**
    - Cari data peserta BPJS berdasarkan nomor kartu atau NIK.
@@ -55,7 +55,7 @@ Dokumentasi singkat penggunaan modul **VClaim Request** di mLITE untuk bridging 
 8. **Referensi**
    - Akses data referensi API VClaim: daftar diagnosa ICD-10, prosedur, faskes, dokter DPJP, spesialistik, ruang rawat, cara keluar, dan pasca pulang.
 
-## Panduan Admin
+#### Panduan Admin
 
 1. **Konfigurasi API BPJS VClaim**
    - Pastikan kredensial API VClaim sudah diisi pada **Pengaturan** sistem mLITE:
@@ -73,7 +73,7 @@ Dokumentasi singkat penggunaan modul **VClaim Request** di mLITE untuk bridging 
    - Buka submenu **Mapping Dokter** untuk memetakan kode dokter internal ke kode dokter DPJP BPJS.
    - Pastikan semua dokter yang melayani pasien BPJS sudah di-mapping.
 
-## Catatan
+#### Catatan
 
 - Seluruh fungsi di modul ini memerlukan koneksi internet aktif ke server API BPJS VClaim.
 - SEP yang sudah dikirim ke BPJS tidak dapat dihapus sembarangan; koordinasikan dengan petugas BPJS sebelum membatalkan SEP.

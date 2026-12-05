@@ -1,0 +1,2 @@
+*.bat text eol=crlf
+windows/php.ini text eol=crlf

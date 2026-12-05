@@ -1,0 +1,121 @@
+<div class="row">
+    <div class="col-md-12">
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <h3 class="panel-title">Toko Modul &amp; Tema
+                    <span class="label label-default pull-right">{?=isset_or($total)?} item</span>
+                </h3>
+            </div>
+            <div class="panel-body">
+                {if: $error != ''}
+                <div class="alert alert-warning">{?=isset_or($error)?}</div>
+                {/if}
+
+                {if: $signature_ok}
+                <p class="text-muted">
+                    Katalog diperbarui {?=isset_or($fetched_at)?}.
+                </p>
+                {else}
+                <div class="alert alert-danger">
+                    Katalog belum bisa diperbarui. Yang tampil di bawah adalah
+                    data terakhir yang berhasil dimuat. Coba lagi saat koneksi ke
+                    server lisensi tersedia.
+                </div>
+                {/if}
+
+                {if: $license_ok}
+                <p>
+                    <span class="label label-success">Lisensi aktif</span>
+                    <code>{?=isset_or($license_id)?}</code>
+                    sampai {?=isset_or($license_exp)?}.
+                    Modul: {?=isset_or($license_modules)?}
+                </p>
+                {else}
+                <p>
+                    <span class="label label-danger">Lisensi belum aktif</span>
+                    Modul dan tema belum bisa dipasang. Isi token lisensi di
+                    <a href="{?=isset_or($url_general)?}">Pengaturan &rarr; Umum &rarr; Status Aplikasi</a>.
+                </p>
+                {/if}
+
+                <form method="post" action="{?=isset_or($url_refresh)?}" style="margin-bottom:15px;">
+                    <button type="submit" class="btn btn-primary btn-sm">Muat ulang katalog</button>
+                </form>
+
+                <div class="table-responsive">
+                    <table class="table table-striped table-bordered">
+                        <thead>
+                            <tr>
+                                <th>Modul</th>
+                                <th>Tipe</th>
+                                <th>Terpasang</th>
+                                <th>Terbaru</th>
+                                <th>Status</th>
+                                <th>Harga</th>
+                                <th>Lisensi</th>
+                                <th>Ukuran</th>
+                                <th>Min. versi</th>
+                                <th>Butuh modul</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {loop: $modules}
+                            <tr>
+                                <td>
+                                    <strong>{?=isset_or($value.name)?}</strong><br>
+                                    <code>{?=isset_or($value.slug)?}</code>
+                                </td>
+                                <td><span class="label label-{if: $value.type == 'Tema'}info{else}default{/if}">{?=isset_or($value.type)?}</span></td>
+                                <td>{?=isset_or($value.installed)?}</td>
+                                <td>{?=isset_or($value.latest)?}</td>
+                                <td><span class="label label-{?=isset_or($value.status_class)?}">{?=isset_or($value.status)?}</span></td>
+                                <td>
+                                    {if: $value.price != ''}
+                                    <strong>{?=isset_or($value.price)?}</strong><br>
+                                    <span class="text-muted">{?=isset_or($value.price_yearly)?}</span>
+                                    {if: $value.price_note != ''}<br><span class="label label-success">{?=isset_or($value.price_note)?}</span>{/if}
+                                    {else}
+                                    <span class="text-muted">-</span>
+                                    {/if}
+                                </td>
+                                <td><span class="label label-{?=isset_or($value.owned_class)?}">{?=isset_or($value.owned_text)?}</span></td>
+                                <td>{?=isset_or($value.size)?}</td>
+                                <td>{?=isset_or($value.min_core)?}</td>
+                                <td>{?=isset_or($value.requires)?}</td>
+                                <td>
+                                    {if: $value.url_install != ''}
+                                    <form method="post" action="{?=isset_or($value.url_install)?}" onsubmit="return confirm('Pasang paket ini sekarang? Pastikan sudah ada cadangan.');">
+                                        <input type="text" name="activation_code" class="form-control input-sm" style="margin-bottom:5px;max-width:180px;" placeholder="Kode aktivasi" autocomplete="off" spellcheck="false">
+                                        <button type="submit" class="btn btn-primary btn-xs">{?=isset_or($value.install_label)?}</button>
+                                    </form>
+                                    {else}
+                                    <span class="text-muted">-</span>
+                                    {/if}
+                                </td>
+                            </tr>
+                            {/loop}
+                            {if: $total == 0}
+                            <tr>
+                                <td colspan="11" class="text-center text-muted">Belum ada modul atau tema yang bisa ditampilkan.</td>
+                            </tr>
+                            {/if}
+                        </tbody>
+                    </table>
+                </div>
+
+                <p class="help-block">
+                    Modul dan tema hanya bisa dipasang bila lisensi di instalasi ini sudah aktif.
+                    Isi kode aktivasi yang Anda terima (format
+                    <code>XXXX-XXXX-XXXX-XXXX</code>) pada kolom di samping tombol
+                    <strong>Pasang</strong>, lalu tekan tombolnya. Aplikasi akan mengaktifkan
+                    lisensi, mengunduh modul, dan memasangnya sendiri. Versi lama disimpan
+                    sebagai cadangan lebih dulu, jadi bisa dikembalikan bila ada masalah.
+                    Setelah selesai, muat ulang halaman ini agar modul baru muncul di menu.
+                    Bila pemasangan ditolak karena folder aplikasi tidak bisa ditulis,
+                    hubungi admin server atau penyedia layanan mLITE.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>

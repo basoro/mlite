@@ -11,13 +11,333 @@ class Admin extends AdminModule
 {
     public $assign = [];
 
+    protected function userIsAdmin()
+    {
+        $role = $this->core->getUserInfo('role', null, true);
+
+        if (is_array($role)) {
+            return in_array('admin', array_map('trim', $role), true);
+        }
+
+        if (is_string($role) && trim($role) !== '') {
+            $decoded = json_decode($role, true);
+            if (is_array($decoded)) {
+                return in_array('admin', array_map('trim', $decoded), true);
+            }
+
+            $roles = array_map('trim', explode(',', $role));
+            return in_array('admin', $roles, true);
+        }
+
+        return $this->core->getUserInfo('role') === 'admin';
+    }
+
     public function navigation()
     {
         return [
             'Kelola'   => 'manage',
             'Kasir'    => 'shift',
             'Laporan'  => 'report',
+            'Penjualan Obat' => 'obatsales',
+            'Rekap Shift' => 'shiftreport',
         ];
+    }
+
+    protected function getBillingClosingState($noRawat)
+    {
+        $noRawat = trim((string) $noRawat);
+        if ($noRawat === '') {
+            return [
+                'exists' => false,
+                'billing_exists' => false,
+                'edit_locked' => true,
+                'print_locked' => true,
+                'message' => 'Nomor rawat tidak valid.'
+            ];
+        }
+
+        $registration = $this->db('reg_periksa')->where('no_rawat', $noRawat)->oneArray();
+        if (!$registration) {
+            return [
+                'exists' => false,
+                'billing_exists' => false,
+                'edit_locked' => true,
+                'print_locked' => true,
+                'message' => 'Data registrasi pasien tidak ditemukan.'
+            ];
+        }
+
+        $billingExists = (bool) $this->db('mlite_billing')
+            ->where('no_rawat', $noRawat)
+            ->like('kd_billing', 'RJ%')
+            ->oneArray();
+
+        if ($this->userIsAdmin()) {
+            return [
+                'exists' => true,
+                'registration' => $registration,
+                'billing_exists' => $billingExists,
+                'is_paid' => (($registration['status_bayar'] ?? '') === 'Sudah Bayar'),
+                'is_exam_closed' => (($registration['stts'] ?? '') === 'Sudah'),
+                'edit_locked' => false,
+                'print_locked' => false,
+                'message' => ''
+            ];
+        }
+
+        $splitLock = $this->getSplitBillSummaryForLocking($noRawat, 'Ralan');
+        $isPaid = (($registration['status_bayar'] ?? '') === 'Sudah Bayar');
+        if ($splitLock !== null) {
+            $isPaid = ((float) ($splitLock['total_sisa'] ?? 0) <= 0) && ((float) ($splitLock['total_tagihan'] ?? 0) > 0);
+        }
+        $isExamClosed = (($registration['stts'] ?? '') === 'Sudah');
+
+        $message = '';
+        if ($isPaid) {
+            $message = 'Billing sudah closing. Semua transaksi yang berkaitan dengan uang dikunci karena status bayar sudah lunas.';
+        } elseif (!$isExamClosed) {
+            $message = 'Billing belum dapat diproses. Status periksa belum selesai, sehingga kasir tidak dapat membuat nota atau bukti pembayaran.';
+        } elseif ($splitLock !== null && ((float) ($splitLock['total_sisa'] ?? 0) > 0) && (($registration['status_bayar'] ?? '') === 'Sudah Bayar')) {
+            $message = 'Terdapat tagihan susulan. Kasir dapat memproses pembayaran parsial per kelompok billing.';
+        }
+
+        return [
+            'exists' => true,
+            'registration' => $registration,
+            'billing_exists' => $billingExists,
+            'is_paid' => $isPaid,
+            'is_exam_closed' => $isExamClosed,
+            'edit_locked' => ($isPaid || !$isExamClosed),
+            'print_locked' => (!$billingExists && !$isExamClosed),
+            'message' => $message
+        ];
+    }
+
+    protected function respondBillingLock(array $billingControl, $json = false)
+    {
+        $message = $billingControl['message'] ?? 'Billing sedang dikunci.';
+
+        if ($json) {
+            header('Content-Type: application/json');
+            echo json_encode([
+                'status' => 'error',
+                'message' => $message
+            ]);
+        } else {
+            echo $message;
+        }
+        exit();
+    }
+
+    protected function isBillingParsialEnabled()
+    {
+        $val = $this->settings->get('settings.billing_parsial');
+        if ($val === null || $val === '') {
+            return true;
+        }
+        return ((string) $val) === 'true';
+    }
+
+    protected function getSplitBillPaidByKelompok($noRawat)
+    {
+        try {
+            $stmt = $this->core->db()->pdo()->prepare("SELECT d.kelompok, SUM(d.jumlah_alokasi) AS total
+                FROM mlite_billing_pembayaran_detail d
+                INNER JOIN mlite_billing_pembayaran h ON h.id = d.pembayaran_id
+                WHERE h.no_rawat = ?
+                GROUP BY d.kelompok");
+            $stmt->execute([$noRawat]);
+            $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+            $result = [];
+            foreach ($rows as $r) {
+                $k = strtoupper(trim((string) ($r['kelompok'] ?? '')));
+                if ($k === '') {
+                    continue;
+                }
+                $result[$k] = (float) ($r['total'] ?? 0);
+            }
+            return $result;
+        } catch (\Exception $e) {
+            return [];
+        }
+    }
+
+    protected function getSplitBillHistory($noRawat)
+    {
+        try {
+            $stmt = $this->core->db()->pdo()->prepare("SELECT h.id, h.tgl_bayar, h.jam_bayar, h.metode, h.jumlah_bayar, h.id_user, h.keterangan,
+                GROUP_CONCAT(DISTINCT d.kelompok ORDER BY d.id SEPARATOR ', ') AS kelompok,
+                GROUP_CONCAT(DISTINCT CASE d.kelompok
+                    WHEN 'ADMIN' THEN 'Administrasi/Registrasi'
+                    WHEN 'TINDAKAN' THEN 'Tindakan'
+                    WHEN 'OBAT' THEN 'Obat & BHP'
+                    WHEN 'LAB' THEN 'Laboratorium'
+                    WHEN 'RAD' THEN 'Radiologi'
+                    WHEN 'OPERASI' THEN 'Operasi'
+                    WHEN 'TAMBAHAN' THEN 'Tambahan/Lain-lain'
+                    ELSE d.kelompok
+                END ORDER BY d.id SEPARATOR ', ') AS kelompok_label
+                FROM mlite_billing_pembayaran h
+                LEFT JOIN mlite_billing_pembayaran_detail d ON d.pembayaran_id = h.id
+                WHERE h.no_rawat = ?
+                GROUP BY h.id
+                ORDER BY h.tgl_bayar DESC, h.jam_bayar DESC, h.id DESC");
+            $stmt->execute([$noRawat]);
+            return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+        } catch (\Exception $e) {
+            return [];
+        }
+    }
+
+    protected function buildSplitBillSummary($noRawat, array $totals)
+    {
+        $paid = $this->getSplitBillPaidByKelompok($noRawat);
+
+        $map = [
+            'ADMIN' => 'Administrasi/Registrasi',
+            'TINDAKAN' => 'Tindakan',
+            'OBAT' => 'Obat & BHP',
+            'LAB' => 'Laboratorium',
+            'RAD' => 'Radiologi',
+            'OPERASI' => 'Operasi',
+            'TAMBAHAN' => 'Tambahan/Lain-lain'
+        ];
+
+        $groups = [];
+        $totalTagihan = 0;
+        $totalTerbayar = 0;
+        $totalSisa = 0;
+
+        foreach ($map as $code => $label) {
+            $total = (float) ($totals[$code] ?? 0);
+            $paidAmt = (float) ($paid[$code] ?? 0);
+            $remaining = $total - $paidAmt;
+            if ($remaining < 0) {
+                $remaining = 0;
+            }
+
+            $groups[] = [
+                'kelompok' => $code,
+                'label' => $label,
+                'total' => $total,
+                'paid' => $paidAmt,
+                'remaining' => $remaining,
+                'status' => ($remaining <= 0 ? 'Lunas' : ($paidAmt > 0 ? 'Parsial' : 'Open'))
+            ];
+
+            $totalTagihan += $total;
+            $totalTerbayar += $paidAmt;
+            $totalSisa += $remaining;
+        }
+
+        return [
+            'groups' => $groups,
+            'total_tagihan' => $totalTagihan,
+            'total_terbayar' => $totalTerbayar,
+            'total_sisa' => $totalSisa
+        ];
+    }
+
+    protected function calculateSplitBillGroupTotals($noRawat, $status = 'Ralan')
+    {
+        try {
+            $pdo = $this->core->db()->pdo();
+
+            $reg = $this->db('poliklinik')
+                ->join('reg_periksa', 'reg_periksa.kd_poli=poliklinik.kd_poli')
+                ->where('no_rawat', $noRawat)
+                ->oneArray();
+            $registrasi = 0;
+            if ($reg) {
+                $registrasi = (float) ($reg['registrasi'] ?? 0);
+                if (($reg['stts_daftar'] ?? '') === 'Lama') {
+                    $registrasi = (float) ($reg['registrasilama'] ?? $registrasi);
+                }
+            }
+
+            $stmt = $pdo->prepare("SELECT COALESCE(SUM(biaya_rawat),0) AS total FROM rawat_jl_dr WHERE no_rawat = ?");
+            $stmt->execute([$noRawat]);
+            $tindakan = (float) ($stmt->fetchColumn() ?: 0);
+            $stmt = $pdo->prepare("SELECT COALESCE(SUM(biaya_rawat),0) AS total FROM rawat_jl_pr WHERE no_rawat = ?");
+            $stmt->execute([$noRawat]);
+            $tindakan += (float) ($stmt->fetchColumn() ?: 0);
+            $stmt = $pdo->prepare("SELECT COALESCE(SUM(biaya_rawat),0) AS total FROM rawat_jl_drpr WHERE no_rawat = ?");
+            $stmt->execute([$noRawat]);
+            $tindakan += (float) ($stmt->fetchColumn() ?: 0);
+
+            $stmt = $pdo->prepare("SELECT COALESCE(SUM(total + embalase + tuslah),0) AS total FROM detail_pemberian_obat WHERE no_rawat = ? AND status = ?");
+            $stmt->execute([$noRawat, $status]);
+            $obat = (float) ($stmt->fetchColumn() ?: 0);
+
+            $stmt = $pdo->prepare("SELECT COALESCE(SUM(biaya),0) AS total FROM periksa_lab WHERE no_rawat = ? AND status = ?");
+            $stmt->execute([$noRawat, $status]);
+            $lab = (float) ($stmt->fetchColumn() ?: 0);
+
+            $stmt = $pdo->prepare("SELECT COALESCE(SUM(biaya),0) AS total FROM periksa_radiologi WHERE no_rawat = ? AND status = ?");
+            $stmt->execute([$noRawat, $status]);
+            $rad = (float) ($stmt->fetchColumn() ?: 0);
+
+            $stmt = $pdo->prepare("SELECT COALESCE(SUM(
+                biayaoperator1+biayaoperator2+biayaoperator3+
+                biayaasisten_operator1+biayaasisten_operator2+
+                biayadokter_anak+biayaperawaat_resusitas+
+                biayadokter_anestesi+biayaasisten_anestesi+
+                biayabidan+biayaperawat_luar
+            ),0) AS total FROM operasi WHERE no_rawat = ? AND status = ?");
+            $stmt->execute([$noRawat, $status]);
+            $operasi = (float) ($stmt->fetchColumn() ?: 0);
+
+            $stmt = $pdo->prepare("SELECT COALESCE(SUM(hargasatuan * jumlah),0) AS total FROM beri_obat_operasi WHERE no_rawat = ?");
+            $stmt->execute([$noRawat]);
+            $operasiObat = (float) ($stmt->fetchColumn() ?: 0);
+
+            $stmt = $pdo->prepare("SELECT COALESCE(SUM(total),0) AS total FROM resep_pulang WHERE no_rawat = ?");
+            $stmt->execute([$noRawat]);
+            $obatPulang = (float) ($stmt->fetchColumn() ?: 0);
+
+            $stmt = $pdo->prepare("SELECT COALESCE(SUM(besar_biaya),0) AS total FROM tambahan_biaya WHERE no_rawat = ?");
+            $stmt->execute([$noRawat]);
+            $tambahan = (float) ($stmt->fetchColumn() ?: 0);
+
+            return [
+                'ADMIN' => $registrasi,
+                'TINDAKAN' => $tindakan,
+                'OBAT' => $obat,
+                'LAB' => $lab,
+                'RAD' => $rad,
+                'OPERASI' => ($operasi + $operasiObat),
+                'TAMBAHAN' => ($obatPulang + $tambahan)
+            ];
+        } catch (\Exception $e) {
+            return [];
+        }
+    }
+
+    protected function getSplitBillSummaryForLocking($noRawat, $status = 'Ralan')
+    {
+        try {
+            if (!$this->isBillingParsialEnabled()) {
+                return null;
+            }
+            $totals = $this->calculateSplitBillGroupTotals($noRawat, $status);
+            if (!$totals) {
+                return null;
+            }
+            return $this->buildSplitBillSummary($noRawat, $totals);
+        } catch (\Exception $e) {
+            return null;
+        }
+    }
+
+    protected function updateStatusBayarFromSplitSummary($noRawat, array $summary)
+    {
+        $totalSisa = (float) ($summary['total_sisa'] ?? 0);
+        $totalTagihan = (float) ($summary['total_tagihan'] ?? 0);
+        $statusBayar = ($totalTagihan > 0 && $totalSisa <= 0) ? 'Sudah Bayar' : 'Belum Bayar';
+        try {
+            $this->db('reg_periksa')->where('no_rawat', $noRawat)->save(['status_bayar' => $statusBayar]);
+        } catch (\Exception $e) {
+        }
     }
 
     public function apiBillingList()
@@ -90,6 +410,7 @@ class Admin extends AdminModule
              exit;
         }
         $no_rawat = revertNorawat($no_rawat);
+        $billingControl = $this->getBillingClosingState($no_rawat);
 
         // Basic Info
         $reg_periksa = $this->db('reg_periksa')
@@ -283,7 +604,8 @@ class Admin extends AdminModule
             'data' => [
                 'registrasi' => $reg_periksa,
                 'details' => $details,
-                'total' => $total_biaya
+                'total' => $total_biaya,
+                'billing_control' => $billingControl
             ]
         ], JSON_PRETTY_PRINT);
         exit;
@@ -346,10 +668,40 @@ class Admin extends AdminModule
         if(isset($_POST['status_bayar'])) {
           $status_bayar = $_POST['status_bayar'];
         }
+        // Tautan paginasi membuka manage?tgl_awal=...&page=N
+        if(isset($_GET['tgl_awal']) && $_GET['tgl_awal'] != '') {
+          $tgl_kunjungan = $_GET['tgl_awal'];
+        }
+        if(isset($_GET['tgl_akhir']) && $_GET['tgl_akhir'] != '') {
+          $tgl_kunjungan_akhir = $_GET['tgl_akhir'];
+        }
+        if(isset($_GET['status_periksa'])) {
+          $status_periksa = $_GET['status_periksa'];
+        }
+        $page = isset($_GET['page']) ? (int) $_GET['page'] : 1;
         $cek_vclaim = $this->db('mlite_modules')->where('dir', 'vclaim')->oneArray();
         $cek_laboratorium = $this->db('mlite_modules')->where('dir', 'laboratorium')->oneArray();
         $cek_radiologi = $this->db('mlite_modules')->where('dir', 'radiologi')->oneArray();
-        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, $status_bayar);
+        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, $status_bayar, $page);
+
+        // Tautan dari modul lain (mis. vedika_pro) dapat membawa ?no_rawat=...
+        // agar billing perawatan tersebut langsung dibuka tanpa mencari di daftar.
+        $this->assign['auto_no_rawat'] = '';
+        $this->assign['auto_no_rkm_medis'] = '';
+        $this->assign['auto_nm_pasien'] = '';
+        if (isset($_GET['no_rawat']) && $_GET['no_rawat'] !== '') {
+            $autoReg = $this->db('reg_periksa')
+                ->join('pasien', 'pasien.no_rkm_medis=reg_periksa.no_rkm_medis')
+                ->where('reg_periksa.no_rawat', $_GET['no_rawat'])
+                ->where('reg_periksa.status_lanjut', 'Ralan')
+                ->oneArray();
+            if (!empty($autoReg)) {
+                $this->assign['auto_no_rawat'] = $autoReg['no_rawat'];
+                $this->assign['auto_no_rkm_medis'] = $autoReg['no_rkm_medis'];
+                $this->assign['auto_nm_pasien'] = $autoReg['nm_pasien'];
+            }
+        }
+
         return $this->draw('manage.html', ['rawat_jalan' => htmlspecialchars_array($this->assign), 'cek_vclaim' => htmlspecialchars_array($cek_vclaim), 'cek_laboratorium' => htmlspecialchars_array($cek_laboratorium), 'cek_radiologi' => htmlspecialchars_array($cek_radiologi)]);
     }
 
@@ -371,13 +723,15 @@ class Admin extends AdminModule
         $cek_vclaim = $this->db('mlite_modules')->where('dir', 'vclaim')->oneArray();
         $cek_laboratorium = $this->db('mlite_modules')->where('dir', 'laboratorium')->oneArray();
         $cek_radiologi = $this->db('mlite_modules')->where('dir', 'radiologi')->oneArray();
-        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa);
+        $page = isset($_POST['page']) ? (int) $_POST['page'] : (isset($_GET['page']) ? (int) $_GET['page'] : 1);
+        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, '', $page);
         echo $this->draw('display.html', ['rawat_jalan' => htmlspecialchars_array($this->assign), 'cek_vclaim' => htmlspecialchars_array($cek_vclaim), 'cek_laboratorium' => htmlspecialchars_array($cek_laboratorium), 'cek_radiologi' => htmlspecialchars_array($cek_radiologi)]);
         exit();
     }
 
-    public function _Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa='')
+    public function _Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa='', $status_bayar='', $page=1)
     {
+        ini_set('memory_limit', '512M');
         $this->_addHeaderFiles();
 
         $this->assign['kd_billing'] = 'RJ.'.date('d.m.Y.H.i.s');
@@ -390,6 +744,7 @@ class Admin extends AdminModule
         $this->assign['jam_reg']= date('H:i:s');
         $this->assign['input_kasir'] = $this->settings('settings', 'input_kasir');
 
+        $params = [$tgl_kunjungan, $tgl_kunjungan_akhir];
         $sql = "SELECT reg_periksa.*,
             pasien.*,
             dokter.*,
@@ -397,7 +752,7 @@ class Admin extends AdminModule
             penjab.*
           FROM reg_periksa, pasien, dokter, poliklinik, penjab
           WHERE reg_periksa.no_rkm_medis = pasien.no_rkm_medis
-          AND reg_periksa.tgl_registrasi BETWEEN '$tgl_kunjungan' AND '$tgl_kunjungan_akhir'
+          AND reg_periksa.tgl_registrasi BETWEEN ? AND ?
           AND reg_periksa.kd_dokter = dokter.kd_dokter
           AND reg_periksa.kd_poli = poliklinik.kd_poli
           AND reg_periksa.kd_pj = penjab.kd_pj";
@@ -412,13 +767,54 @@ class Admin extends AdminModule
           $sql .= " AND reg_periksa.status_bayar = 'Sudah Bayar'";
         }
 
-        $stmt = $this->db()->pdo()->prepare($sql);
-        $stmt->execute();
+        $page = max(1, (int) $page);
+        $perpage = 50;
+        $countStmt = $this->db()->pdo()->prepare("SELECT COUNT(*) FROM ($sql) AS sub");
+        $countStmt->execute($params);
+        $totalRows = (int) $countStmt->fetchColumn();
+        $totalPages = max(1, (int) ceil($totalRows / $perpage));
+        if ($page > $totalPages) {
+          $page = $totalPages;
+        }
+        $offset = ($page - 1) * $perpage;
+
+        // Daftar dibatasi per halaman agar filter periode lebar tidak menghabiskan memori.
+        $stmt = $this->db()->pdo()->prepare($sql
+          . " ORDER BY reg_periksa.tgl_registrasi DESC, reg_periksa.jam_reg DESC, reg_periksa.no_rawat DESC"
+          . ' LIMIT ' . $perpage . ' OFFSET ' . $offset);
+        $stmt->execute($params);
         $rows = $stmt->fetchAll();
 
+        $this->assign['total_rows'] = $totalRows;
+        $this->assign['page'] = $page;
+        $this->assign['perpage'] = $perpage;
+        $this->assign['total_pages'] = $totalPages;
+
+        $pageBase = url([ADMIN, 'kasir_rawat_jalan', 'manage']);
+        $pageQuery = [
+          'tgl_awal' => $tgl_kunjungan,
+          'tgl_akhir' => $tgl_kunjungan_akhir
+        ];
+        if ($status_periksa !== '') {
+          $pageQuery['status_periksa'] = $status_periksa;
+        }
+        $pageUrl = function ($target) use ($pageBase, $pageQuery) {
+          return $pageBase . '&' . http_build_query(array_merge($pageQuery, ['page' => $target]));
+        };
+
+        $this->assign['page_links'] = [];
+        $this->assign['page_links'][] = ['label' => '«', 'url' => $page > 1 ? $pageUrl(1) : '#', 'disabled' => $page <= 1, 'active' => false];
+        $this->assign['page_links'][] = ['label' => '‹', 'url' => $page > 1 ? $pageUrl($page - 1) : '#', 'disabled' => $page <= 1, 'active' => false];
+        for ($i = max(1, $page - 2); $i <= min($totalPages, $page + 2); $i++) {
+          $this->assign['page_links'][] = ['label' => (string) $i, 'url' => $pageUrl($i), 'disabled' => false, 'active' => $i === $page];
+        }
+        $this->assign['page_links'][] = ['label' => '›', 'url' => $page < $totalPages ? $pageUrl($page + 1) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
+        $this->assign['page_links'][] = ['label' => '»', 'url' => $page < $totalPages ? $pageUrl($totalPages) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
+
+        // Hasil query billing tidak pernah dipakai: kondisi di bawah masih memakai
+        // $get_faktur yang tak terdefinisi, jadi query per baris tidak dijalankan lagi.
         $this->assign['list'] = [];
         foreach ($rows as $row) {
-          $get_billing = $this->db('mlite_billing')->where('no_rawat', $row['no_rawat'])->like('kd_billing', 'RJ%')->oneArray();
           if(empty($get_faktur)) {
             $row['kd_billing'] = 'RJ.'.date('d.m.Y.H.i.s');
             $row['tgl_billing'] = date('Y-m-d H:i');
@@ -430,6 +826,11 @@ class Admin extends AdminModule
 
     public function postSaveDetail()
     {
+      $billingControl = $this->getBillingClosingState($_POST['no_rawat'] ?? '');
+      if ($billingControl['edit_locked']) {
+        $this->respondBillingLock($billingControl, true);
+      }
+
       if($_POST['kat'] == 'tindakan') {
         $jns_perawatan = $this->db('jns_perawatan')->where('kd_jenis_prw', $_POST['kd_jenis_prw'])->oneArray();
         if($_POST['provider'] == 'rawat_jl_dr') {
@@ -491,51 +892,78 @@ class Admin extends AdminModule
       }
       if($_POST['kat'] == 'obat') {
 
-        $get_gudangbarang = $this->db('gudangbarang')->where('kode_brng', $_POST['kd_jenis_prw'])->where('kd_bangsal', $this->settings->get('farmasi.deporalan'))->oneArray();
+        $tmp_gudang = $this->db('gudangbarang')->where('kode_brng', $_POST['kd_jenis_prw'])->where('kd_bangsal', $this->settings->get('farmasi.deporalan'))->oneArray();
+        $get_gudangbarang = $tmp_gudang ?: ['stok' => 0, 'no_batch' => '0', 'no_faktur' => '0'];
         $get_databarang = $this->db('databarang')->where('kode_brng', $_POST['kd_jenis_prw'])->oneArray();
+
+        // Alokasi FEFO per batch
+        $terapkanBatch = trim((string)$this->settings->get('farmasi.terapkan_no_batch')) !== 'Tidak';
+        $portions = \Systems\PharmacyBatches::allocateWithFallback($this->db()->pdo(), $_POST['kd_jenis_prw'], $this->settings->get('farmasi.deporalan'), (float)$_POST['jml']);
+        foreach ($portions as &$portion) {
+          if ((float)$portion['h_beli'] <= 0) {
+            $portion['h_beli'] = (float) ($get_databarang['h_beli'] ?? 0);
+          }
+        }
+        unset($portion);
+        if (!$terapkanBatch) {
+          $jual_master = (float) ($get_databarang['dasar'] ?? 0);
+          $portions = [[
+            'no_batch' => $portions[0]['no_batch'] ?? ($get_gudangbarang['no_batch'] ?? '0'),
+            'no_faktur' => $portions[0]['no_faktur'] ?? ($get_gudangbarang['no_faktur'] ?? '0'),
+            'h_beli' => $jual_master,
+            'expire' => null,
+            'jml' => (float) $_POST['jml'],
+          ]];
+        }
+        $keluar = 0;
+        foreach ($portions as $portion) {
+          $keluar += (float) $portion['jml'];
+        }
 
         $this->db('gudangbarang')
           ->where('kode_brng', $_POST['kd_jenis_prw'])
           ->where('kd_bangsal', $this->settings->get('farmasi.deporalan'))
           ->update([
-            'stok' => $get_gudangbarang['stok'] - $_POST['jml']
+            'stok' => $get_gudangbarang['stok'] - $keluar
           ]);
 
-        $this->db('riwayat_barang_medis')
-          ->save([
-            'kode_brng' => $_POST['kd_jenis_prw'],
-            'stok_awal' => $get_gudangbarang['stok'],
-            'masuk' => '0',
-            'keluar' => $_POST['jml'],
-            'stok_akhir' => $get_gudangbarang['stok'] - $_POST['jml'],
-            'posisi' => 'Pemberian Obat',
-            'tanggal' => $_POST['tgl_perawatan'],
-            'jam' => $_POST['jam_rawat'],
-            'petugas' => $this->core->getUserInfo('fullname', null, true),
-            'kd_bangsal' => $this->settings->get('farmasi.deporalan'),
-            'status' => 'Simpan',
-            'no_batch' => $get_gudangbarang['no_batch'],
-            'no_faktur' => $get_gudangbarang['no_faktur'],
-            'keterangan' => $_POST['no_rawat'] . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $_POST['no_rawat']) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $_POST['no_rawat']))
-          ]);
+        foreach ($portions as $portion) {
+          $this->db('riwayat_barang_medis')
+            ->save([
+              'kode_brng' => $_POST['kd_jenis_prw'],
+              'stok_awal' => $get_gudangbarang['stok'],
+              'masuk' => '0',
+              'keluar' => $portion['jml'],
+              'stok_akhir' => $get_gudangbarang['stok'] - $keluar,
+              'posisi' => 'Pemberian Obat',
+              'tanggal' => $_POST['tgl_perawatan'],
+              'jam' => $_POST['jam_rawat'],
+              'petugas' => $this->core->getUserInfo('fullname', null, true),
+              'kd_bangsal' => $this->settings->get('farmasi.deporalan'),
+              'status' => 'Simpan',
+              'no_batch' => $portion['no_batch'],
+              'no_faktur' => $portion['no_faktur'],
+              'keterangan' => $_POST['no_rawat'] . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $_POST['no_rawat']) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $_POST['no_rawat']))
+            ]);
 
-        $this->db('detail_pemberian_obat')
-          ->save([
-            'tgl_perawatan' => $_POST['tgl_perawatan'],
-            'jam' => $_POST['jam_rawat'],
-            'no_rawat' => $_POST['no_rawat'],
-            'kode_brng' => $_POST['kd_jenis_prw'],
-            'h_beli' => $get_databarang['h_beli'],
-            'biaya_obat' => $_POST['biaya'],
-            'jml' => $_POST['jml'],
-            'embalase' => '0',
-            'tuslah' => '0',
-            'total' => $_POST['biaya'] * $_POST['jml'],
-            'status' => 'Ralan',
-            'kd_bangsal' => $this->settings->get('farmasi.deporalan'),
-            'no_batch' => $get_gudangbarang['no_batch'],
-            'no_faktur' => $get_gudangbarang['no_faktur']
-          ]);
+          $this->db('detail_pemberian_obat')
+            ->save([
+              'tgl_perawatan' => $_POST['tgl_perawatan'],
+              'jam' => $_POST['jam_rawat'],
+              'no_rawat' => $_POST['no_rawat'],
+              'kode_brng' => $_POST['kd_jenis_prw'],
+              'h_beli' => $portion['h_beli'],
+              'biaya_obat' => isset($_POST['biaya']) ? $_POST['biaya'] : $portion['h_beli'],
+              'jml' => $portion['jml'],
+              'embalase' => '0',
+              'tuslah' => '0',
+              'total' => (isset($_POST['biaya']) ? $_POST['biaya'] : $portion['h_beli']) * $portion['jml'],
+              'status' => 'Ralan',
+              'kd_bangsal' => $this->settings->get('farmasi.deporalan'),
+              'no_batch' => $portion['no_batch'],
+              'no_faktur' => $portion['no_faktur']
+            ]);
+        }
 
         $this->db('aturan_pakai')
           ->save([
@@ -594,11 +1022,18 @@ class Admin extends AdminModule
           ]);
       }
 
+      header('Content-Type: application/json');
+      echo json_encode(['status' => 'success']);
       exit();
     }
 
     public function postHapusDetail()
     {
+      $billingControl = $this->getBillingClosingState($_POST['no_rawat'] ?? '');
+      if ($billingControl['edit_locked']) {
+        $this->respondBillingLock($billingControl, true);
+      }
+
       if($_POST['provider'] == 'rawat_jl_dr') {
         $this->db('rawat_jl_dr')
         ->where('no_rawat', $_POST['no_rawat'])
@@ -623,11 +1058,18 @@ class Admin extends AdminModule
         ->where('jam_rawat', $_POST['jam_rawat'])
         ->delete();
       }
+      header('Content-Type: application/json');
+      echo json_encode(['status' => 'success']);
       exit();
     }
 
     public function postHapusLaboratorium()
     {
+      $billingControl = $this->getBillingClosingState($_POST['no_rawat'] ?? '');
+      if ($billingControl['edit_locked']) {
+        $this->respondBillingLock($billingControl, true);
+      }
+
       $this->db('periksa_lab')
       ->where('no_rawat', $_POST['no_rawat'])
       ->where('kd_jenis_prw', $_POST['kd_jenis_prw'])
@@ -635,11 +1077,18 @@ class Admin extends AdminModule
       ->where('jam', $_POST['jam_rawat'])
       ->where('status', 'Ralan')
       ->delete();
+      header('Content-Type: application/json');
+      echo json_encode(['status' => 'success']);
       exit();
     }
 
     public function postHapusRadiologi()
     {
+      $billingControl = $this->getBillingClosingState($_POST['no_rawat'] ?? '');
+      if ($billingControl['edit_locked']) {
+        $this->respondBillingLock($billingControl, true);
+      }
+
       $this->db('periksa_radiologi')
       ->where('no_rawat', $_POST['no_rawat'])
       ->where('kd_jenis_prw', $_POST['kd_jenis_prw'])
@@ -647,12 +1096,40 @@ class Admin extends AdminModule
       ->where('jam', $_POST['jam_rawat'])
       ->where('status', 'Ralan')
       ->delete();
+      header('Content-Type: application/json');
+      echo json_encode(['status' => 'success']);
       exit();
     }
 
     public function postHapusObat()
     {
+      $billingControl = $this->getBillingClosingState($_POST['no_rawat'] ?? '');
+      if ($billingControl['edit_locked']) {
+        $this->respondBillingLock($billingControl, true);
+      }
+
       $get_gudangbarang = $this->db('gudangbarang')->where('kode_brng', $_POST['kode_brng'])->where('kd_bangsal', $this->settings->get('farmasi.deporalan'))->oneArray();
+      if (!$get_gudangbarang) { $get_gudangbarang = ['stok' => 0, 'no_batch' => '0', 'no_faktur' => '0']; }
+
+      // Baca detail pemberian sebelum dihapus: batch asal yang dikembalikan
+      $detail_rows = $this->db('detail_pemberian_obat')
+        ->where('tgl_perawatan', $_POST['tgl_peresepan'])
+        ->where('jam', $_POST['jam_peresepan'])
+        ->where('no_rawat', $_POST['no_rawat'])
+        ->where('kode_brng', $_POST['kode_brng'])
+        ->where('status', 'Ralan')
+        ->toArray();
+      foreach ($detail_rows as $detail_row) {
+        \Systems\PharmacyBatches::credit(
+          $this->db()->pdo(),
+          $_POST['kode_brng'],
+          $this->settings->get('farmasi.deporalan'),
+          $detail_row['no_batch'],
+          $detail_row['no_faktur'],
+          $detail_row['jml'],
+          $detail_row['h_beli']
+        );
+      }
 
       $this->db('gudangbarang')
         ->where('kode_brng', $_POST['kode_brng'])
@@ -661,23 +1138,54 @@ class Admin extends AdminModule
           'stok' => $get_gudangbarang['stok'] + $_POST['jml']
         ]);
 
-      $this->db('riwayat_barang_medis')
-        ->save([
-          'kode_brng' => $_POST['kode_brng'],
-          'stok_awal' => $get_gudangbarang['stok'],
-          'masuk' => $_POST['jml'],
-          'keluar' => '0',
-          'stok_akhir' => $get_gudangbarang['stok'] + $_POST['jml'],
-          'posisi' => 'Pemberian Obat',
-          'tanggal' => $_POST['tgl_peresepan'],
-          'jam' => $_POST['jam_peresepan'],
-          'petugas' => $this->core->getUserInfo('fullname', null, true),
-          'kd_bangsal' => $this->settings->get('farmasi.deporalan'),
-          'status' => 'Hapus',
-          'no_batch' => $get_gudangbarang['no_batch'],
-          'no_faktur' => $get_gudangbarang['no_faktur'],
-          'keterangan' => $_POST['no_rawat'] . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $_POST['no_rawat']) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $_POST['no_rawat']))
-        ]);
+      // Riwayat Hapus per batch asal
+      if (!empty($detail_rows)) {
+        foreach ($detail_rows as $detail_row) {
+          $this->db('riwayat_barang_medis')
+            ->save([
+              'kode_brng' => $_POST['kode_brng'],
+              'stok_awal' => $get_gudangbarang['stok'],
+              'masuk' => $detail_row['jml'],
+              'keluar' => '0',
+              'stok_akhir' => $get_gudangbarang['stok'] + $_POST['jml'],
+              'posisi' => 'Pemberian Obat',
+              'tanggal' => $_POST['tgl_peresepan'],
+              'jam' => $_POST['jam_peresepan'],
+              'petugas' => $this->core->getUserInfo('fullname', null, true),
+              'kd_bangsal' => $this->settings->get('farmasi.deporalan'),
+              'status' => 'Hapus',
+              'no_batch' => $detail_row['no_batch'],
+              'no_faktur' => $detail_row['no_faktur'],
+              'keterangan' => $_POST['no_rawat'] . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $_POST['no_rawat']) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $_POST['no_rawat']))
+            ]);
+        }
+      } else {
+        \Systems\PharmacyBatches::credit(
+          $this->db()->pdo(),
+          $_POST['kode_brng'],
+          $this->settings->get('farmasi.deporalan'),
+          $get_gudangbarang['no_batch'],
+          $get_gudangbarang['no_faktur'],
+          (float) $_POST['jml']
+        );
+        $this->db('riwayat_barang_medis')
+          ->save([
+            'kode_brng' => $_POST['kode_brng'],
+            'stok_awal' => $get_gudangbarang['stok'],
+            'masuk' => $_POST['jml'],
+            'keluar' => '0',
+            'stok_akhir' => $get_gudangbarang['stok'] + $_POST['jml'],
+            'posisi' => 'Pemberian Obat',
+            'tanggal' => $_POST['tgl_peresepan'],
+            'jam' => $_POST['jam_peresepan'],
+            'petugas' => $this->core->getUserInfo('fullname', null, true),
+            'kd_bangsal' => $this->settings->get('farmasi.deporalan'),
+            'status' => 'Hapus',
+            'no_batch' => $get_gudangbarang['no_batch'],
+            'no_faktur' => $get_gudangbarang['no_faktur'],
+            'keterangan' => $_POST['no_rawat'] . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $_POST['no_rawat']) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $_POST['no_rawat']))
+          ]);
+      }
 
       $this->db('detail_pemberian_obat')
         ->where('tgl_perawatan', $_POST['tgl_peresepan'])
@@ -689,11 +1197,14 @@ class Admin extends AdminModule
         ->where('kd_bangsal', $this->settings->get('farmasi.deporalan'))
         ->delete();
 
+      header('Content-Type: application/json');
+      echo json_encode(['status' => 'success']);
       exit();
     }
 
     public function anyRincian()
     {
+      $billingControl = $this->getBillingClosingState($_POST['no_rawat'] ?? '');
 
       $cek_laboratorium = $this->db('mlite_modules')->where('dir', 'laboratorium')->oneArray();
       $cek_radiologi = $this->db('mlite_modules')->where('dir', 'radiologi')->oneArray();
@@ -705,6 +1216,7 @@ class Admin extends AdminModule
       if($poliklinik['stts_daftar'] == 'Lama') {
         $poliklinik['registrasi'] = $poliklinik['registrasilama'];
       }
+      $biaya_registrasi = (float) ($poliklinik['registrasi'] ?? 0);
 
       $rows_rawat_jl_dr = $this->db('rawat_jl_dr')->where('no_rawat', $_POST['no_rawat'])->toArray();
       $rows_rawat_jl_pr = $this->db('rawat_jl_pr')->where('no_rawat', $_POST['no_rawat'])->toArray();
@@ -774,14 +1286,35 @@ class Admin extends AdminModule
       $jumlah_total_obat = 0;
       $jumlah_total_embalase = 0;
       $jumlah_total_tuslah = 0;
+      $jumlah_total_harga_beli = 0;
       $no_obat = 1;
       foreach ($rows_pemberian_obat as $row) {
         $row['nomor'] = $no_obat++;
         $databarang = $this->db('databarang')->where('kode_brng', $row['kode_brng'])->oneArray();
         $row['nama_brng'] = $databarang['nama_brng'];
+
+        // Harga beli: nilai terekam saat pemberian obat, fallback ke master databarang
+        $harga_beli = floatval($row['h_beli'] ?? 0);
+        if ($harga_beli <= 0) {
+          $harga_beli = floatval($databarang['h_beli'] ?? 0);
+        }
+        $jml_obat = floatval($row['jml']);
+        $row['harga_beli'] = $harga_beli;
+        $row['sub_harga_beli'] = $harga_beli * $jml_obat;
+
+        // Harga jual ke pasien (satuan): biaya_obat bila terisi, dihitung dari total bila kosong
+        $harga_jual = floatval($row['biaya_obat'] ?? 0);
+        if ($harga_jual <= 0 && $jml_obat > 0) {
+          $harga_jual = (floatval($row['total']) - floatval($row['embalase']) - floatval($row['tuslah'])) / $jml_obat;
+        }
+        $row['harga_jual'] = $harga_jual;
+        $row['is_header'] = 0;
+        $row['is_ingredient'] = 0;
+
         $jumlah_total_obat += floatval($row['total']);
         $jumlah_total_embalase += floatval($row['embalase']);
         $jumlah_total_tuslah += floatval($row['tuslah']);
+        $jumlah_total_harga_beli += $harga_beli * $jml_obat;
         $detail_pemberian_obat[] = $row;
       }
 
@@ -801,34 +1334,49 @@ class Admin extends AdminModule
         $total_racikan = 0;
         $total_embalase_racikan = 0;
         $total_tuslah_racikan = 0;
+        $total_harga_beli_racikan = 0;
         $ingredient_rows = [];
 
         foreach ($ingredients_map as $map) {
             $row = $this->db('detail_pemberian_obat')
-                ->join('databarang', 'databarang.kode_brng=detail_pemberian_obat.kode_brng')
-                ->where('detail_pemberian_obat.no_rawat', $map['no_rawat'])
-                ->where('detail_pemberian_obat.kode_brng', $map['kode_brng'])
-                ->where('detail_pemberian_obat.tgl_perawatan', $map['tgl_perawatan'])
-                ->where('detail_pemberian_obat.jam', $map['jam'])
-                ->where('detail_pemberian_obat.status', 'Ralan')
+                ->where('no_rawat', $map['no_rawat'])
+                ->where('kode_brng', $map['kode_brng'])
+                ->where('tgl_perawatan', $map['tgl_perawatan'])
+                ->where('jam', $map['jam'])
+                ->where('status', 'Ralan')
                 ->oneArray();
 
             if ($row) {
-                $subtotal = $row['total'];
-                
-                $total_racikan += $subtotal;
-                $total_embalase_racikan += $row['embalase'];
-                $total_tuslah_racikan += $row['tuslah'];
-    
-                // Prepare ingredient row (hide prices)
-                $row['nomor'] = ''; 
-                $row['nama_brng'] = "&nbsp;&nbsp;&nbsp;&nbsp; - " . $row['nama_brng'];
-                $row['total'] = 0;
-                $row['embalase'] = 0;
-                $row['tuslah'] = 0;
-                $row['biaya_obat'] = 0;
-                $row['jml'] = 0;
-                
+                $databarang = $this->db('databarang')->where('kode_brng', $row['kode_brng'])->oneArray();
+                $row['nama_brng'] = $databarang['nama_brng'];
+
+                // Harga beli per obat dalam racikan (fallback master databarang)
+                $harga_beli = floatval($row['h_beli'] ?? 0);
+                if ($harga_beli <= 0) {
+                    $harga_beli = floatval($databarang['h_beli'] ?? 0);
+                }
+                $jml_obat = floatval($row['jml']);
+                $row['harga_beli'] = $harga_beli;
+                $row['sub_harga_beli'] = $harga_beli * $jml_obat;
+
+                // Harga jual ke pasien (satuan)
+                $harga_jual = floatval($row['biaya_obat'] ?? 0);
+                if ($harga_jual <= 0 && $jml_obat > 0) {
+                    $harga_jual = (floatval($row['total']) - floatval($row['embalase']) - floatval($row['tuslah'])) / $jml_obat;
+                }
+                $row['harga_jual'] = $harga_jual;
+
+                $total_racikan += floatval($row['total']);
+                $total_embalase_racikan += floatval($row['embalase']);
+                $total_tuslah_racikan += floatval($row['tuslah']);
+                $total_harga_beli_racikan += $harga_beli * $jml_obat;
+
+                // Baris per obat dalam racikan: harga beli & harga jual ikut ditampilkan
+                $row['nomor'] = '';
+                $row['nama_brng'] = str_repeat("\u{00A0}", 4) . ' - ' . $row['nama_brng'];
+                $row['is_header'] = 0;
+                $row['is_ingredient'] = 1;
+
                 $ingredient_rows[] = $row;
             }
         }
@@ -846,16 +1394,22 @@ class Admin extends AdminModule
         }
 
         $header_row['total'] = $total_racikan;
+        $header_row['harga_beli'] = $total_harga_beli_racikan;
+        $header_row['sub_harga_beli'] = $total_harga_beli_racikan;
+        $header_row['harga_jual'] = $header_row['biaya_obat'];
+        $header_row['is_header'] = 1;
+        $header_row['is_ingredient'] = 0;
         $header_row['embalase'] = $total_embalase_racikan;
         $header_row['tuslah'] = $total_tuslah_racikan;
         $header_row['no_rawat'] = $header['no_rawat'];
         $header_row['tgl_perawatan'] = $header['tgl_perawatan'];
         $header_row['jam'] = $header['jam'];
-        $header_row['kode_brng'] = '-'; 
-        
+        $header_row['kode_brng'] = '-';
+
         $jumlah_total_obat += $total_racikan;
         $jumlah_total_embalase += $total_embalase_racikan;
         $jumlah_total_tuslah += $total_tuslah_racikan;
+        $jumlah_total_harga_beli += $total_harga_beli_racikan;
 
         $detail_pemberian_obat[] = $header_row;
         
@@ -933,29 +1487,82 @@ class Admin extends AdminModule
         $tambahan_biaya[] = $row;
       }
 
+      $totalTagihan = (float) $biaya_registrasi
+        + (float) $jumlah_total
+        + (float) $jumlah_total_obat
+        + (float) $jumlah_total_embalase
+        + (float) $jumlah_total_tuslah
+        + (float) $jumlah_total_lab
+        + (float) $jumlah_total_radiologi
+        + (float) $jumlah_total_operasi
+        + (float) $jumlah_total_obat_operasi
+        + (float) $jumlah_total_obat_pulang
+        + (float) $jumlah_total_tambahan;
+
+      $billingTerakhir = $this->db('mlite_billing')
+        ->where('no_rawat', $_POST['no_rawat'])
+        ->like('kd_billing', 'RJ%')
+        ->desc('id_billing')
+        ->oneArray();
+
+      $potonganAktif = (float) ($billingTerakhir['potongan'] ?? 0);
+      $jumlahHarusBayarAktif = isset($billingTerakhir['jumlah_harus_bayar'])
+        ? (float) $billingTerakhir['jumlah_harus_bayar']
+        : max(0, $totalTagihan - $potonganAktif);
+      $jumlahBayarAktif = (float) ($billingTerakhir['jumlah_bayar'] ?? 0);
+      $kembalianAktif = $jumlahBayarAktif - $jumlahHarusBayarAktif;
+
+      $billingParsialEnabled = $this->isBillingParsialEnabled();
+      $splitBill = null;
+      $splitHistory = [];
+      if ($billingParsialEnabled) {
+        $splitTotals = [
+          'ADMIN' => (float) $biaya_registrasi,
+          'TINDAKAN' => (float) $jumlah_total,
+          'OBAT' => (float) ($jumlah_total_obat + $jumlah_total_embalase + $jumlah_total_tuslah),
+          'LAB' => (float) $jumlah_total_lab,
+          'RAD' => (float) $jumlah_total_radiologi,
+          'OPERASI' => (float) ($jumlah_total_operasi + $jumlah_total_obat_operasi),
+          'TAMBAHAN' => (float) ($jumlah_total_obat_pulang + $jumlah_total_tambahan)
+        ];
+        $splitBill = $this->buildSplitBillSummary($_POST['no_rawat'], $splitTotals);
+        $splitHistory = $this->getSplitBillHistory($_POST['no_rawat']);
+      }
+
       echo $this->draw('rincian.html', [
         'rawat_jl_dr' => $rawat_jl_dr,
         'rawat_jl_pr' => $rawat_jl_pr,
         'rawat_jl_drpr' => $rawat_jl_drpr,
-        'tindakan' => $tindakan,
-        'jumlah_total' => $jumlah_total,
-        'jumlah_total_obat' => $jumlah_total_obat,
-        'jumlah_total_embalase' => $jumlah_total_embalase,
-        'jumlah_total_tuslah' => $jumlah_total_tuslah,
+        'tindakan' => htmlspecialchars_array($tindakan),
+        'jumlah_total' => htmlspecialchars_array($jumlah_total),
+        'jumlah_total_obat' => htmlspecialchars_array($jumlah_total_obat),
+        'jumlah_total_embalase' => htmlspecialchars_array($jumlah_total_embalase),
+        'jumlah_total_tuslah' => htmlspecialchars_array($jumlah_total_tuslah),
+        'jumlah_total_harga_beli' => $jumlah_total_harga_beli,
         'poliklinik' => htmlspecialchars_array($poliklinik),
         'biaya_registrasi' => htmlspecialchars_array($poliklinik)['registrasi'],
         'detail_pemberian_obat' => htmlspecialchars_array($detail_pemberian_obat),
-        'periksa_lab' => $periksa_lab,
-        'jumlah_total_lab' => $jumlah_total_lab,
-        'periksa_radiologi' => $periksa_radiologi,
-        'jumlah_total_radiologi' => $jumlah_total_radiologi,
-        'jumlah_total_operasi' => $jumlah_total_operasi,
-        'jumlah_total_obat_operasi' => $jumlah_total_obat_operasi,
+        'periksa_lab' => htmlspecialchars_array($periksa_lab),
+        'jumlah_total_lab' => htmlspecialchars_array($jumlah_total_lab),
+        'periksa_radiologi' => htmlspecialchars_array($periksa_radiologi),
+        'jumlah_total_radiologi' => htmlspecialchars_array($jumlah_total_radiologi),
+        'jumlah_total_operasi' => htmlspecialchars_array($jumlah_total_operasi),
+        'jumlah_total_obat_operasi' => htmlspecialchars_array($jumlah_total_obat_operasi),
         'resep_pulang' => htmlspecialchars_array($resep_pulang),
-        'jumlah_total_obat_pulang' => $jumlah_total_obat_pulang,
-        'tambahan_biaya' => $tambahan_biaya,
-        'jumlah_total_tambahan' => $jumlah_total_tambahan,
-        'no_rawat' => htmlspecialchars($_POST['no_rawat'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+        'jumlah_total_obat_pulang' => htmlspecialchars_array($jumlah_total_obat_pulang),
+        'tambahan_biaya' => htmlspecialchars_array($tambahan_biaya),
+        'jumlah_total_tambahan' => htmlspecialchars_array($jumlah_total_tambahan),
+        'total_tagihan' => htmlspecialchars_array($totalTagihan),
+        'billing_terakhir' => htmlspecialchars_array($billingTerakhir ?? []),
+        'potongan_aktif' => htmlspecialchars_array($potonganAktif),
+        'jumlah_harus_bayar_aktif' => htmlspecialchars_array($jumlahHarusBayarAktif),
+        'jumlah_bayar_aktif' => htmlspecialchars_array($jumlahBayarAktif),
+        'kembalian_aktif' => htmlspecialchars_array($kembalianAktif > 0 ? $kembalianAktif : 0),
+        'no_rawat' => htmlspecialchars($_POST['no_rawat'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+        'billing_control' => htmlspecialchars_array($billingControl),
+        'billing_parsial_enabled' => $billingParsialEnabled ? 'true' : 'false',
+        'split_bill' => htmlspecialchars_array($splitBill),
+        'split_history' => htmlspecialchars_array($splitHistory)
       ]);
       exit();
     }
@@ -980,6 +1587,19 @@ class Admin extends AdminModule
         ->like('databarang.nama_brng', '%'.htmlspecialchars($_POST['obat'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
         ->limit(10)
         ->toArray();
+      $terapkanBatch = trim((string)$this->settings->get('farmasi.terapkan_no_batch')) !== 'Tidak';
+      foreach ($obat as &$row) {
+        if ($terapkanBatch) {
+          $efo = \Systems\PharmacyBatches::getOldestPortion($this->db()->pdo(), $row['kode_brng'], $this->settings->get('farmasi.deporalan'));
+          if ($efo && trim((string)$efo['no_batch']) !== '' && $efo['no_batch'] !== '0') {
+            $row['no_batch_fefo'] = $efo['no_batch'];
+            $row['expire_fefo'] = $efo['expire'];
+            $row['stok_batch_fefo'] = $efo['stok'];
+            $row['h_beli_batch_fefo'] = $efo['h_beli'];
+          }
+        }
+      }
+      unset($row);
       echo $this->draw('obat.html', ['obat' => htmlspecialchars_array($obat)]);
       exit();
     }
@@ -1066,8 +1686,101 @@ class Admin extends AdminModule
 
     }
 
+    public function postSplitpay()
+    {
+      if (!$this->isBillingParsialEnabled()) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 'error', 'message' => 'Fitur billing parsial/split bill tidak diaktifkan.']);
+        exit();
+      }
+
+      $billingControl = $this->getBillingClosingState($_POST['no_rawat'] ?? '');
+      if (!$billingControl['exists']) {
+        $this->respondBillingLock($billingControl, true);
+      }
+
+      if (!$this->userIsAdmin() && !($billingControl['is_exam_closed'] ?? false)) {
+        $this->respondBillingLock($billingControl, true);
+      }
+
+      if (!$this->userIsAdmin() && ($billingControl['edit_locked'] ?? false) && ($billingControl['is_paid'] ?? false)) {
+        $this->respondBillingLock($billingControl, true);
+      }
+
+      $noRawat = trim((string) ($_POST['no_rawat'] ?? ''));
+      $kelompok = strtoupper(trim((string) ($_POST['kelompok'] ?? '')));
+      $metode = trim((string) ($_POST['metode'] ?? 'Tunai'));
+      $jumlah = (float) str_replace(',', '.', (string) ($_POST['jumlah_bayar'] ?? 0));
+
+      $allowed = ['ADMIN', 'TINDAKAN', 'OBAT', 'LAB', 'RAD', 'OPERASI', 'TAMBAHAN'];
+      if ($noRawat === '' || $kelompok === '' || !in_array($kelompok, $allowed, true) || $jumlah <= 0) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 'error', 'message' => 'Data pembayaran split bill tidak valid.']);
+        exit();
+      }
+
+      $totals = $this->calculateSplitBillGroupTotals($noRawat, 'Ralan');
+      $summary = $this->buildSplitBillSummary($noRawat, $totals);
+      $remaining = 0;
+      foreach (($summary['groups'] ?? []) as $g) {
+        if (($g['kelompok'] ?? '') === $kelompok) {
+          $remaining = (float) ($g['remaining'] ?? 0);
+          break;
+        }
+      }
+      if ($remaining <= 0) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 'error', 'message' => 'Kelompok billing sudah lunas.']);
+        exit();
+      }
+      if ($jumlah > $remaining) {
+        $jumlah = $remaining;
+      }
+
+      try {
+        $pdo = $this->core->db()->pdo();
+        $pdo->beginTransaction();
+
+        $stmt = $pdo->prepare("INSERT INTO mlite_billing_pembayaran (no_rawat, tgl_bayar, jam_bayar, metode, jumlah_bayar, id_user, keterangan)
+          VALUES (?, ?, ?, ?, ?, ?, ?)");
+        $stmt->execute([
+          $noRawat,
+          date('Y-m-d'),
+          date('H:i:s'),
+          $metode !== '' ? $metode : 'Tunai',
+          $jumlah,
+          (int) $this->core->getUserInfo('id'),
+          'Split bill'
+        ]);
+
+        $pembayaranId = (int) $pdo->lastInsertId();
+
+        $stmt = $pdo->prepare("INSERT INTO mlite_billing_pembayaran_detail (pembayaran_id, kelompok, jumlah_alokasi) VALUES (?, ?, ?)");
+        $stmt->execute([$pembayaranId, $kelompok, $jumlah]);
+
+        $pdo->commit();
+      } catch (\Exception $e) {
+        try { $this->core->db()->pdo()->rollBack(); } catch (\Exception $x) {}
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 'error', 'message' => 'Gagal menyimpan pembayaran split bill.']);
+        exit();
+      }
+
+      $summary = $this->buildSplitBillSummary($noRawat, $this->calculateSplitBillGroupTotals($noRawat, 'Ralan'));
+      $this->updateStatusBayarFromSplitSummary($noRawat, $summary);
+
+      header('Content-Type: application/json');
+      echo json_encode(['status' => 'success', 'message' => 'Pembayaran split bill berhasil disimpan.']);
+      exit();
+    }
+
     public function postSave()
     {
+      $billingControl = $this->getBillingClosingState($_POST['no_rawat'] ?? '');
+      if ($billingControl['edit_locked']) {
+        $this->respondBillingLock($billingControl, true);
+      }
+
       $_POST['id_user']	= $this->core->getUserInfo('id');
 
       if($this->settings('keuangan', 'jurnal_kasir') == 1) {
@@ -1282,6 +1995,11 @@ class Admin extends AdminModule
       if($query) {
         $this->db('reg_periksa')->where('no_rawat', $_POST['no_rawat'])->update(['status_bayar' => 'Sudah Bayar']);
       }
+      header('Content-Type: application/json');
+      echo json_encode([
+        'status' => $query ? 'success' : 'error',
+        'message' => $query ? 'Billing berhasil disimpan.' : 'Billing gagal disimpan.'
+      ]);
       exit();
     }
 
@@ -1292,6 +2010,11 @@ class Admin extends AdminModule
         if (!$this->core->checkPermission($username, 'can_create', 'kasir_rawat_jalan')) {
             echo json_encode(['status' => 'error', 'message' => 'You do not have permission to access this resource']);
             exit;
+        }
+
+        $billingControl = $this->getBillingClosingState($payload['no_rawat'] ?? '');
+        if ($billingControl['edit_locked']) {
+            $this->respondBillingLock($billingControl, true);
         }
 
         $payload['id_user'] = $this->db('mlite_users')->where('username', $username)->oneArray()['id'];
@@ -1541,6 +2264,11 @@ class Admin extends AdminModule
     {
         try {
             $payload = json_decode(file_get_contents('php://input'), true);
+            $billingControl = $this->getBillingClosingState($payload['no_rawat'] ?? '');
+            if ($billingControl['edit_locked']) {
+                $this->respondBillingLock($billingControl, true);
+            }
+
             $type = $payload['type'] ?? '';
             
             if ($type === 'tindakan') {
@@ -1574,6 +2302,28 @@ class Admin extends AdminModule
                 $payload['jml'] = $payload['jml'] ?? $payload['jumlah'] ?? 0;
                 $kd_bangsal = $payload['kd_bangsal'] ?? $this->settings->get('farmasi.deporalan');
                 $get_gudangbarang = $this->db('gudangbarang')->where('kode_brng', $payload['kode_brng'])->where('kd_bangsal', $kd_bangsal)->oneArray();
+                if (!$get_gudangbarang) { $get_gudangbarang = ['stok' => 0, 'no_batch' => '0', 'no_faktur' => '0']; }
+
+                // Baca detail sebelum dihapus: kembalikan ke batch asal
+                $detail_rows = $this->db('detail_pemberian_obat')
+                    ->where('tgl_perawatan', $payload['tgl_peresepan'])
+                    ->where('jam', $payload['jam_peresepan'])
+                    ->where('no_rawat', $payload['no_rawat'])
+                    ->where('kode_brng', $payload['kode_brng'])
+                    ->where('status', 'Ralan')
+                    ->where('kd_bangsal', $kd_bangsal)
+                    ->toArray();
+                foreach ($detail_rows as $detail_row) {
+                    \Systems\PharmacyBatches::credit(
+                        $this->db()->pdo(),
+                        $payload['kode_brng'],
+                        $kd_bangsal,
+                        $detail_row['no_batch'],
+                        $detail_row['no_faktur'],
+                        $detail_row['jml'],
+                        $detail_row['h_beli']
+                    );
+                }
 
                 $this->db('gudangbarang')
                     ->where('kode_brng', $payload['kode_brng'])
@@ -1582,23 +2332,54 @@ class Admin extends AdminModule
                         'stok' => $get_gudangbarang['stok'] + $payload['jml']
                     ]);
 
-                $this->db('riwayat_barang_medis')
-                    ->save([
-                        'kode_brng' => $payload['kode_brng'],
-                        'stok_awal' => $get_gudangbarang['stok'],
-                        'masuk' => $payload['jml'],
-                        'keluar' => '0',
-                        'stok_akhir' => $get_gudangbarang['stok'] + $payload['jml'],
-                        'posisi' => 'Pemberian Obat',
-                        'tanggal' => $payload['tgl_peresepan'],
-                        'jam' => $payload['jam_peresepan'],
-                        'petugas' => $this->core->getUserInfo('fullname', null, true),
-                        'kd_bangsal' => $kd_bangsal,
-                        'status' => 'Hapus',
-                        'no_batch' => $get_gudangbarang['no_batch'],
-                        'no_faktur' => $get_gudangbarang['no_faktur'],
-                        'keterangan' => $payload['no_rawat'] . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $payload['no_rawat']) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $payload['no_rawat']))
-                    ]);
+                // Riwayat Hapus per batch asal
+                if (!empty($detail_rows)) {
+                    foreach ($detail_rows as $detail_row) {
+                        $this->db('riwayat_barang_medis')
+                            ->save([
+                                'kode_brng' => $payload['kode_brng'],
+                                'stok_awal' => $get_gudangbarang['stok'],
+                                'masuk' => $detail_row['jml'],
+                                'keluar' => '0',
+                                'stok_akhir' => $get_gudangbarang['stok'] + $payload['jml'],
+                                'posisi' => 'Pemberian Obat',
+                                'tanggal' => $payload['tgl_peresepan'],
+                                'jam' => $payload['jam_peresepan'],
+                                'petugas' => $this->core->getUserInfo('fullname', null, true),
+                                'kd_bangsal' => $kd_bangsal,
+                                'status' => 'Hapus',
+                                'no_batch' => $detail_row['no_batch'],
+                                'no_faktur' => $detail_row['no_faktur'],
+                                'keterangan' => $payload['no_rawat'] . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $payload['no_rawat']) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $payload['no_rawat']))
+                            ]);
+                    }
+                } else {
+                    \Systems\PharmacyBatches::credit(
+                        $this->db()->pdo(),
+                        $payload['kode_brng'],
+                        $kd_bangsal,
+                        $get_gudangbarang['no_batch'],
+                        $get_gudangbarang['no_faktur'],
+                        (float) $payload['jml']
+                    );
+                    $this->db('riwayat_barang_medis')
+                        ->save([
+                            'kode_brng' => $payload['kode_brng'],
+                            'stok_awal' => $get_gudangbarang['stok'],
+                            'masuk' => $payload['jml'],
+                            'keluar' => '0',
+                            'stok_akhir' => $get_gudangbarang['stok'] + $payload['jml'],
+                            'posisi' => 'Pemberian Obat',
+                            'tanggal' => $payload['tgl_peresepan'],
+                            'jam' => $payload['jam_peresepan'],
+                            'petugas' => $this->core->getUserInfo('fullname', null, true),
+                            'kd_bangsal' => $kd_bangsal,
+                            'status' => 'Hapus',
+                            'no_batch' => $get_gudangbarang['no_batch'],
+                            'no_faktur' => $get_gudangbarang['no_faktur'],
+                            'keterangan' => $payload['no_rawat'] . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $payload['no_rawat']) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $payload['no_rawat']))
+                        ]);
+                }
 
                 $this->db('detail_pemberian_obat')
                     ->where('tgl_perawatan', $payload['tgl_peresepan'])
@@ -1645,6 +2426,11 @@ class Admin extends AdminModule
         $kat = $payload['kat'] ?? '';
 
         try {
+            $billingControl = $this->getBillingClosingState($payload['no_rawat'] ?? '');
+            if ($billingControl['edit_locked']) {
+                $this->respondBillingLock($billingControl, true);
+            }
+
             if($kat == 'tindakan') {
                 $jns_perawatan = $this->db('jns_perawatan')->where('kd_jenis_prw', $payload['kd_jenis_prw'])->oneArray();
                 if($payload['provider'] == 'rawat_jl_dr') {
@@ -1706,31 +2492,57 @@ class Admin extends AdminModule
             }
 
             if($kat == 'obat') {
-                $get_gudangbarang = $this->db('gudangbarang')->where('kode_brng', $payload['kd_jenis_prw'])->where('kd_bangsal', $this->settings->get('farmasi.deporalan'))->oneArray();
+                $tmp_gudang = $this->db('gudangbarang')->where('kode_brng', $payload['kd_jenis_prw'])->where('kd_bangsal', $this->settings->get('farmasi.deporalan'))->oneArray();
+                $get_gudangbarang = $tmp_gudang ?: ['stok' => 0, 'no_batch' => '0', 'no_faktur' => '0'];
                 $get_databarang = $this->db('databarang')->where('kode_brng', $payload['kd_jenis_prw'])->oneArray();
+
+                // Alokasi FEFO per batch
+                $terapkanBatch = trim((string)$this->settings->get('farmasi.terapkan_no_batch')) !== 'Tidak';
+                $portions = \Systems\PharmacyBatches::allocateWithFallback($this->db()->pdo(), $payload['kd_jenis_prw'], $this->settings->get('farmasi.deporalan'), (float)$payload['jml']);
+                foreach ($portions as &$portion) {
+                    if ((float)$portion['h_beli'] <= 0) {
+                        $portion['h_beli'] = (float) ($get_databarang['h_beli'] ?? 0);
+                    }
+                }
+                unset($portion);
+                if (!$terapkanBatch) {
+                    $jual_master = (float) ($get_databarang['dasar'] ?? 0);
+                    $portions = [[
+                        'no_batch' => $portions[0]['no_batch'] ?? ($get_gudangbarang['no_batch'] ?? '0'),
+                        'no_faktur' => $portions[0]['no_faktur'] ?? ($get_gudangbarang['no_faktur'] ?? '0'),
+                        'h_beli' => $jual_master,
+                        'expire' => null,
+                        'jml' => (float) $payload['jml'],
+                    ]];
+                }
+                $keluar = 0;
+                foreach ($portions as $portion) {
+                    $keluar += (float) $portion['jml'];
+                }
 
                 $this->db('gudangbarang')
                     ->where('kode_brng', $payload['kd_jenis_prw'])
                     ->where('kd_bangsal', $this->settings->get('farmasi.deporalan'))
                     ->update([
-                        'stok' => $get_gudangbarang['stok'] - $payload['jml']
+                        'stok' => $get_gudangbarang['stok'] - $keluar
                     ]);
 
+                foreach ($portions as $portion) {
                 $this->db('riwayat_barang_medis')
                     ->save([
                         'kode_brng' => $payload['kd_jenis_prw'],
                         'stok_awal' => $get_gudangbarang['stok'],
                         'masuk' => '0',
-                        'keluar' => $payload['jml'],
-                        'stok_akhir' => $get_gudangbarang['stok'] - $payload['jml'],
+                        'keluar' => $portion['jml'],
+                        'stok_akhir' => $get_gudangbarang['stok'] - $keluar,
                         'posisi' => 'Pemberian Obat',
                         'tanggal' => $payload['tgl_perawatan'],
                         'jam' => $payload['jam_rawat'],
                         'petugas' => $this->core->getUserInfo('fullname', null, true),
                         'kd_bangsal' => $this->settings->get('farmasi.deporalan'),
                         'status' => 'Simpan',
-                        'no_batch' => $get_gudangbarang['no_batch'],
-                        'no_faktur' => $get_gudangbarang['no_faktur'],
+                        'no_batch' => $portion['no_batch'],
+                        'no_faktur' => $portion['no_faktur'],
                         'keterangan' => $payload['no_rawat'] . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $payload['no_rawat']) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $payload['no_rawat']))
                     ]);
 
@@ -1740,17 +2552,18 @@ class Admin extends AdminModule
                         'jam' => $payload['jam_rawat'],
                         'no_rawat' => $payload['no_rawat'],
                         'kode_brng' => $payload['kd_jenis_prw'],
-                        'h_beli' => $get_databarang['h_beli'],
-                        'biaya_obat' => $payload['biaya'],
-                        'jml' => $payload['jml'],
+                        'h_beli' => $portion['h_beli'],
+                        'biaya_obat' => isset($payload['biaya']) ? $payload['biaya'] : $portion['h_beli'],
+                        'jml' => $portion['jml'],
                         'embalase' => '0',
                         'tuslah' => '0',
-                        'total' => $payload['biaya'] * $payload['jml'],
+                        'total' => (isset($payload['biaya']) ? $payload['biaya'] : $portion['h_beli']) * $portion['jml'],
                         'status' => 'Ralan',
                         'kd_bangsal' => $this->settings->get('farmasi.deporalan'),
-                        'no_batch' => $get_gudangbarang['no_batch'],
-                        'no_faktur' => $get_gudangbarang['no_faktur']
+                        'no_batch' => $portion['no_batch'],
+                        'no_faktur' => $portion['no_faktur']
                     ]);
+                }
 
                 if (isset($payload['aturan_pakai'])) {
                     $this->db('aturan_pakai')
@@ -1783,35 +2596,61 @@ class Admin extends AdminModule
                 $items = $payload['items'] ?? [];
                 
                 foreach ($items as $item) {
-                  $get_gudangbarang = $this->db('gudangbarang')->where('kode_brng', $item['kode_brng'])->where('kd_bangsal', $this->settings->get('farmasi.deporalan'))->oneArray();
+                  $tmp_gudang = $this->db('gudangbarang')->where('kode_brng', $item['kode_brng'])->where('kd_bangsal', $this->settings->get('farmasi.deporalan'))->oneArray();
+                  $get_gudangbarang = $tmp_gudang ?: ['stok' => 0, 'no_batch' => '0', 'no_faktur' => '0'];
                   $kapasitas = $this->db('databarang')->where('kode_brng', $item['kode_brng'])->oneArray();
                   
                   // Calculate total quantity needed: (packets * content per packet) / capacity
                   $jml = $payload['jml'] * $item['kandungan'];
                   $jml = round(($jml / ($kapasitas['kapasitas'] > 0 ? $kapasitas['kapasitas'] : 1)), 1);
 
+                  // Alokasi FEFO per batch
+                  $terapkanBatch = trim((string)$this->settings->get('farmasi.terapkan_no_batch')) !== 'Tidak';
+                  $portions = \Systems\PharmacyBatches::allocateWithFallback($this->db()->pdo(), $item['kode_brng'], $this->settings->get('farmasi.deporalan'), (float)$jml);
+                  foreach ($portions as &$portion) {
+                    if ((float)$portion['h_beli'] <= 0) {
+                      $portion['h_beli'] = (float) ($kapasitas['h_beli'] ?? 0);
+                    }
+                  }
+                  unset($portion);
+                  if (!$terapkanBatch) {
+                    $jual_master = (float) ($kapasitas['dasar'] ?? 0);
+                    $portions = [[
+                      'no_batch' => $portions[0]['no_batch'] ?? ($get_gudangbarang['no_batch'] ?? '0'),
+                      'no_faktur' => $portions[0]['no_faktur'] ?? ($get_gudangbarang['no_faktur'] ?? '0'),
+                      'h_beli' => $jual_master,
+                      'expire' => null,
+                      'jml' => (float) $jml,
+                    ]];
+                  }
+                  $keluar = 0;
+                  foreach ($portions as $portion) {
+                    $keluar += (float) $portion['jml'];
+                  }
+
                   $this->db('gudangbarang')
                   ->where('kode_brng', $item['kode_brng'])
                   ->where('kd_bangsal', $this->settings->get('farmasi.deporalan'))
                   ->update([
-                    'stok' => $get_gudangbarang['stok'] - $jml
+                    'stok' => $get_gudangbarang['stok'] - $keluar
                   ]);
 
+                  foreach ($portions as $portion) {
                   $this->db('riwayat_barang_medis')
                     ->save([
                       'kode_brng' => $item['kode_brng'],
                       'stok_awal' => $get_gudangbarang['stok'],
                       'masuk' => '0',
-                      'keluar' => $jml,
-                      'stok_akhir' => $get_gudangbarang['stok'] - $jml,
+                      'keluar' => $portion['jml'],
+                      'stok_akhir' => $get_gudangbarang['stok'] - $keluar,
                       'posisi' => 'Pemberian Obat',
                       'tanggal' => $payload['tgl_perawatan'],
                       'jam' => $payload['jam_rawat'],
                       'petugas' => $this->core->getUserInfo('fullname', null, true),
                       'kd_bangsal' => $this->settings->get('farmasi.deporalan'),
                       'status' => 'Simpan',
-                      'no_batch' => $get_gudangbarang['no_batch'],
-                      'no_faktur' => $get_gudangbarang['no_faktur'],
+                      'no_batch' => $portion['no_batch'],
+                      'no_faktur' => $portion['no_faktur'],
                       'keterangan' => $payload['no_rawat'] . ' ' . $this->core->getRegPeriksaInfo('no_rkm_medis', $payload['no_rawat']) . ' ' . $this->core->getPasienInfo('nm_pasien', $this->core->getRegPeriksaInfo('no_rkm_medis', $payload['no_rawat']))
                     ]);
 
@@ -1821,17 +2660,18 @@ class Admin extends AdminModule
                       'jam' => $payload['jam_rawat'],
                       'no_rawat' => $payload['no_rawat'],
                       'kode_brng' => $item['kode_brng'],
-                      'h_beli' => $kapasitas['h_beli'],
-                      'biaya_obat' => $kapasitas['dasar'],
-                      'jml' => $jml,
+                      'h_beli' => $portion['h_beli'],
+                      'biaya_obat' => $portion['h_beli'],
+                      'jml' => $portion['jml'],
                       'embalase' => '0',
                       'tuslah' => '0',
-                      'total' => $kapasitas['dasar'] * $jml,
+                      'total' => $portion['h_beli'] * $portion['jml'],
                       'status' => 'Ralan',
                       'kd_bangsal' => $this->settings->get('farmasi.deporalan'),
-                      'no_batch' => $get_gudangbarang['no_batch'],
-                      'no_faktur' => $get_gudangbarang['no_faktur']
+                      'no_batch' => $portion['no_batch'],
+                      'no_faktur' => $portion['no_faktur']
                     ]);
+                  }
 
                   $this->db('detail_obat_racikan')
                     ->save([
@@ -1897,23 +2737,94 @@ class Admin extends AdminModule
         exit;
     }
 
-    public function anyFaktur()
+    /**
+     * Render halaman faktur rawat jalan (?show=besar) menjadi HTML dan
+     * regenerate PDF invoices (uploads/invoices/<kd_billing>.pdf) +
+     * cache konten esignature (admin/tmp/faktur.ralan.<ref>.html).
+     * Dipanggil dari anyFaktur() (HTTP) maupun plugin esignature
+     * agar PDF e-Signature identik dengan halaman cetak faktur.
+     *
+     * @param string $noRawat
+     * @param bool   $throwOnError true = lempar exception (pemanggil internal),
+     *                             false = perilaku lama (echo pesan + exit)
+     * @return string HTML faktur
+     */
+    /**
+     * Konfigurasi font mPDF khusus PDF faktur: mendaftarkan font Verdana bila
+     * tersedia di sistem (macOS: /System/Library/Fonts/Supplemental, Windows:
+     * C:/Windows/Fonts, Linux: paket msttcorefonts, atau assets/fonts).
+     * Halaman faktur memakai font-family verdana; tanpa pendaftaran ini mPDF
+     * mensubstitusi ke DejaVu Sans Condensed sehingga PDF beda dengan tampilan
+     * browser. Jika Verdana tidak ditemukan, kembalikan [] — PDF tetap dibuat
+     * dengan font bawaan mPDF seperti sebelumnya.
+     *
+     * @return array config Mpdf ('fontDir' + 'fontdata') atau []
+     */
+    private function fakturMpdfFontConfig()
+    {
+        $styles = [
+            'R'  => 'Verdana.ttf',
+            'B'  => 'Verdana Bold.ttf',
+            'I'  => 'Verdana Italic.ttf',
+            'BI' => 'Verdana Bold Italic.ttf',
+        ];
+        $candidates = [
+            BASE_DIR . '/assets/fonts',
+            '/System/Library/Fonts/Supplemental',
+            '/System/Library/Fonts',
+            '/Library/Fonts',
+            'C:/Windows/Fonts',
+            '/usr/share/fonts/truetype/msttcorefonts',
+        ];
+
+        $foundDirs = [];
+        foreach ($candidates as $dir) {
+            $lengkap = true;
+            foreach ($styles as $file) {
+                if (!is_file(rtrim($dir, '/\\') . '/' . $file)) {
+                    $lengkap = false;
+                    break;
+                }
+            }
+            if ($lengkap) {
+                $foundDirs[] = rtrim($dir, '/\\');
+            }
+        }
+        if (empty($foundDirs)) {
+            return [];
+        }
+
+        $fontdata = (new \Mpdf\Config\FontVariables())->getDefaults()['fontdata'];
+        $fontdata['verdana'] = $styles;
+
+        $fontDirs = (new \Mpdf\Config\ConfigVariables())->getDefaults()['fontDir'];
+        if (!is_array($fontDirs)) {
+            $fontDirs = [$fontDirs];
+        }
+
+        return [
+            'fontDir'  => array_merge($fontDirs, $foundDirs),
+            'fontdata' => $fontdata,
+        ];
+    }
+
+    public function buildFakturBesar($noRawat, $throwOnError = false)
     {
       $settings = $this->settings('settings');
       $this->tpl->set('settings', $this->tpl->noParse_array(htmlspecialchars_array($settings)));
-      $show = isset($_GET['show']) ? $_GET['show'] : "";
-      switch($show){
-       default:
-        if($this->db('mlite_billing')->where('no_rawat', $_POST['no_rawat'])->like('kd_billing', 'RJ%')->oneArray()) {
-          echo 'OK';
+      $billingControl = $this->getBillingClosingState($noRawat);
+      if (!$billingControl['billing_exists']) {
+        if ($throwOnError) {
+          throw new \RuntimeException('Data faktur belum disimpan. Silahkan simpan dulu sebelum mencetak.');
         }
-        break;
-        case "besar":
-        $result = $this->db('mlite_billing')->where('no_rawat', $_GET['no_rawat'])->like('kd_billing', 'RJ%')->desc('id_billing')->oneArray();
+        echo 'Data faktur belum disimpan. Silahkan simpan dulu sebelum mencetak.';
+        exit();
+      }
+        $result = $this->db('mlite_billing')->where('no_rawat', $noRawat)->like('kd_billing', 'RJ%')->desc('id_billing')->oneArray();
 
         $result_detail['poliklinik'] = $this->db('poliklinik')
           ->join('reg_periksa', 'reg_periksa.kd_poli = poliklinik.kd_poli')
-          ->where('reg_periksa.no_rawat', $_GET['no_rawat'])
+          ->where('reg_periksa.no_rawat', $noRawat)
           ->oneArray();
 
         $result_detail['rawat_jl_dr'] = $this->db('rawat_jl_dr')
@@ -1922,7 +2833,7 @@ class Admin extends AdminModule
           ->select(['jml' => 'COUNT(rawat_jl_dr.kd_jenis_prw)'])
           ->select(['total_biaya_rawat_dr' => 'SUM(rawat_jl_dr.biaya_rawat)'])
           ->join('jns_perawatan', 'jns_perawatan.kd_jenis_prw = rawat_jl_dr.kd_jenis_prw')
-          ->where('rawat_jl_dr.no_rawat', $_GET['no_rawat'])
+          ->where('rawat_jl_dr.no_rawat', $noRawat)
           ->group('jns_perawatan.nm_perawatan')
           ->toArray();
 
@@ -1937,7 +2848,7 @@ class Admin extends AdminModule
           ->select(['jml' => 'COUNT(rawat_jl_pr.kd_jenis_prw)'])
           ->select(['total_biaya_rawat_pr' => 'SUM(rawat_jl_pr.biaya_rawat)'])
           ->join('jns_perawatan', 'jns_perawatan.kd_jenis_prw = rawat_jl_pr.kd_jenis_prw')
-          ->where('rawat_jl_pr.no_rawat', $_GET['no_rawat'])
+          ->where('rawat_jl_pr.no_rawat', $noRawat)
           ->group('jns_perawatan.nm_perawatan')
           ->toArray();
 
@@ -1952,7 +2863,7 @@ class Admin extends AdminModule
           ->select(['jml' => 'COUNT(rawat_jl_drpr.kd_jenis_prw)'])
           ->select(['total_biaya_rawat_drpr' => 'SUM(rawat_jl_drpr.biaya_rawat)'])
           ->join('jns_perawatan', 'jns_perawatan.kd_jenis_prw = rawat_jl_drpr.kd_jenis_prw')
-          ->where('rawat_jl_drpr.no_rawat', $_GET['no_rawat'])
+          ->where('rawat_jl_drpr.no_rawat', $noRawat)
           ->group('jns_perawatan.nm_perawatan')
           ->toArray();
 
@@ -1963,14 +2874,14 @@ class Admin extends AdminModule
 
         // Exclude racikan items from detail_pemberian_obat
         $exclude_jams = [];
-        $racikan_jams = $this->db('detail_obat_racikan')->where('no_rawat', $_GET['no_rawat'])->toArray();
+        $racikan_jams = $this->db('detail_obat_racikan')->where('no_rawat', $noRawat)->toArray();
         foreach($racikan_jams as $rj) {
             $exclude_jams[] = $rj['jam'];
         }
 
         $query_pemberian = $this->db('detail_pemberian_obat')
           ->join('databarang', 'databarang.kode_brng=detail_pemberian_obat.kode_brng')
-          ->where('no_rawat', $_GET['no_rawat'])
+          ->where('no_rawat', $noRawat)
           ->where('detail_pemberian_obat.status', 'Ralan');
         
         if(!empty($exclude_jams)) {
@@ -1981,7 +2892,7 @@ class Admin extends AdminModule
 
         // Fetch racikan items
         $rows_obat_racikan = $this->db('obat_racikan')
-          ->where('no_rawat', $_GET['no_rawat'])
+          ->where('no_rawat', $noRawat)
           ->toArray();
 
         foreach ($rows_obat_racikan as $header) {
@@ -2006,7 +2917,7 @@ class Admin extends AdminModule
             if ($row) {
                 $total_racikan += $row['total'];
 
-                $row['nama_brng'] = "&nbsp;&nbsp;&nbsp;&nbsp; - " . $row['nama_brng'];
+                $row['nama_brng'] = str_repeat("\u{00A0}", 4) . ' - ' . $row['nama_brng'];
                 $row['total'] = 0;
                 $row['jml'] = 0;
                 $row['biaya_obat'] = 0;
@@ -2040,7 +2951,7 @@ class Admin extends AdminModule
 
         $result_detail['periksa_lab'] = $this->db('periksa_lab')
           ->join('jns_perawatan_lab', 'jns_perawatan_lab.kd_jenis_prw=periksa_lab.kd_jenis_prw')
-          ->where('no_rawat', $_GET['no_rawat'])
+          ->where('no_rawat', $noRawat)
           ->where('periksa_lab.status', 'Ralan')
           ->toArray();
 
@@ -2051,7 +2962,7 @@ class Admin extends AdminModule
 
         $result_detail['periksa_radiologi'] = $this->db('periksa_radiologi')
           ->join('jns_perawatan_radiologi', 'jns_perawatan_radiologi.kd_jenis_prw=periksa_radiologi.kd_jenis_prw')
-          ->where('no_rawat', $_GET['no_rawat'])
+          ->where('no_rawat', $noRawat)
           ->where('periksa_radiologi.status', 'Ralan')
           ->toArray();
 
@@ -2061,7 +2972,7 @@ class Admin extends AdminModule
         }
 
         $jumlah_total_operasi = 0;
-        $operasis = $this->db('operasi')->join('paket_operasi', 'paket_operasi.kode_paket=operasi.kode_paket')->where('no_rawat', $_GET['no_rawat'])->where('operasi.status', 'Ralan')->toArray();
+        $operasis = $this->db('operasi')->join('paket_operasi', 'paket_operasi.kode_paket=operasi.kode_paket')->where('no_rawat', $noRawat)->where('operasi.status', 'Ralan')->toArray();
         $result_detail['operasi'] = [];
         foreach ($operasis as $operasi) {
           $operasi['jumlah'] = $operasi['biayaoperator1']+$operasi['biayaoperator2']+$operasi['biayaoperator3']+$operasi['biayaasisten_operator1']+$operasi['biayaasisten_operator2']+$operasi['biayadokter_anak']+$operasi['biayaperawaat_resusitas']+$operasi['biayadokter_anestesi']+$operasi['biayaasisten_anestesi']+$operasi['biayabidan']+$operasi['biayaperawat_luar'];
@@ -2069,7 +2980,7 @@ class Admin extends AdminModule
           $result_detail['operasi'][] = $operasi;
         }
         $jumlah_total_obat_operasi = 0;
-        $obat_operasis = $this->db('beri_obat_operasi')->join('obatbhp_ok', 'obatbhp_ok.kd_obat=beri_obat_operasi.kd_obat')->where('no_rawat', $_GET['no_rawat'])->toArray();
+        $obat_operasis = $this->db('beri_obat_operasi')->join('obatbhp_ok', 'obatbhp_ok.kd_obat=beri_obat_operasi.kd_obat')->where('no_rawat', $noRawat)->toArray();
         $result_detail['obat_operasi'] = [];
         foreach ($obat_operasis as $obat_operasi) {
           $obat_operasi['harga'] = $obat_operasi['hargasatuan'] * $obat_operasi['jumlah'];
@@ -2079,29 +2990,66 @@ class Admin extends AdminModule
 
         $result_detail['resep_pulang'] = $this->db('resep_pulang')
           ->join('databarang', 'databarang.kode_brng=resep_pulang.kode_brng')
-          ->where('resep_pulang.no_rawat', $_GET['no_rawat'])
+          ->where('resep_pulang.no_rawat', $noRawat)
           ->toArray();
 
         $result_detail['tambahan_biaya'] = $this->db('tambahan_biaya')
-          ->where('no_rawat', $_GET['no_rawat'])
+          ->where('no_rawat', $noRawat)
           ->toArray();
 
-        $reg_periksa = $this->db('reg_periksa')->where('no_rawat', $_GET['no_rawat'])->oneArray();
+        $reg_periksa = $this->db('reg_periksa')->where('no_rawat', $noRawat)->oneArray();
         $pasien = $this->db('pasien')->where('no_rkm_medis', $reg_periksa['no_rkm_medis'])->oneArray();
 
 
         /* ===============================
-        * QR CODE
+        * E-SIGNATURE (TTE) + QR VERIFIKASI
+        * (QR umum admin/tmp/qrcode.png dihapus — baris tanda tangan
+        * Kasir kini memakai QR verifikasi e-Signature, lihat $qrCodeEsign)
         * =============================== */
-        $qr = QRCode::getMinimumQRCode(
-            $this->core->getUserInfo('fullname', null, true),
-            QR_ERROR_CORRECT_LEVEL_L
-        );
-        $im = $qr->createImage(4,4);
-        imagepng($im, BASE_DIR.'/'.ADMIN.'/tmp/qrcode.png');
-        imagedestroy($im);
+        $faktur_ref_id = convertNorawat($noRawat);
+        $list_esignature = [];
+        $sigs = $this->db('mlite_esignatures')
+            ->where('ref_type', 'faktur.ralan')
+            ->where('ref_id', $faktur_ref_id)
+            ->toArray();
+        // 1 (nama|jabatan) = 1 tampilan, ambil yang terbaru (urutan id ASC, overwrite)
+        $uniqueSigs = [];
+        foreach ($sigs as $s) {
+            $sigKey = trim($s['signer_name'] ?? '').'|'.trim($s['signer_role'] ?? '');
+            $uniqueSigs[$sigKey] = $s;
+        }
+        foreach ($uniqueSigs as $s) {
+            // TTE berbasis passphrase tidak menyimpan file gambar tanda tangan;
+            // cukup hash verifikasi + QR yang ditampilkan.
+            $sigPath = WEBAPPS_PATH.'/berkas/esignature/'.$s['signature_path'];
+            $verifyUrl = url(['esignature', 'verify', $s['signature_hash']]);
+            $qrEsignFile = 'qrcode_esign_'.$s['signature_hash'].'.png';
+            $qrEsignPath = BASE_DIR.'/'.ADMIN.'/tmp/'.$qrEsignFile;
+            if (!is_file($qrEsignPath)) {
+                $qrEsign = QRCode::getMinimumQRCode($verifyUrl, QR_ERROR_CORRECT_LEVEL_L);
+                $imEsign = $qrEsign->createImage(4, 4);
+                imagepng($imEsign, $qrEsignPath);
+                imagedestroy($imEsign);
+            }
+            $list_esignature[] = [
+                'gambar'  => (!empty($s['signature_path']) && file_exists($sigPath)) ? url().'/uploads/berkas/esignature/'.$s['signature_path'] : '',
+                'qr'      => url()."/".ADMIN."/tmp/".$qrEsignFile,
+                'verify'  => $verifyUrl,
+                'nama'    => $s['signer_name'],
+                'jabatan' => $s['signer_role'],
+                'waktu'   => date('d-m-Y H:i', strtotime($s['signed_at'])),
+            ];
+        }
 
-        $qrCode = url()."/".ADMIN."/tmp/qrcode.png";
+        // QR verifikasi e-Signature terbaru — menggantikan qrcode.png lama
+        // pada baris tanda tangan Kasir (kosong bila belum ditandatangani)
+        $qrCodeEsign = '';
+        $verifyEsign = '';
+        if (!empty($list_esignature)) {
+            $lastSig = end($list_esignature);
+            $qrCodeEsign = $lastSig['qr'];
+            $verifyEsign = $lastSig['verify'];
+        }
 
         /* ===============================
         * PREPARE TEMPLATE DATA
@@ -2112,7 +3060,10 @@ class Admin extends AdminModule
         $this->tpl->set('total_billing_obat', $total_detail_pemberian_obat);
         $this->tpl->set('billing_besar_detail', $result_detail);
         $this->tpl->set('pasien', $pasien);
-        $this->tpl->set('qrCode', $qrCode);
+        $this->tpl->set('qrCodeEsign', $qrCodeEsign);
+        $this->tpl->set('verifyEsign', $verifyEsign);
+        $this->tpl->set('faktur_ref_id', $faktur_ref_id);
+        $this->tpl->set('list_esignature', $list_esignature);
         $this->tpl->set('fullname', $this->core->getUserInfo('fullname', null, true));
 
         /* ===============================
@@ -2121,41 +3072,258 @@ class Admin extends AdminModule
         $html = $this->draw('billing.besar.html');
 
         /* ===============================
+        * CACHE KONTEN FAKTUR UNTUK PDF BER-TTE
+        * (dipakai plugin esignature: generatepdf & kirim ke pasien)
+        * =============================== */
+        $fStart = strpos($html, '<div id="faktur">');
+        $fEnd = strpos($html, '<!-- CTRL_START -->');
+        if ($fStart !== false && $fEnd !== false && $fEnd > $fStart) {
+            $fakturContent = substr($html, $fStart, $fEnd - $fStart);
+            // Blok TTE tidak ikut di-cache agar di PDF esignature tidak duplikat
+            // (esignature menambahkan blok TTE-nya sendiri di akhir dokumen)
+            $fakturContent = preg_replace('#<!-- TTE_SIGNED_START -->.*?<!-- TTE_SIGNED_END -->#s', '', $fakturContent);
+            @file_put_contents(BASE_DIR.'/'.ADMIN.'/tmp/faktur.ralan.'.$faktur_ref_id.'.html', $fakturContent);
+        }
+
+        /* ===============================
         * GENERATE PDF
         * =============================== */
         if (file_exists(UPLOADS.'/invoices/'.$result['kd_billing'].'.pdf')) {
             unlink(UPLOADS.'/invoices/'.$result['kd_billing'].'.pdf');
         }
 
-        $mpdf = new \Mpdf\Mpdf([
+        $mpdfFontConfig = $this->fakturMpdfFontConfig();
+        $mpdf = new \Mpdf\Mpdf(array_merge([
             'mode' => 'utf-8',
             'format' => 'A4',
-            'orientation' => 'P'
-        ]);
+            'orientation' => 'P',
+            'margin_top' => 10,
+            'margin_bottom' => 10,
+            'margin_left' => 10,
+            'margin_right' => 10,
+        ], $mpdfFontConfig));
 
-        $mpdf->WriteHTML(
-            $this->core->setPrintCss(),
-            \Mpdf\HTMLParserMode::HEADER_CSS
-        );
+        // Footer PDF: pemberitahuan TTE di dasar SETIAP halaman (mPDF footer),
+        // hanya untuk dokumen yang sudah ditandatangani elektronik.
+        // Versi layar tetap ada sebagai footer konten (blok TTE_SIGNED_START/END),
+        // blok itu dibuang dari $htmlPdf di bawah agar tidak dobel di PDF.
+        if (!empty($list_esignature)) {
+            $mpdf->SetHTMLFooter(
+                '<div style="font-size:8px; color:#555; text-align:center; font-family:verdana, sans-serif;">'
+                .'Dokumen ini telah ditandatangani secara elektronik sesuai UU ITE No 11 Tahun 2008. Pindai kode QR untuk memverifikasi keaslian tanda tangannya.'
+                .'</div>'
+            );
+        }
 
-        $mpdf->WriteHTML($html);
+        // CSS PDF faktur disamakan dengan halaman HTML. TANPA setPrintCss()
+        // yang ternyata menambah: zebra tr:nth-child(even) #dddddd, pemaksaan
+        // font arial (-> DejaVu Condensed), div/table width:100%, dan margin
+        // @page 30mm — tidak ada satupun yang ada di halaman faktur.
+        // Garis horizontal (rules='rows' di HTML) digambar ulang per baris:
+        // mPDF tidak menggambar border <tr> dari CSS, dan border-collapse:
+        // collapse membuat mPDF menstroke border sel dengan WARNA PUTIH
+        // (parsial/tak terlihat). Kombinasi teruji: border-collapse: separate
+        // + border-spacing: 0 -> tiap sel digambar border bawah HITAM yang
+        // sambung menyambung, sama seperti rules=rows di Chrome.
+        $printCss = 'table { border-collapse: separate; border-spacing: 0; }'
+            . ' td, th { padding: 0px 0px 0px 10px; border-bottom: 1px solid #000; }';
+        if ($mpdfFontConfig !== []) {
+            $printCss = '* { font-family: verdana, sans-serif; } ' . $printCss;
+        }
+        $mpdf->WriteHTML($printCss, \Mpdf\HTMLParserMode::HEADER_CSS);
+
+        // Hapus tombol kontrol & modal dari PDF (hanya konten faktur yang dicetak)
+        $htmlPdf = preg_replace('#<!-- CTRL_START -->.*?<!-- CTRL_END -->#s', '', $html);
+        $htmlPdf = preg_replace('#<div class="modal fade".*?<!-- \.modal -->#s', '', $htmlPdf);
+        // Blok pemberitahuan TTE tidak ikut di konten PDF: teksnya sudah jadi
+        // mPDF footer (di atas), sehingga tampil di dasar tiap halaman tanpa dobel.
+        $htmlPdf = preg_replace('#<!-- TTE_SIGNED_START -->.*?<!-- TTE_SIGNED_END -->#s', '', $htmlPdf);
+
+        // <head> dokumen memuat bootstrap.min.css; mPDF memakainya SETELAH
+        // HEADER_CSS sehingga border-collapse/aturan font dari bootstrap
+        // (normalize) menimpa printCss -> border sel jadi di-stroke putih
+        // (tak terlihat). Sisipkan override SETELAH link bootstrap agar
+        // menang urutan cascade; layout bootstrap (pull-right dll) tetap dipakai
+        // agar PDF identik dengan tampilan Chrome.
+        $overrideCss = '<style>'
+            . ($mpdfFontConfig !== [] ? 'body, * { font-family: verdana, sans-serif; }' : '')
+            . 'table { border-collapse: separate; border-spacing: 0; }'
+            . 'td, th { padding: 0px 0px 0px 10px; border-bottom: 1px solid #000; }'
+            . '</style>';
+        if (stripos($htmlPdf, '</head>') !== false) {
+            $htmlPdf = preg_replace('#</head>#', $overrideCss . '</head>', $htmlPdf, 1);
+        } else {
+            $htmlPdf = $overrideCss . $htmlPdf;
+        }
+
+        // QR halaman dirender client-side (jquery.qrcode, seperti surat).
+        // mPDF tidak mengeksekusi JS → tukar div QR dengan gambar QR
+        // verifikasi e-Signature agar isi PDF identik dengan tampilan layar.
+        if ($qrCodeEsign !== '') {
+            $htmlPdf = preg_replace(
+                '#<div id="qrcode_faktur"[^>]*>\s*</div>#',
+                '<img src="'.$qrCodeEsign.'" width="132" style="margin-top:10px;">',
+                $htmlPdf
+            );
+        }
+
+        $mpdf->WriteHTML($htmlPdf);
 
         $mpdf->Output(
             UPLOADS.'/invoices/'.$result['kd_billing'].'.pdf',
             'F'
         );
 
-        /* ===============================
-        * OUTPUT HTML (PREVIEW)
-        * =============================== */
-        echo $html;
+      return $html;
+    }
+
+    public function anyFaktur()
+    {
+      $settings = $this->settings('settings');
+      $this->tpl->set('settings', $this->tpl->noParse_array(htmlspecialchars_array($settings)));
+      $show = isset($_GET['show']) ? $_GET['show'] : "";
+      $noRawat = isset($_GET['no_rawat']) ? $_GET['no_rawat'] : ($_POST['no_rawat'] ?? '');
+      $billingControl = $this->getBillingClosingState($noRawat);
+      switch($show){
+       default:
+        header('Content-Type: application/json');
+        if ($billingControl['print_locked']) {
+          echo json_encode([
+            'status' => 'error',
+            'message' => $billingControl['message']
+          ]);
+          exit();
+        }
+
+        if($billingControl['billing_exists']) {
+          echo json_encode([
+            'status' => 'success',
+            'message' => 'OK'
+          ]);
+        } else {
+          echo json_encode([
+            'status' => 'error',
+            'message' => 'Data faktur belum disimpan. Silahkan simpan dulu sebelum mencetak.'
+          ]);
+        }
+        break;
+        case "besar":
+        echo $this->buildFakturBesar($noRawat);
         break;
         case "kecil":
+        if (!$billingControl['billing_exists']) {
+          echo 'Data faktur belum disimpan. Silahkan simpan dulu sebelum mencetak.';
+          exit();
+        }
         $result = $this->db('mlite_billing')->where('no_rawat', $_GET['no_rawat'])->like('kd_billing', 'RJ%')->desc('id_billing')->oneArray();
         $reg_periksa = $this->db('reg_periksa')->where('no_rawat', $_GET['no_rawat'])->oneArray();
         $pasien = $this->db('pasien')->where('no_rkm_medis', $reg_periksa['no_rkm_medis'])->oneArray();
-        echo $this->draw('billing.kecil.html', ['billing' => htmlspecialchars_array($result), 'pasien' => $pasien, 'fullname' => $this->core->getUserInfo('fullname', null, true)]);
+        echo $this->draw('billing.kecil.html', ['billing' => htmlspecialchars_array($result), 'pasien' => htmlspecialchars_array($pasien), 'fullname' => htmlspecialchars_array($this->core->getUserInfo('fullname', null, true))]);
         break;
+      }
+      exit();
+    }
+
+    public function anyKuitansiSplit()
+    {
+      $settings = $this->settings('settings');
+      $this->tpl->set('settings', $this->tpl->noParse_array(htmlspecialchars_array($settings)));
+
+      $pembayaranId = (int) ($_GET['pembayaran_id'] ?? 0);
+      if ($pembayaranId <= 0) {
+        echo 'ID pembayaran tidak valid.';
+        exit();
+      }
+
+      $pdo = $this->core->db()->pdo();
+
+      try {
+        $stmt = $pdo->prepare("SELECT h.id, h.no_rawat, h.tgl_bayar, h.jam_bayar, h.metode, h.jumlah_bayar, h.id_user, h.keterangan,
+          COALESCE(p.nama, u.fullname) AS nama_kasir
+          FROM mlite_billing_pembayaran h
+          LEFT JOIN mlite_users u ON u.id = h.id_user
+          LEFT JOIN pegawai p ON p.nik = u.username
+          WHERE h.id = ?");
+        $stmt->execute([$pembayaranId]);
+        $pembayaran = $stmt->fetch(\PDO::FETCH_ASSOC);
+      } catch (\Exception $e) {
+        $pembayaran = null;
+      }
+
+      if (!$pembayaran) {
+        echo 'Data pembayaran tidak ditemukan.';
+        exit();
+      }
+
+      $noRawat = (string) ($pembayaran['no_rawat'] ?? '');
+      $billingControl = $this->getBillingClosingState($noRawat);
+      if (!$billingControl['exists']) {
+        $this->respondBillingLock($billingControl, false);
+      }
+
+      if (!$this->userIsAdmin() && !($billingControl['is_exam_closed'] ?? false)) {
+        $this->respondBillingLock($billingControl, false);
+      }
+
+      try {
+        $stmt = $pdo->prepare("SELECT kelompok, jumlah_alokasi FROM mlite_billing_pembayaran_detail WHERE pembayaran_id = ? ORDER BY id ASC");
+        $stmt->execute([$pembayaranId]);
+        $detail = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+      } catch (\Exception $e) {
+        $detail = [];
+      }
+
+      $labelMap = [
+        'ADMIN' => 'Administrasi/Registrasi',
+        'TINDAKAN' => 'Tindakan',
+        'OBAT' => 'Obat & BHP',
+        'LAB' => 'Laboratorium',
+        'RAD' => 'Radiologi',
+        'OPERASI' => 'Operasi',
+        'TAMBAHAN' => 'Tambahan/Lain-lain'
+      ];
+
+      $detailDisplay = [];
+      $totalDetail = 0;
+      foreach ($detail as $d) {
+        $kelompok = strtoupper(trim((string) ($d['kelompok'] ?? '')));
+        $jumlah = (float) ($d['jumlah_alokasi'] ?? 0);
+        $totalDetail += $jumlah;
+        $detailDisplay[] = [
+          'kelompok' => $kelompok,
+          'label' => $labelMap[$kelompok] ?? $kelompok,
+          'jumlah_alokasi' => $jumlah
+        ];
+      }
+
+      $reg = $this->db('reg_periksa')->where('no_rawat', $noRawat)->oneArray();
+      $pasien = [];
+      if (!empty($reg['no_rkm_medis'])) {
+        $pasien = $this->db('pasien')->where('no_rkm_medis', $reg['no_rkm_medis'])->oneArray();
+      }
+
+      $namaKasir = trim((string) ($pembayaran['nama_kasir'] ?? ''));
+      if ($namaKasir === '') {
+        $namaKasir = $this->core->getUserInfo('fullname', null, true);
+      }
+
+      $show = isset($_GET['show']) ? (string) $_GET['show'] : 'kecil';
+      if ($show === 'besar') {
+        echo $this->draw('kuitansi_split.besar.html', [
+          'pembayaran' => htmlspecialchars_array($pembayaran),
+          'detail' => htmlspecialchars_array($detailDisplay),
+          'pasien' => htmlspecialchars_array($pasien),
+          'nama_kasir' => htmlspecialchars($namaKasir, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+          'total_detail' => $totalDetail
+        ]);
+      } else {
+        echo $this->draw('kuitansi_split.kecil.html', [
+          'pembayaran' => htmlspecialchars_array($pembayaran),
+          'detail' => htmlspecialchars_array($detailDisplay),
+          'pasien' => htmlspecialchars_array($pasien),
+          'nama_kasir' => htmlspecialchars($namaKasir, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+          'total_detail' => $totalDetail
+        ]);
       }
       exit();
     }
@@ -2236,7 +3404,7 @@ class Admin extends AdminModule
         $this->_addHeaderFiles();
         $user_id = $this->core->getUserInfo('id');
         $open_shift = $this->db('mlite_kasir_shift')->where('user_id', $user_id)->isNull('waktu_tutup')->desc('id_shift')->oneArray();
-        return $this->draw('shift.html', ['open_shift' => $open_shift]);
+        return $this->draw('shift.html', ['open_shift' => htmlspecialchars_array($open_shift)]);
     }
 
     public function postOpenKasir()
@@ -2284,6 +3452,181 @@ class Admin extends AdminModule
         redirect(url([ADMIN, 'kasir_rawat_jalan', 'shift']));
     }
 
+    private function fetchObatSalesData($awal, $akhir)
+    {
+        $pdo = $this->db()->pdo();
+
+        // Rincian penjualan obat/BHP rawat jalan, termasuk komponen obat racikan
+        $stmt = $pdo->prepare("SELECT p.tgl_perawatan, p.jam, p.no_rawat, rg.no_rkm_medis, ps.nm_pasien, p.kode_brng, b.nama_brng, b.h_beli AS db_h_beli, p.jml, p.biaya_obat, p.embalase, p.tuslah, p.total, p.h_beli, o.no_racik, o.nama_racik FROM detail_pemberian_obat p JOIN reg_periksa rg ON rg.no_rawat = p.no_rawat LEFT JOIN pasien ps ON ps.no_rkm_medis = rg.no_rkm_medis LEFT JOIN databarang b ON b.kode_brng = p.kode_brng LEFT JOIN detail_obat_racikan d ON d.no_rawat = p.no_rawat AND d.tgl_perawatan = p.tgl_perawatan AND d.jam = p.jam AND d.kode_brng = p.kode_brng LEFT JOIN obat_racikan o ON o.no_rawat = d.no_rawat AND o.tgl_perawatan = d.tgl_perawatan AND o.jam = d.jam AND o.no_racik = d.no_racik WHERE p.status = 'Ralan' AND CONCAT(p.tgl_perawatan, ' ', p.jam) BETWEEN ? AND ? ORDER BY CONCAT(p.tgl_perawatan, ' ', p.jam) ASC, p.no_rawat ASC");
+        $stmt->execute([$awal, $akhir]);
+        $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+        $groups = [];
+        $group_index = [];
+        $rekap = [];
+        $total_qty = 0;
+        $total_jual = 0;
+        $total_beli = 0;
+        $total_embalase = 0;
+        $total_tuslah = 0;
+
+        foreach ($rows as $row) {
+            $is_racikan = !empty($row['nama_racik']);
+            $jml = floatval($row['jml']);
+
+            // Harga beli: nilai terekam saat pemberian obat, fallback ke master databarang
+            $harga_beli = floatval($row['h_beli']);
+            if ($harga_beli <= 0) {
+                $harga_beli = floatval($row['db_h_beli'] ?? 0);
+            }
+            $sub_beli = $harga_beli * $jml;
+
+            // Harga jual ke pasien (satuan): biaya_obat bila terisi, dihitung dari total bila kosong
+            $harga_jual = floatval($row['biaya_obat']);
+            if ($harga_jual <= 0 && $jml > 0) {
+                $harga_jual = (floatval($row['total']) - floatval($row['embalase']) - floatval($row['tuslah'])) / $jml;
+            }
+
+            $row['is_racikan'] = $is_racikan ? 1 : 0;
+            $row['racikan_label'] = $is_racikan ? ('Racikan ' . $row['no_racik'] . ': ' . $row['nama_racik']) : '';
+            $row['harga_beli'] = $harga_beli;
+            $row['sub_harga_beli'] = $sub_beli;
+            $row['harga_jual'] = $harga_jual;
+            $row['nama_brng'] = $row['nama_brng'] ?? '';
+            $row['nm_pasien'] = $row['nm_pasien'] ?? '';
+
+            // Kelompokkan per nomor rawat + pasien, pisahkan obat non-racikan dan racikan
+            $gkey = $row['no_rawat'];
+            if (!isset($group_index[$gkey])) {
+                $group_index[$gkey] = count($groups);
+                $groups[] = [
+                    'no_rawat' => $row['no_rawat'],
+                    'tgl_perawatan' => $row['tgl_perawatan'],
+                    'jam' => $row['jam'],
+                    'no_rkm_medis' => $row['no_rkm_medis'] ?? '',
+                    'nm_pasien' => $row['nm_pasien'],
+                    'non_racikan' => [],
+                    'racikan' => [],
+                    'subtotal_beli' => 0,
+                    'subtotal_jual' => 0
+                ];
+            }
+            $idx = $group_index[$gkey];
+            if ($is_racikan) {
+                $groups[$idx]['racikan'][] = $row;
+            } else {
+                $groups[$idx]['non_racikan'][] = $row;
+            }
+            $groups[$idx]['subtotal_beli'] += $sub_beli;
+            $groups[$idx]['subtotal_jual'] += floatval($row['total']);
+
+            $total_qty += $jml;
+            $total_jual += floatval($row['total']);
+            $total_beli += $sub_beli;
+            $total_embalase += floatval($row['embalase']);
+            $total_tuslah += floatval($row['tuslah']);
+
+            $key = $row['kode_brng'];
+            if (!isset($rekap[$key])) {
+                $rekap[$key] = [
+                    'kode_brng' => $row['kode_brng'],
+                    'nama_brng' => $row['nama_brng'],
+                    'jml' => 0,
+                    'harga_beli' => $harga_beli,
+                    'sub_harga_beli' => 0,
+                    'total_jual' => 0
+                ];
+            }
+            $rekap[$key]['jml'] += $jml;
+            $rekap[$key]['sub_harga_beli'] += $sub_beli;
+            $rekap[$key]['total_jual'] += floatval($row['total']);
+        }
+
+        usort($rekap, function ($a, $b) {
+            return $b['total_jual'] <=> $a['total_jual'];
+        });
+
+        return [
+            'groups' => $groups,
+            'rekap' => array_values($rekap),
+            'total_qty' => $total_qty,
+            'total_jual' => $total_jual,
+            'total_beli' => $total_beli,
+            'total_embalase' => $total_embalase,
+            'total_tuslah' => $total_tuslah,
+            'total_margin' => $total_jual - $total_beli
+        ];
+    }
+
+    public function anyObatSales()
+    {
+        $this->_addHeaderFiles();
+        $awal = isset($_GET['awal']) ? $_GET['awal'] : date('Y-m-d').' 00:00:00';
+        $akhir = isset($_GET['akhir']) ? $_GET['akhir'] : date('Y-m-d').' 23:59:59';
+        $data = $this->fetchObatSalesData($awal, $akhir);
+
+        return $this->draw('obat.sales.html', [
+            'awal' => htmlspecialchars_array($awal),
+            'akhir' => htmlspecialchars_array($akhir),
+            'groups' => htmlspecialchars_array($data['groups']),
+            'rekap' => htmlspecialchars_array($data['rekap']),
+            'total_qty' => $data['total_qty'],
+            'total_jual' => $data['total_jual'],
+            'total_beli' => $data['total_beli'],
+            'total_embalase' => $data['total_embalase'],
+            'total_tuslah' => $data['total_tuslah'],
+            'total_margin' => $data['total_margin'],
+            'settings' => htmlspecialchars_array($this->settings('settings'))
+        ]);
+    }
+
+    public function anyObatSalesExport()
+    {
+        $awal = isset($_GET['awal']) ? $_GET['awal'] : date('Y-m-d').' 00:00:00';
+        $akhir = isset($_GET['akhir']) ? $_GET['akhir'] : date('Y-m-d').' 23:59:59';
+        $data = $this->fetchObatSalesData($awal, $akhir);
+
+        header('Content-Type: text/csv');
+        header('Content-Disposition: attachment; filename="laporan_penjualan_obat.csv"');
+        $fp = fopen('php://output', 'w');
+        fputs($fp, "\xEF\xBB\xBF"); // BOM UTF-8 agar Excel membaca dengan benar
+        fputcsv($fp, ['Laporan Penjualan Obat Rawat Jalan']);
+        fputcsv($fp, ['Periode', $awal . ' s/d ' . $akhir]);
+        fputcsv($fp, []);
+        fputcsv($fp, ['RINCIAN PENJUALAN (dikelompokkan per No. Rawat & Pasien)']);
+        foreach ($data['groups'] as $g) {
+            fputcsv($fp, ['No. Rawat: ' . $g['no_rawat'], 'No. RM: ' . ($g['no_rkm_medis'] ?? ''), 'Pasien: ' . ($g['nm_pasien'] ?? ''), 'Tgl: ' . $g['tgl_perawatan'] . ' ' . $g['jam']]);
+            fputcsv($fp, ['Jenis', 'Tgl', 'Jam', 'Kode Barang', 'Nama Obat/BHP', 'Racikan', 'Jml', 'Harga Beli', 'Subtotal Beli', 'Harga Jual', 'Embalase', 'Tuslah', 'Subtotal Jual']);
+            foreach (['non_racikan' => 'Obat Non-Racikan', 'racikan' => 'Obat Racikan'] as $jenis_key => $jenis_label) {
+                if (empty($g[$jenis_key])) {
+                    continue;
+                }
+                fputcsv($fp, [$jenis_label]);
+                foreach ($g[$jenis_key] as $d) {
+                    fputcsv($fp, [
+                        $jenis_label, $d['tgl_perawatan'], $d['jam'], $d['kode_brng'], ($d['nama_brng'] ?? ''), ($d['racikan_label'] ?? ''),
+                        $d['jml'], $d['harga_beli'], $d['sub_harga_beli'], $d['harga_jual'], $d['embalase'], $d['tuslah'], $d['total']
+                    ]);
+                }
+            }
+            fputcsv($fp, ['Subtotal ' . $g['no_rawat'], '', '', '', '', '', '', '', $g['subtotal_beli'], '', '', '', $g['subtotal_jual']]);
+            fputcsv($fp, []);
+        }
+        fputcsv($fp, []);
+        fputcsv($fp, ['Rekap Per Obat']);
+        fputcsv($fp, ['Kode Barang', 'Nama Obat/BHP', 'Jml Terjual', 'Harga Beli', 'Total Harga Beli', 'Total Penjualan']);
+        foreach ($data['rekap'] as $r) {
+            fputcsv($fp, [
+                $r['kode_brng'], ($r['nama_brng'] ?? ''), $r['jml'], $r['harga_beli'], $r['sub_harga_beli'], $r['total_jual']
+            ]);
+        }
+        fputcsv($fp, []);
+        fputcsv($fp, ['Total Jumlah', 'Total Embalase', 'Total Tuslah', 'Total Harga Beli', 'Total Penjualan', 'Estimasi Margin']);
+        fputcsv($fp, [$data['total_qty'], $data['total_embalase'], $data['total_tuslah'], $data['total_beli'], $data['total_jual'], $data['total_margin']]);
+        fclose($fp);
+        exit();
+    }
+
     public function anyReport()
     {
         $this->_addHeaderFiles();
@@ -2298,7 +3641,7 @@ class Admin extends AdminModule
         $detailStmt->execute([$awal, $akhir]);
         $details = $detailStmt->fetchAll();
 
-        return $this->draw('report.html', ['awal' => $awal, 'akhir' => $akhir, 'rows' => $rows, 'details' => $details]);
+        return $this->draw('report.html', ['awal' => htmlspecialchars_array($awal), 'akhir' => htmlspecialchars_array($akhir), 'rows' => $rows, 'details' => $details, 'settings' => htmlspecialchars_array($this->settings('settings'))]);
     }
 
     public function anyReportExport()
@@ -2313,6 +3656,34 @@ class Admin extends AdminModule
         echo "id_user,nama_kasir,kd_billing,jumlah_harus_bayar,waktu\n";
         while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
             echo $row['id_user'].",".($row['nama_kasir'] ?? '').",".$row['kd_billing'].",".$row['jumlah_harus_bayar'].",".$row['waktu']."\n";
+        }
+        exit();
+    }
+
+    public function anyShiftReport()
+    {
+        $this->_addHeaderFiles();
+        $awal = isset($_GET['awal']) ? $_GET['awal'] : date('Y-m-d').' 00:00:00';
+        $akhir = isset($_GET['akhir']) ? $_GET['akhir'] : date('Y-m-d').' 23:59:59';
+        $pdo = $this->db()->pdo();
+        $stmt = $pdo->prepare("SELECT s.id_shift, s.user_id, COALESCE(p.nama, u.fullname) AS nama_kasir, s.waktu_buka, s.waktu_tutup, IFNULL(s.kas_awal,0) kas_awal, IFNULL(s.total_transaksi,0) total_transaksi, IFNULL(s.kas_akhir,0) kas_akhir, IFNULL(s.selisih,0) selisih, s.keterangan FROM mlite_kasir_shift s LEFT JOIN mlite_users u ON u.id=s.user_id LEFT JOIN pegawai p ON p.nik=u.username WHERE (s.waktu_buka BETWEEN ? AND ?) OR (s.waktu_tutup BETWEEN ? AND ?) OR (s.waktu_buka <= ? AND (s.waktu_tutup IS NULL OR s.waktu_tutup >= ?)) ORDER BY s.waktu_buka ASC, s.id_shift ASC");
+        $stmt->execute([$awal, $akhir, $awal, $akhir, $awal, $akhir]);
+        $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+        return $this->draw('shift.report.html', ['awal' => htmlspecialchars_array($awal), 'akhir' => htmlspecialchars_array($akhir), 'rows' => $rows, 'settings' => htmlspecialchars_array($this->settings('settings'))]);
+    }
+
+    public function anyShiftReportExport()
+    {
+        $awal = isset($_GET['awal']) ? $_GET['awal'] : date('Y-m-d').' 00:00:00';
+        $akhir = isset($_GET['akhir']) ? $_GET['akhir'] : date('Y-m-d').' 23:59:59';
+        header('Content-Type: text/csv');
+        header('Content-Disposition: attachment; filename="rekap_shift_kasir.csv"');
+        $pdo = $this->db()->pdo();
+        $stmt = $pdo->prepare("SELECT s.id_shift, s.user_id, COALESCE(p.nama, u.fullname) AS nama_kasir, s.waktu_buka, s.waktu_tutup, IFNULL(s.kas_awal,0) kas_awal, IFNULL(s.total_transaksi,0) total_transaksi, IFNULL(s.kas_akhir,0) kas_akhir, IFNULL(s.selisih,0) selisih, s.keterangan FROM mlite_kasir_shift s LEFT JOIN mlite_users u ON u.id=s.user_id LEFT JOIN pegawai p ON p.nik=u.username WHERE (s.waktu_buka BETWEEN ? AND ?) OR (s.waktu_tutup BETWEEN ? AND ?) OR (s.waktu_buka <= ? AND (s.waktu_tutup IS NULL OR s.waktu_tutup >= ?)) ORDER BY s.waktu_buka ASC, s.id_shift ASC");
+        $stmt->execute([$awal, $akhir, $awal, $akhir, $awal, $akhir]);
+        echo "id_shift,user_id,nama_kasir,waktu_buka,waktu_tutup,kas_awal,total_transaksi,kas_akhir,selisih,keterangan\n";
+        while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
+            echo ($row['id_shift'] ?? '').",".($row['user_id'] ?? '').",\"".str_replace('\"', '\"\"', (string)($row['nama_kasir'] ?? ''))."\",".($row['waktu_buka'] ?? '').",".($row['waktu_tutup'] ?? '').",".($row['kas_awal'] ?? 0).",".($row['total_transaksi'] ?? 0).",".($row['kas_akhir'] ?? 0).",".($row['selisih'] ?? 0).",\"".str_replace('\"', '\"\"', (string)($row['keterangan'] ?? ''))."\"\n";
         }
         exit();
     }
