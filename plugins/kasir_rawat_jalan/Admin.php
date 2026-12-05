@@ -811,9 +811,10 @@ class Admin extends AdminModule
         $this->assign['page_links'][] = ['label' => '›', 'url' => $page < $totalPages ? $pageUrl($page + 1) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
         $this->assign['page_links'][] = ['label' => '»', 'url' => $page < $totalPages ? $pageUrl($totalPages) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
 
+        // Hasil query billing tidak pernah dipakai: kondisi di bawah masih memakai
+        // $get_faktur yang tak terdefinisi, jadi query per baris tidak dijalankan lagi.
         $this->assign['list'] = [];
         foreach ($rows as $row) {
-          $get_billing = $this->db('mlite_billing')->where('no_rawat', $row['no_rawat'])->like('kd_billing', 'RJ%')->oneArray();
           if(empty($get_faktur)) {
             $row['kd_billing'] = 'RJ.'.date('d.m.Y.H.i.s');
             $row['tgl_billing'] = date('Y-m-d H:i');

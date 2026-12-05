@@ -210,13 +210,25 @@ class Admin extends AdminModule
         $this->assign['page_links'][] = ['label' => '›', 'url' => $page < $totalPages ? $pageUrl($page + 1) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
         $this->assign['page_links'][] = ['label' => '»', 'url' => $page < $totalPages ? $pageUrl($totalPages) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
 
+        // Potensi PRB seluruh baris halaman ini diambil sekaligus agar tidak ada
+        // query di dalam loop daftar.
+        $noRawatList = array_column($rows, 'no_rawat');
+        $prbMap = [];
+        if (!empty($noRawatList)) {
+          foreach ($this->db('bpjs_prb')
+            ->join('bridging_sep', 'bridging_sep.no_sep', 'bpjs_prb.no_sep')
+            ->where('bridging_sep.no_rawat', 'IN', $noRawatList)
+            ->toArray() as $prb) {
+            if (!isset($prbMap[$prb['no_rawat']])) {
+              $prbMap[$prb['no_rawat']] = $prb;
+            }
+          }
+        }
+
         $this->assign['list'] = [];
         foreach ($rows as $row) {
           $row['potensi_prb'] = '';
-          $bpjs_prb = $this->db('bpjs_prb')
-            ->join('bridging_sep', 'bridging_sep.no_sep', 'bpjs_prb.no_sep')
-            ->where('bridging_sep.no_rawat', $row['no_rawat'])
-            ->oneArray();
+          $bpjs_prb = isset($prbMap[$row['no_rawat']]) ? $prbMap[$row['no_rawat']] : [];
           if(!empty($bpjs_prb)) {
             $row['potensi_prb'] = $bpjs_prb['prb'];
           }

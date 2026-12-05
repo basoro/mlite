@@ -203,10 +203,21 @@ class Admin extends AdminModule
         }
         unset($row);
 
+        // Nomor SEP seluruh baris halaman ini diambil sekaligus agar tidak ada
+        // query di dalam loop daftar.
+        $sepMap = [];
+        $noRawatList = array_column($rows, 'no_rawat');
+        if (!empty($noRawatList)) {
+          foreach ($this->db('bridging_sep')->where('no_rawat', 'IN', $noRawatList)->toArray() as $sep) {
+            if (!isset($sepMap[$sep['no_rawat']])) {
+              $sepMap[$sep['no_rawat']] = $sep;
+            }
+          }
+        }
+
         $this->assign['list'] = [];
         foreach ($rows as $row) {
-          $bridging_sep = $this->db('bridging_sep')->where('no_rawat', $row['no_rawat'])->oneArray();
-          $row['no_sep'] = isset_or($bridging_sep['no_sep']);
+          $row['no_sep'] = isset($sepMap[$row['no_rawat']]['no_sep']) ? $sepMap[$row['no_rawat']]['no_sep'] : null;
           $this->assign['list'][] = $row;
         }
 

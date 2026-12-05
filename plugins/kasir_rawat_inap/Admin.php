@@ -988,20 +988,36 @@ class Admin extends AdminModule
         $this->assign['page_links'][] = ['label' => '›', 'url' => $page < $totalPages ? $pageUrl($page + 1) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
         $this->assign['page_links'][] = ['label' => '»', 'url' => $page < $totalPages ? $pageUrl($totalPages) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
 
+        // Billing dan DPJP seluruh baris halaman ini diambil sekaligus agar
+        // tidak ada query di dalam loop daftar.
+        $noRawatList = array_column($rows, 'no_rawat');
+        $billingMap = [];
+        $dpjpMap = [];
+        if (!empty($noRawatList)) {
+          foreach ($this->db('mlite_billing')->like('kd_billing', 'RI%')->where('no_rawat', 'IN', $noRawatList)->toArray() as $billing) {
+            if (!isset($billingMap[$billing['no_rawat']])) {
+              $billingMap[$billing['no_rawat']] = $billing;
+            }
+          }
+          foreach ($this->db('dpjp_ranap')
+            ->join('dokter', 'dokter.kd_dokter=dpjp_ranap.kd_dokter')
+            ->where('no_rawat', 'IN', $noRawatList)
+            ->toArray() as $dpjp) {
+            $dpjpMap[$dpjp['no_rawat']][] = $dpjp;
+          }
+        }
+
         $this->assign['list'] = [];
         foreach ($rows as $row) {
           $row['status_billing'] = 'Sudah Bayar';
-          $get_billing = $this->db('mlite_billing')->where('no_rawat', $row['no_rawat'])->like('kd_billing', 'RI%')->oneArray();
+          $get_billing = isset($billingMap[$row['no_rawat']]) ? $billingMap[$row['no_rawat']] : [];
           if(empty($get_billing['kd_billing'])) {
             $row['kd_billing'] = 'RI.'.date('d.m.Y.H.i.s');
             $row['tgl_billing'] = date('Y-m-d H:i');
             $row['status_billing'] = 'Belum Bayar';
           }
-          $dpjp_ranap = $this->db('dpjp_ranap')
-            ->join('dokter', 'dokter.kd_dokter=dpjp_ranap.kd_dokter')
-            ->where('no_rawat', $row['no_rawat'])
-            ->oneArray();
-          $row['nm_dokter'] = $dpjp_ranap['nm_dokter'];
+          $dpjp_ranap = isset($dpjpMap[$row['no_rawat']][0]) ? $dpjpMap[$row['no_rawat']][0] : [];
+          $row['nm_dokter'] = isset($dpjp_ranap['nm_dokter']) ? $dpjp_ranap['nm_dokter'] : '';
           if(!$dpjp_ranap) {
             $row['nm_dokter'] = '---';
           }

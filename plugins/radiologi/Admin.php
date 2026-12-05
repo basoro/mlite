@@ -881,13 +881,22 @@ class Admin extends AdminModule
     $this->assign['page_links'][] = ['label' => '›', 'url' => $page < $totalPages ? $pageUrl($page + 1) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
     $this->assign['page_links'][] = ['label' => '»', 'url' => $page < $totalPages ? $pageUrl($totalPages) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
 
+    // DPJP seluruh baris halaman ini diambil sekaligus agar tidak ada query di
+    // dalam loop daftar.
+    $dpjpMap = [];
+    $noRawatList = array_column($rows, 'no_rawat');
+    if (!empty($noRawatList)) {
+      foreach ($this->db('dpjp_ranap')
+        ->join('dokter', 'dokter.kd_dokter=dpjp_ranap.kd_dokter')
+        ->where('no_rawat', 'IN', $noRawatList)
+        ->toArray() as $dpjp) {
+        $dpjpMap[$dpjp['no_rawat']][] = $dpjp;
+      }
+    }
+
     $this->assign['list'] = [];
     foreach ($rows as $row) {
-      $dpjp_ranap = $this->db('dpjp_ranap')
-        ->join('dokter', 'dokter.kd_dokter=dpjp_ranap.kd_dokter')
-        ->where('no_rawat', $row['no_rawat'])
-        ->toArray();
-      $row['dokter'] = $dpjp_ranap;
+      $row['dokter'] = isset($dpjpMap[$row['no_rawat']]) ? $dpjpMap[$row['no_rawat']] : [];
       $this->assign['list'][] = $row;
     }
 
