@@ -594,7 +594,7 @@ class Admin extends AdminModule
       if($taskid7['waktu'] == '') {
         $taskid['7'] = isset_or($resep_obat['datajam2'], '');
       }
-      if($taskid99['waktu'] == '') {
+      if(!empty($taskid99['waktu']) && $taskid99['waktu'] == '') {
         $taskid['99'] = '';
       }
       $status_antrol = $this->db('mlite_antrian_referensi')->where('nomor_referensi', $nomor_referensi)->where('status_kirim', 'Sudah')->oneArray();
@@ -940,42 +940,42 @@ class Admin extends AdminModule
           ]);
         }
       } else {
-
-        echo 'Menjalankan WS taskid (1) mulai tunggu admisi<br>';
-        echo '-------------------------------------<br>';
-        $data = [];
-        $data1 = [
-            'kodebooking' => $mlite_antrian_referensi['kodebooking'],
-            'taskid' => 1,
-            'waktu' => $taskid1['waktu'],
-        ];
-        $data1 = json_encode($data1);
-        echo 'Request:<br>';
-        echo $data1;
-        echo '<br>';
-        $url = $this->bpjsurl.'antrean/updatewaktu';
-        $output1 = BpjsService::post($url, $data1, $this->consid, $this->secretkey, $this->user_key, NULL);
-        $json1 = json_decode($output1, true);
-        echo 'Response:<br>';
-        echo json_encode(htmlspecialchars_array($json1));
-        if(isset($json1['metadata']['code']) == 200){
-          $this->db('mlite_antrian_referensi_taskid')
-          ->where('nomor_referensi', $kode_booking)
-          ->where('taskid', 1)
-          ->save([
-            'status' => 'Sudah',
-            'keterangan' => $json1['metadata']['message']
-          ]);
-        } else {
-          $this->db('mlite_antrian_referensi_taskid')
-          ->where('nomor_referensi', $kode_booking)
-          ->where('taskid', 1)
-          ->save([
-            'keterangan' => $json1['metadata']['code'].' : '.$json1['metadata']['message']
-          ]);
+        if(!empty($taskid1)){
+          echo 'Menjalankan WS taskid (1) mulai tunggu admisi<br>';
+          echo '-------------------------------------<br>';
+          $data = [];
+          $data1 = [
+              'kodebooking' => $mlite_antrian_referensi['kodebooking'],
+              'taskid' => 1,
+              'waktu' => $taskid1['waktu'],
+          ];
+          $data1 = json_encode($data1);
+          echo 'Request:<br>';
+          echo $data1;
+          echo '<br>';
+          $url = $this->bpjsurl.'antrean/updatewaktu';
+          $output1 = BpjsService::post($url, $data1, $this->consid, $this->secretkey, $this->user_key, NULL);
+          $json1 = json_decode($output1, true);
+          echo 'Response:<br>';
+          echo json_encode(htmlspecialchars_array($json1));
+          if(isset($json1['metadata']['code']) == 200){
+            $this->db('mlite_antrian_referensi_taskid')
+            ->where('nomor_referensi', $kode_booking)
+            ->where('taskid', 1)
+            ->save([
+              'status' => 'Sudah',
+              'keterangan' => $json1['metadata']['message']
+            ]);
+          } else {
+            $this->db('mlite_antrian_referensi_taskid')
+            ->where('nomor_referensi', $kode_booking)
+            ->where('taskid', 1)
+            ->save([
+              'keterangan' => $json1['metadata']['code'].' : '.$json1['metadata']['message']
+            ]);
+          }
+          echo '<br>-------------------------------------<br><br>';
         }
-        echo '<br>-------------------------------------<br><br>';
-  
         echo 'Menjalankan WS taskid (2) mulai pelayanan admisi<br>';
         echo '-------------------------------------<br>';
         $data = [];
@@ -1083,23 +1083,23 @@ class Admin extends AdminModule
   
         echo 'Menjalankan WS taskid (5) selesai pelayanan poli<br>';
         echo '-------------------------------------<br>';
-        $data = [];
+        $_data = [];
         if($versi == 'v2') {
-          $data5 = [
+          $_data = [
               'kodebooking' => $mlite_antrian_referensi['kodebooking'],
               'taskid' => 5,
               'waktu' => $taskid5['waktu']
           ];
         }
         if($versi == 'v3') {
-          $data5 = [
+          $_data = [
               'kodebooking' => $mlite_antrian_referensi['kodebooking'],
               'taskid' => 5,
               'waktu' => $taskid5['waktu'],
               'jenisresep' => $jenisresep
           ];
         }
-        $data5 = json_encode($data5);
+        $data5 = json_encode($_data);
         echo 'Request:<br>';
         echo $data5;
         echo '<br>';

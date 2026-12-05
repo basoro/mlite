@@ -1395,11 +1395,17 @@ class Admin extends AdminModule
     date_default_timezone_set('UTC');
     $tStamp = strval(time() - strtotime("1970-01-01 00:00:00"));
     $key = $this->consid . $this->secretkey . $tStamp;
-
     $url = $this->api_url . 'Peserta/nokartu/' . $noKartu . '/tglSEP/' . $tglPelayananSEP;
     $output = BpjsService::get($url, NULL, $this->consid, $this->secretkey, $this->user_key, $tStamp);
+    echo "Here is the output: " . $output;
+    echo "<br>";
+    echo "Here is the key: " . $key;
+    echo "<br>";
+    if ($output === null || $output === false) {
+      echo "<script>alert('Error: Failed to retrieve data from the API.');</script>";
+      exit();
+    }
     $json = json_decode($output, true);
-    //echo json_encode(htmlspecialchars_array($json));
     $code = $json['metaData']['code'];
     $message = $json['metaData']['message'];
     $stringDecrypt = stringDecrypt($key, $json['response']);
@@ -1415,7 +1421,7 @@ class Admin extends AdminModule
           },
           "response": ' . $decompress . '}';
     } else {
-      echo htmlspecialchars($json['metaData']['message'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+      echo "Error: Failed to retrieve data from the API.";
     }
     exit();
   }
@@ -2669,8 +2675,13 @@ class Admin extends AdminModule
           'Sat' => 'SABTU'
         );
         $hari=$day[$tentukan_hari];
-
-        $reg_periksa = $this->db('reg_periksa')->where('no_rawat', revertNoRawat($no_rawat))->oneArray();
+        $tanggal = explode('x', $no_rawat)[1] ?? null;
+        $no_rawat = explode('x', $no_rawat)[0];
+        if($no_rawat == 'booking_registrasi'){
+          $reg_periksa = $this->db('booking_registrasi')->where('no_rkm_medis', $no_rkm_medis)->where('tanggal_periksa', $tanggal)->oneArray();
+        } else {
+          $reg_periksa = $this->db('reg_periksa')->where('no_rawat', revertNoRawat($no_rawat))->oneArray();
+        }
         if (!$reg_periksa) {
             throw new \Exception("Data registrasi tidak ditemukan.");
         }
@@ -2678,7 +2689,17 @@ class Admin extends AdminModule
         $maping_dokter_dpjpvclaim = $this->db('maping_dokter_dpjpvclaim')->where('kd_dokter', $reg_periksa['kd_dokter'])->oneArray();
         $maping_poli_bpjs = $this->db('maping_poli_bpjs')->where('kd_poli_rs', $reg_periksa['kd_poli'])->oneArray();
         $jadwaldokter = $this->db('jadwal')->where('kd_dokter', $reg_periksa['kd_dokter'])->where('kd_poli', $reg_periksa['kd_poli'])->where('hari_kerja', $hari)->oneArray();
-
+        if($jenis_kunjungan == '2'){
+          $no_rkm_medis_ = explode("-", $no_rkm_medis)[0];
+          $kd_dokter_bpjs = explode("-", $no_rkm_medis)[2];
+          $kd_poli_bpjs = explode("-", $no_rkm_medis)[1];
+          $no_rkm_medis = $no_rkm_medis_;
+          $maping_dokter_dpjpvclaim = $this->db('maping_dokter_dpjpvclaim')->where('kd_dokter_bpjs', $kd_dokter_bpjs)->oneArray();
+          $maping_poli_bpjs = $this->db('maping_poli_bpjs')->where('kd_poli_bpjs', $kd_poli_bpjs)->oneArray();
+          $jadwaldokter = $this->db('jadwal')->where('kd_dokter', $maping_dokter_dpjpvclaim['kd_dokter'])->where('kd_poli', $maping_poli_bpjs['kd_poli_rs'])->where('hari_kerja', $hari)->oneArray();
+          $nomor_rujukan = substr($nomor_rujukan, 0, strlen($nomor_rujukan) - 3);
+          $nomor_rujukan = $nomor_rujukan.$kd_poli_bpjs;
+        }
         if (!$maping_dokter_dpjpvclaim || !$maping_poli_bpjs || !$jadwaldokter) {
             throw new \Exception("Data mapping dokter/poli atau jadwal tidak lengkap.");
         }
@@ -2690,7 +2711,9 @@ class Admin extends AdminModule
         $kodebooking = $this->settings->get('settings.ppk_bpjs').''.convertNorawat($reg_periksa['no_rawat']).''.$maping_poli_bpjs['kd_poli_bpjs'].''.$reg_periksa['no_reg'];
 
         $nomorreferensi = $nomor_rujukan;
-
+        if($jenis_kunjungan == '2'){
+            $kodebooking = $kodebooking.$kd_dokter_bpjs;
+        }
         $data = [
             'kodebooking' => $kodebooking,
             'jenispasien' => 'JKN',
@@ -3151,6 +3174,12 @@ class Admin extends AdminModule
     $key = $this->consid . $this->secretkey . $tStamp;
     $_POST['sep_user']  = $this->core->getUserInfo('fullname', null, true);
     if($_POST['no_surkon'] == ''){
+      $prbn = [];
+      if($_POST['id_prb'] == ''){
+        $prbn = ['formPRB' => [
+            'kdStatusPRB' => $_POST['id_prb'],
+          ]];
+      }
       $data = [
         'request' => [
           'noSEP' => $_POST['no_sep'],
@@ -3158,9 +3187,7 @@ class Admin extends AdminModule
           'poliKontrol' => $_POST['poli'],
           'tglRencanaKontrol' => $_POST['tanggal_periksa'],
           'user' => $_POST['sep_user'],
-          'formPRB' => [
-            'kdStatusPRB' => $_POST['id_prb'],
-          ]
+          $prbn
         ]
       ];
       $statusUrl = 'insert';

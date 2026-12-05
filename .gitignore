@@ -13,6 +13,7 @@ systems/data/*.sdb
 webapps
 backup/
 docs/medvance*
+graphify-out/
 plugins/apotek_online
 plugins/simrsp
 plugins/verifikasi_klaim
