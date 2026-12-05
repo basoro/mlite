@@ -3763,7 +3763,12 @@ class Admin extends AdminModule
         ->toArray();
 
       if (count($row['medications']) === 0) {
-        echo json_encode(['error' => 'Data tidak lengkap untuk Medication Dispense', 'missing' => ['noresep' => 'missing']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        $response = json_encode(['error' => 'Data tidak lengkap untuk Medication Dispense', 'missing' => ['noresep' => 'missing']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        if ($render) {
+          echo $this->draw('medication.html', ['pesan' => 'Gagal mengirim medication platform Satu Sehat!!', 'response' => $response]);
+        } else {
+          echo $response;
+        }
         exit();
       }
 
@@ -3784,7 +3789,12 @@ class Admin extends AdminModule
         $id_pasien = $__patientJson->entry[0]->resource->id;
       }
       if ($id_pasien === '') {
-        echo json_encode(['error' => 'Data tidak lengkap untuk Medication', 'missing' => ['patient_id' => 'missing']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        $response = json_encode(['error' => 'Data tidak lengkap untuk Medication', 'missing' => ['patient_id' => 'missing']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        if ($render) {
+          echo $this->draw('medication.html', ['pesan' => 'Gagal mengirim medication platform Satu Sehat!!', 'response' => $response]);
+        } else {
+          echo $response;
+        }
         exit();
       }
 

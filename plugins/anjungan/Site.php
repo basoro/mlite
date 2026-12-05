@@ -3081,8 +3081,14 @@ class Site extends SiteModule
         $_POST['kdppkpelayanan'] = $this->settings->get('settings.ppk_bpjs');
         $_POST['nmppkpelayanan'] = $this->settings->get('settings.nama_instansi');
         $_POST['sep_user']	= 'SEP Mandiri';
-
-        if($this->settings->get('jkn_mobile.kirimantrian') == 'ya') {
+        $jenisKunjungan = '1';
+        $nomorreferensi = $_POST['norujukan'];
+        if(isset($_POST['tujuanKunj']) == '2') {
+          $nomorreferensi = $_POST['noskdp'];
+          $jenisKunjungan = '3';
+        }
+        $referensi = $this->db('mlite_antrian_referensi')->where('nomor_referensi', $nomorreferensi)->oneArray();
+        if($this->settings->get('jkn_mobile.kirimantrian') == 'ya' && !$this->db('mlite_antrian_referensi_taskid')->where('tanggal_periksa', date('Y-m-d'))->where('nomor_referensi', $referensi['kodebooking'])->where('taskid', 3)->oneArray()) {
           $tentukan_hari=date('D',strtotime(date('Y-m-d')));
           $day = array(
             'Sun' => 'AKHAD',
@@ -3107,12 +3113,7 @@ class Site extends SiteModule
 
           $kodebooking = $this->settings->get('settings.ppk_bpjs').''.convertNorawat($reg_periksa['no_rawat']).''.$maping_poli_bpjs['kd_poli_bpjs'].''.$reg_periksa['no_reg'];
           $tlp = substr($pasien['no_tlp'], 0, 13);
-          $jenisKunjungan = '1';
-          $nomorreferensi = $_POST['norujukan'];
-          if(isset($_POST['tujuanKunj']) == '2') {
-            $nomorreferensi = $_POST['noskdp'];
-            $jenisKunjungan = '3';
-          }
+          
           $data = [
               'kodebooking' => $kodebooking,
               'jenispasien' => 'JKN',
@@ -3141,7 +3142,7 @@ class Site extends SiteModule
           // echo 'Request:<br>';
           // echo "<pre>".print_r($data,true)."</pre>";
           $data = json_encode($data);
-          $url = $this->api_url.'antrean/add';
+          $url = $this->bpjsurl.'antrean/add';
           $output = BpjsService::post($url, $data, $this->consid, $this->secretkey, $this->user_key, NULL);
           $data = json_decode($output, true);
           if($data['metadata']['code'] == 200 || $data['metadata']['code'] == 208) {
@@ -3510,7 +3511,7 @@ class Site extends SiteModule
       $username      = !empty($_username) ? $_username : $__username;
 
       //echo 'Checkin';
-      $referensi = $this->db('mlite_antrian_referensi')->where('nomor_referensi', $referensi)->oneArray();
+      $referensi = $this->db('mlite_antrian_referensi')->where('kodebooking', $referensi)->oneArray();
       $pasien = $this->db('pasien')->where('no_peserta', $referensi['nomor_kartu'])->oneArray();
       $no_peserta = $referensi['nomor_kartu'];
       $no_rkm_medis = $pasien['no_rkm_medis'];
@@ -3524,6 +3525,36 @@ class Site extends SiteModule
         $this->notify('failure', 'Anda tidak bisa checkin hari ini. Booking anda terdaftar untuk tanggal '.$tgl_periksa.'.  Halaman akan beralih dalam 3 detik.');
         $redirect = url().'/anjungan/sep';
       } else {
+        if(!$this->db('mlite_antrian_referensi_taskid')->where('tanggal_periksa', date('Y-m-d'))->where('nomor_referensi', $referensi['kodebooking'])->where('taskid', 3)->oneArray()) {
+          date_default_timezone_set($this->settings->get('settings.timezone'));
+          $waktu = date('Y-m-d H:i:s');
+          $data = [
+              'kodebooking' => $referensi['kodebooking'],
+              'taskid' => 3,
+              'waktu' => strtotime($waktu) * 1000
+          ];
+          $data = json_encode($data);
+          // echo 'Request:<br>';
+          // echo $data;
+
+          // echo '<br>';
+          $url = $this->bpjsurl.'antrean/updatewaktu';
+          $output = BpjsService::post($url, $data, $this->consid, $this->secretkey, $this->user_key, NULL);
+          $json = json_decode($output, true);
+          // echo 'Response:<br>';
+          // echo json_encode(htmlspecialchars_array($json));
+          if(isset($json['metadata']['code']) == 200){
+            $this->db('mlite_antrian_referensi_taskid')
+            ->save([
+              'tanggal_periksa' => date('Y-m-d'),
+              'nomor_referensi' => $referensi['kodebooking'],
+              'taskid' => 3,
+              'waktu' => strtotime($waktu) * 1000,
+              'status' => 'Sudah',
+              'keterangan' => htmlspecialchars($json['metadata']['message'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+            ]);
+          }
+        }
         // Insert ke tabel reg_periksa //
         $cek_stts_daftar = $this->db('reg_periksa')->where('no_rkm_medis', $no_rkm_medis)->count();
         $_POST['stts_daftar'] = 'Baru';
