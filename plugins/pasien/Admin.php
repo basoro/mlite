@@ -1061,6 +1061,12 @@ class Admin extends AdminModule
 
   public function getRiwayatPerawatan($no_rkm_medis)
   {
+    // Modul RME dapat mengambil alih halaman ini lewat event. Handler
+    // mengembalikan false bila sudah merender halamannya sendiri.
+    if (\Systems\Lib\Event::call('pasien.riwayat_perawatan_page', [(string) $no_rkm_medis]) === false) {
+      exit();
+    }
+
     $riwayat = $this->_getRiwayatData($no_rkm_medis);
     $this->tpl->set('riwayat', $this->tpl->noParse_array(htmlspecialchars_array($riwayat)));
     echo $this->draw('riwayat.perawatan.html');

@@ -29,6 +29,7 @@ plugins/apam
 plugins/utd/www
 plugins/lisensi
 plugins/rme_pro
+plugins/vedika_pro
 plugins/licenserver
 plugins/foo
 tools/*
@@ -87,6 +88,7 @@ themes/atilamedika
 themes/admin_modern
 themes/shadcn_ui
 /themes/.backup
+/plugins/.backup
 .vercel
 api/
 docker/.env
@@ -95,3 +97,4 @@ import_mysql_to_sqlite.py
 convert_mysql_to_sqlite.py
 docs/jual-tema-admin-modern.md
 docs/tema-admin-berbayar.md
+docs/perbandingan-rsgm-dev.md

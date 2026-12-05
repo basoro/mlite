@@ -13,7 +13,11 @@ class RmeService
     private static $schemaEnsured = false;
 
     /**
-     * Hak akses petugas/admin Rekam Medis (admin & rekammedis).
+     * Hak akses audit Rekam Medis (admin & rekammedis).
+     *
+     * Dipakai untuk membatasi KLPCM: menu sidebar, dashboard review, ekspor CSV,
+     * simpan review, dan kamus singkatan. Akses modul 'all' tidak otomatis
+     * dianggap hak audit RM agar PPA/dokter tidak dapat melakukan review.
      */
     public static function canManageRmeAudit($core): bool
     {
@@ -24,9 +28,11 @@ class RmeService
         if ($userId <= 0) {
             return false;
         }
+        if ($userId === 1) {
+            return true;
+        }
         $role = strtolower(trim((string) $core->getUserInfo('role', $userId, true)));
-        $access = strtolower(trim((string) $core->getUserInfo('access', $userId)));
-        return $userId === 1 || $access === 'all' || $role === 'admin' || $role === 'rekammedis';
+        return $role === 'admin' || $role === 'rekammedis';
     }
 
     /**
@@ -246,7 +252,14 @@ class RmeService
                 }
                 $candidateId = (int)($_GET['id'] ?? ($_POST['id'] ?? (ctype_digit($firstParam) ? $firstParam : 0)));
 
-                if (in_array($act, ['katalogrme', 'rmehistory', 'pasien'], true) && $candidateRawat !== '') {
+                $telusurQuery = trim((string)($_GET['s'] ?? ($_GET['q'] ?? '')));
+                if ($act === 'telusur') {
+                    $actionType = 'VIEW_TELUSUR';
+                    if (preg_match('/^\d{5,8}$/', $telusurQuery)) {
+                        $noRm = $telusurQuery;
+                    }
+                    $detail = 'Pencarian Telusur e-RM: ' . mb_substr($telusurQuery !== '' ? $telusurQuery : '(semua kunjungan)', 0, 80);
+                } elseif (in_array($act, ['katalogrme', 'rmehistory', 'pasien'], true) && $candidateRawat !== '') {
                     $actionType = 'VIEW_TIMELINE';
                     $noRawat = $candidateRawat;
                     $detail = 'Membuka lembar kerja / katalog RME (' . $act . ')';
@@ -626,8 +639,14 @@ class RmeService
     /**
      * Evaluasi kuantitatif + kualitatif KLPCM per kunjungan pada periode tertentu,
      * termasuk pengecekan kelengkapan isian masing-masing formulir RME yang diisi pada kunjungan tsb.
+     *
+     * Tidak ada batas jumlah kunjungan: seluruh kunjungan pada periode dievaluasi.
+     * Baris kunjungan dibaca bertahap dan setiap query `IN (...)` dipecah per potongan
+     * agar rentang lebar (puluhan ribu kunjungan) aman terhadap memori dan batas
+     * jumlah placeholder parameter. Bila $rowSink diberikan, tiap baris hasil langsung
+     * dikirim ke callback (dipakai ekspor CSV) alih-alih ditampung di memori.
      */
-    public static function evaluateKlpcm(\PDO $pdo, array $filters = [], int $page = 1, int $perPage = 25, array $rmeFormMap = []): array
+    public static function evaluateKlpcm(\PDO $pdo, array $filters = [], int $page = 1, int $perPage = 25, array $rmeFormMap = [], ?callable $rowSink = null): array
     {
         self::ensureSchema($pdo);
 
@@ -666,8 +685,9 @@ class RmeService
 
         $whereSql = implode(' AND ', $where);
 
-        // Ambil maksimal 600 kunjungan periode untuk akurasi KPI & performa cepat
-        $st = $pdo->prepare("
+        // Tanpa batas jumlah kunjungan: laporan rentang lebar harus mencakup semua
+        // kunjungan pada periode, bukan hanya 600 terbaru.
+        $selectSql = "
             SELECT
                 r.no_rawat, r.tgl_registrasi, r.jam_reg, r.no_rkm_medis, r.kd_poli, r.kd_dokter,
                 r.status_lanjut, r.stts,
@@ -684,13 +704,25 @@ class RmeService
             LEFT JOIN dokter d ON d.kd_dokter = r.kd_dokter
             LEFT JOIN mlite_klpcm_reviews rev ON rev.no_rawat = r.no_rawat
             WHERE {$whereSql}
-            ORDER BY r.tgl_registrasi DESC, r.jam_reg DESC
-            LIMIT 600
-        ");
-        $st->execute($bind);
-        $visits = $st->fetchAll(\PDO::FETCH_ASSOC);
+            ORDER BY r.tgl_registrasi DESC, r.jam_reg DESC, r.no_rawat DESC
+        ";
 
-        if (empty($visits)) {
+        // Daftar no_rawat dipakai untuk query batch indikator. Join p & d diperlukan
+        // karena filter pencarian memakai kolom nama pasien/dokter.
+        $stIds = $pdo->prepare("
+            SELECT r.no_rawat
+            FROM reg_periksa r
+            LEFT JOIN pasien p ON p.no_rkm_medis = r.no_rkm_medis
+            LEFT JOIN dokter d ON d.kd_dokter = r.kd_dokter
+            WHERE {$whereSql}
+            ORDER BY r.tgl_registrasi DESC, r.jam_reg DESC, r.no_rawat DESC
+        ");
+        $stIds->execute($bind);
+        $noRawats = $stIds->fetchAll(\PDO::FETCH_COLUMN);
+        $totalVisits = count($noRawats);
+        unset($stIds);
+
+        if ($totalVisits === 0) {
             return [
                 'summary' => [
                     'total_kunjungan' => 0,
@@ -713,41 +745,69 @@ class RmeService
             ];
         }
 
-        $noRawats = array_column($visits, 'no_rawat');
-        $ph = implode(',', array_fill(0, count($noRawats), '?'));
+        // SQLite lama membatasi 999 parameter dan MySQL juga membatasi jumlah
+        // placeholder, jadi query IN (...) dijalankan per potongan no_rawat.
+        $idChunks = array_chunk($noRawats, 900);
+        $forEachChunk = function (string $sqlTemplate, callable $onRow) use ($pdo, $idChunks): void {
+            foreach ($idChunks as $chunk) {
+                $ph = implode(',', array_fill(0, count($chunk), '?'));
+                $q = $pdo->prepare(sprintf($sqlTemplate, $ph));
+                $q->execute($chunk);
+                foreach ($q->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+                    $onRow($row);
+                }
+            }
+        };
+
+        // Baris kunjungan dibaca per potongan agar tidak menumpuk di memori.
+        $visits = self::iterateVisitRows($pdo, $selectSql, $bind, $totalVisits);
 
         // Batch query untuk seluruh indikator klinis (hindari N+1!)
         $soapMap = []; // no_rawat => earliest datetime
+        $isSqlite = $pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite';
         foreach (['pemeriksaan_ralan', 'pemeriksaan_ranap'] as $sTbl) {
             try {
-                $q = $pdo->prepare("SELECT no_rawat, MIN(CONCAT(tgl_perawatan, ' ', jam_rawat)) AS first_dt FROM `{$sTbl}` WHERE no_rawat IN ({$ph}) GROUP BY no_rawat");
-                $q->execute($noRawats);
-                foreach ($q->fetchAll(\PDO::FETCH_ASSOC) as $sr) {
-                    $nr = $sr['no_rawat'];
-                    if (!isset($soapMap[$nr]) || $sr['first_dt'] < $soapMap[$nr]) {
-                        $soapMap[$nr] = $sr['first_dt'];
+                $firstDtExpr = $isSqlite
+                    ? "MIN(tgl_perawatan || ' ' || jam_rawat)"
+                    : "MIN(CONCAT(tgl_perawatan, ' ', jam_rawat))";
+                $forEachChunk(
+                    "SELECT no_rawat, {$firstDtExpr} AS first_dt FROM `{$sTbl}` WHERE no_rawat IN (%s) GROUP BY no_rawat",
+                    function (array $sr) use (&$soapMap): void {
+                        $nr = $sr['no_rawat'];
+                        if (!isset($soapMap[$nr]) || $sr['first_dt'] < $soapMap[$nr]) {
+                            $soapMap[$nr] = $sr['first_dt'];
+                        }
                     }
-                }
+                );
             } catch (\Throwable $e) {
             }
         }
 
         $diagSet = [];
         try {
-            $q = $pdo->prepare("SELECT DISTINCT no_rawat FROM diagnosa_pasien WHERE no_rawat IN ({$ph})");
-            $q->execute($noRawats);
-            foreach ($q->fetchAll(\PDO::FETCH_COLUMN) as $nr) {
-                $diagSet[$nr] = true;
-            }
+            $forEachChunk(
+                "SELECT DISTINCT no_rawat FROM diagnosa_pasien WHERE no_rawat IN (%s)",
+                function (array $dr) use (&$diagSet): void {
+                    $diagSet[$dr['no_rawat']] = true;
+                }
+            );
         } catch (\Throwable $e) {
         }
 
         $tteSet = [];
         try {
-            $q = $pdo->prepare("SELECT DISTINCT no_rawat FROM mlite_esignatures WHERE no_rawat IN ({$ph})");
-            $q->execute($noRawats);
-            foreach ($q->fetchAll(\PDO::FETCH_COLUMN) as $nr) {
-                $tteSet[$nr] = true;
+            // Di mLITE tanda tangan SOAP/CPPT disimpan dengan ref_id = no_rawat + tanggal + jam
+            // tanpa pemisah, sehingga dicocokkan lewat prefiks 14 digit tanggal-jam di akhir ref_id.
+            $convMap = [];
+            foreach ($noRawats as $nr) {
+                $convMap[str_replace('/', '', (string) $nr)] = $nr;
+            }
+            $q = $pdo->query("SELECT DISTINCT ref_id FROM mlite_esignatures WHERE ref_type IN ('soap_ralan', 'soap_ranap', 'cppt_verifikasi')");
+            foreach ($q->fetchAll(\PDO::FETCH_COLUMN) as $refId) {
+                $nrKey = substr((string) $refId, 0, -14);
+                if ($nrKey !== '' && isset($convMap[$nrKey])) {
+                    $tteSet[$convMap[$nrKey]] = true;
+                }
             }
         } catch (\Throwable $e) {
         }
@@ -758,11 +818,12 @@ class RmeService
 
         // Cek tabel resume_pasien secara terpisah
         try {
-            $qRes = $pdo->prepare("SELECT DISTINCT no_rawat FROM resume_pasien WHERE no_rawat IN ({$ph})");
-            $qRes->execute($noRawats);
-            foreach ($qRes->fetchAll(\PDO::FETCH_COLUMN) as $nr) {
-                $resumeSet[$nr] = true;
-            }
+            $forEachChunk(
+                "SELECT DISTINCT no_rawat FROM resume_pasien WHERE no_rawat IN (%s)",
+                function (array $rr) use (&$resumeSet): void {
+                    $resumeSet[$rr['no_rawat']] = true;
+                }
+            );
         } catch (\Throwable $e) {
         }
 
@@ -785,36 +846,33 @@ class RmeService
                 }
                 $scannedTables[$rtbl] = true;
                 try {
-                    $q = $pdo->prepare("SELECT * FROM `{$rtbl}` WHERE no_rawat IN ({$ph})");
-                    $q->execute($noRawats);
-                    $rowsFound = $q->fetchAll(\PDO::FETCH_ASSOC);
-                    if (empty($rowsFound)) {
-                        continue;
-                    }
-                    foreach ($rowsFound as $rr) {
-                        // Abaikan formulir yang sudah dibatalkan (VOID)
-                        if (!empty($rr['deleted_at'])) {
-                            continue;
-                        }
-                        $nr = (string)($rr['no_rawat'] ?? '');
-                        if ($nr === '') {
-                            continue;
-                        }
-                        $evalForm = self::evaluateRmeRowCompleteness($rtbl, $rr, $fi);
-                        $rmeFormsByVisit[$nr][] = $evalForm;
-                        if ($evalForm['has_tte']) {
-                            $tteSet[$nr] = true;
-                        }
-                        if (in_array($rtbl, ['mlite_rme_ringkasan_riwayat_klinik', 'mlite_rme_lampiran_profil_ringkas_medis_rajal'], true)) {
-                            $resumeSet[$nr] = true;
-                        }
-                        $dtVal = $rr['entry_created_at'] ?? ($rr['created_at'] ?? ($rr['tanggal'] ?? null));
-                        if (!empty($dtVal) && $dtVal !== '0000-00-00' && $dtVal !== '0000-00-00 00:00:00') {
-                            if (!isset($rmeFirstDtMap[$nr]) || $dtVal < $rmeFirstDtMap[$nr]) {
-                                $rmeFirstDtMap[$nr] = $dtVal;
+                    $forEachChunk(
+                        "SELECT * FROM `{$rtbl}` WHERE no_rawat IN (%s)",
+                        function (array $rr) use (&$rmeFormsByVisit, &$tteSet, &$resumeSet, &$rmeFirstDtMap, $rtbl, $fi): void {
+                            // Abaikan formulir yang sudah dibatalkan (VOID)
+                            if (!empty($rr['deleted_at'])) {
+                                return;
+                            }
+                            $nr = (string)($rr['no_rawat'] ?? '');
+                            if ($nr === '') {
+                                return;
+                            }
+                            $evalForm = self::evaluateRmeRowCompleteness($rtbl, $rr, $fi);
+                            $rmeFormsByVisit[$nr][] = $evalForm;
+                            if ($evalForm['has_tte']) {
+                                $tteSet[$nr] = true;
+                            }
+                            if (in_array($rtbl, ['mlite_rme_ringkasan_riwayat_klinik', 'mlite_rme_lampiran_profil_ringkas_medis_rajal'], true)) {
+                                $resumeSet[$nr] = true;
+                            }
+                            $dtVal = $rr['entry_created_at'] ?? ($rr['created_at'] ?? ($rr['tanggal'] ?? null));
+                            if (!empty($dtVal) && $dtVal !== '0000-00-00' && $dtVal !== '0000-00-00 00:00:00') {
+                                if (!isset($rmeFirstDtMap[$nr]) || $dtVal < $rmeFirstDtMap[$nr]) {
+                                    $rmeFirstDtMap[$nr] = $dtVal;
+                                }
                             }
                         }
-                    }
+                    );
                 } catch (\Throwable $e) {
                 }
             }
@@ -822,7 +880,14 @@ class RmeService
 
         // Evaluasi tiap kunjungan
         $statusFilter = trim((string)($filters['status_klpcm'] ?? 'all'));
+        $exportMode = !empty($filters['_for_export']);
+        $page = max(1, $page);
+        $perPage = max(5, min(100, $perPage));
+        $windowStart = ($page - 1) * $perPage;
+        $windowRows = []; // hanya baris halaman yang diminta, agar hemat memori
+        $tailRows = [];   // cadangan halaman terakhir bila page melebihi total halaman
         $evaluated = [];
+        $total = 0;
         $sumIndicators = [
             'identitas' => 0,
             'asesmen_soap' => 0,
@@ -943,7 +1008,20 @@ class RmeService
                 continue;
             }
 
-            $evaluated[] = $rowItem;
+            if ($rowSink !== null) {
+                $rowSink($rowItem);
+            } elseif ($exportMode) {
+                $evaluated[] = $rowItem;
+            } else {
+                if ($total >= $windowStart && $total < $windowStart + $perPage) {
+                    $windowRows[] = $rowItem;
+                }
+                $tailRows[] = $rowItem;
+                if (count($tailRows) > $perPage) {
+                    array_shift($tailRows);
+                }
+            }
+            $total++;
             foreach ($rowItem['checks'] as $ck => $cv) {
                 if ($cv) {
                     $sumIndicators[$ck]++;
@@ -968,7 +1046,6 @@ class RmeService
             $poliStats[$pk]['sum_pct'] += $pct;
         }
 
-        $total = count($evaluated);
         $indikatorPct = [];
         foreach ($sumIndicators as $k => $cnt) {
             $indikatorPct[$k] = $total > 0 ? round(($cnt / $total) * 100, 1) : 0;
@@ -986,13 +1063,14 @@ class RmeService
         }
         usort($perPoli, fn($a, $b) => $b['total'] <=> $a['total']);
 
-        $page = max(1, $page);
-        $perPage = max(5, min(100, $perPage));
         $totalPages = max(1, (int)ceil($total / $perPage));
         if ($page > $totalPages) {
+            // Halaman di luar rentang: tampilkan halaman terakhir (perilaku lama).
             $page = $totalPages;
+            $pagedRows = $tailRows;
+        } else {
+            $pagedRows = $windowRows;
         }
-        $pagedRows = array_slice($evaluated, ($page - 1) * $perPage, $perPage);
 
         return [
             'summary' => [
@@ -1005,7 +1083,7 @@ class RmeService
             ],
             'per_poli' => array_slice($perPoli, 0, 12),
             'rows'     => $pagedRows,
-            'all_rows_for_export' => !empty($filters['_for_export']) ? $evaluated : [],
+            'all_rows_for_export' => ($exportMode && $rowSink === null) ? $evaluated : [],
             'pagination' => [
                 'page'        => $page,
                 'per_page'    => $perPage,
@@ -1013,6 +1091,27 @@ class RmeService
                 'total_pages' => $totalPages,
             ],
         ];
+    }
+
+    /**
+     * Iterasi baris kunjungan per potongan (LIMIT/OFFSET) agar pemrosesan puluhan
+     * ribu kunjungan tidak menahan seluruh hasil query di memori.
+     *
+     * @return \Generator<array<string,mixed>>
+     */
+    private static function iterateVisitRows(\PDO $pdo, string $sql, array $bind, int $totalVisits, int $batchSize = 1000): \Generator
+    {
+        for ($offset = 0; $offset < $totalVisits; $offset += $batchSize) {
+            $st = $pdo->prepare($sql . ' LIMIT ' . (int) $batchSize . ' OFFSET ' . (int) $offset);
+            $st->execute($bind);
+            $rows = $st->fetchAll(\PDO::FETCH_ASSOC);
+            if (empty($rows)) {
+                return;
+            }
+            foreach ($rows as $row) {
+                yield $row;
+            }
+        }
     }
 
     /**
@@ -1369,7 +1468,7 @@ class RmeService
                     'message'           => (string)($r['message'] ?: '-'),
                     'created_at'        => (string)$r['created_at'],
                     'action_type'       => $isRmNotif ? 'open_klpcm' : 'klpcm_ppa',
-                    'action_url'        => $isRmNotif ? url([ADMIN, 'pasien', 'klpcm']) : '',
+                    'action_url'        => $isRmNotif ? url([ADMIN, 'rme_pro', 'klpcm']) : '',
                     'action_label'      => $isRmNotif ? 'Verifikasi di KLPCM' : 'Buka e-RM',
                     'is_overdue'        => $isOverdue,
                     'sla_text'          => $slaText,

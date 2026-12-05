@@ -106,6 +106,9 @@ class Admin extends Main
             }
 
             if (($userAccess === 'all') || in_array($name, $userAccessList, true)) {
+                // Catat otomatis akses baca & cetak e-RM ke mlite_rme_access_logs
+                \Systems\Lib\RmeService::captureRequestAccess($this, $name, (string) $method, array_values($params));
+
                 $anyMethod = 'any'.ucfirst($method);
                 $method = strtolower($_SERVER['REQUEST_METHOD']).ucfirst($method);
 
