@@ -833,7 +833,9 @@ Di setiap tema, dua bentuk path diterima:
 + `<tema>/plugins/<modul>/view/<berkas>` — mengikuti struktur plugin;
 + `<tema>/<modul>/<berkas>` — cara lama tanpa segmen `view`.
 
-Contoh: `themes/admin_modern/plugins/rawat_jalan/view/admin/form.soap.html` menimpa `plugins/rawat_jalan/view/admin/form.soap.html` saat layout admin yang aktif adalah `admin_modern`. Berkas tema yang dipakai dapat dilihat di **Pengaturan &rarr; Tampilan Admin**.
+Contoh: `themes/admin_modern/plugins/rawat_jalan/view/admin/form.soap.html` menimpa `plugins/rawat_jalan/view/admin/form.soap.html` saat layout admin yang aktif adalah `admin_modern`.
+
+Tag `{include: ../plugins/<modul>/view/<berkas>}` memakai aturan yang sama, jadi view yang dimuat lewat `{include: ...}` (mis. `form.soap.html` di `manage.html`) juga mengikuti tema aktif. Berkas tema yang dipakai dapat dilihat di **Pengaturan &rarr; Tampilan Admin**.
 
 
 ### noParse

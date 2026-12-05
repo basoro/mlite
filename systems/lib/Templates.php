@@ -24,7 +24,7 @@ class Templates
                 '{(\$[a-zA-Z\-\._\[\]\'"0-9]+)}' => '<?php echo %%$1; ?>',
                 '{(\$[a-zA-Z\-\._\[\]\'"0-9]+)\|e}' => '<?php echo htmlspecialchars(%%$1, ENT_QUOTES | ENT_HTML5, "UTF-8"); ?>',
                 '{(\$[a-zA-Z\-\._\[\]\'"0-9]+)\|cut:([0-9]+)}' => '<?php echo str_limit(strip_tags(%%$1), $2); ?>',
-                '{include: (.+?\.[a-z]{2,4})}' => '<?php include_once(str_replace(url()."/", "", "$1")); ?>',
+                '{include: (.+?\.[a-z]{2,4})}' => '<?php include_once($this->includeView("$1")); ?>',
                 '{template: (.+?\.[a-z]{2,4})}' => '<?php include_once(str_replace(url()."/", "", $mlite["theme"]."/$1")); ?>',
             ];
 
@@ -165,6 +165,19 @@ class Templates
             // }
             return ob_get_clean();
         }
+    }
+
+    /**
+     * Berkas yang dipakai tag {include: ...}.
+     *
+     * Tag ini dulu meng-include berkas plugin secara langsung, sehingga view
+     * yang dimuat lewat {include: ...} (mis. form.soap.html di manage.html)
+     * tidak pernah memakai versi tema. Sekarang path-nya dilewatkan resolver
+     * yang sama dengan draw().
+     */
+    public function includeView($path)
+    {
+        return $this->viewOverride(str_replace(url() . '/', '', $path));
     }
 
     /**
