@@ -230,6 +230,7 @@ try {
                 $_SESSION['token']      = bin2hex(openssl_random_pseudo_bytes(6));
                 $_SESSION['userAgent']  = $_SERVER['HTTP_USER_AGENT'];
                 $_SESSION['IPaddress']  = $_SERVER['REMOTE_ADDR'];
+                $core->setLockedUserCookie($userRow);
 
                 if (isset($_SESSION['mlite_otp_remember_me'])) {
                     $token = str_gen(64, "1234567890qwertyuiop[]asdfghjkl;zxcvbnm,./");

@@ -195,6 +195,109 @@ abstract class Main
         }
     }
 
+    /**
+     * Kunci tanda tangan cookie "user terakhir".
+     *
+     * Level 1: cookie ini hanya dipakai untuk mengisi username di layar login
+     * supaya user cukup mengetik password. Cookie TIDAK pernah dipakai untuk
+     * autentikasi; password tetap diverifikasi ulang oleh login().
+     */
+    protected function getLockCookieSecret(): string
+    {
+        return (defined('JWT_SECRET') ? JWT_SECRET : 'mlite_lock_key') . '|' . (defined('DBNAME') ? DBNAME : '');
+    }
+
+    protected function isHttpsRequest(): bool
+    {
+        return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string) $_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
+    }
+
+    public function setLockedUserCookie(array $userRow): void
+    {
+        $username = trim((string) ($userRow['username'] ?? ''));
+        if ($username === '') {
+            return;
+        }
+
+        $payload = json_encode([
+            'id'       => (int) ($userRow['id'] ?? 0),
+            'username' => $username,
+            'fullname' => trim((string) ($userRow['fullname'] ?? '')) ?: $username,
+            'role'     => trim((string) ($userRow['role'] ?? '')),
+            'ts'       => time(),
+        ], JSON_UNESCAPED_UNICODE);
+
+        if ($payload === false) {
+            return;
+        }
+
+        $b64 = rtrim(strtr(base64_encode($payload), '+/', '-_'), '=');
+        $sig = hash_hmac('sha256', $b64, $this->getLockCookieSecret());
+        $value = $b64 . '.' . $sig;
+
+        // Set juga di $_COOKIE agar halaman yang sama langsung membacanya.
+        $_COOKIE['mlite_last_user'] = $value;
+        setcookie('mlite_last_user', $value, [
+            'expires'  => time() + (60 * 60 * 24 * 7),
+            'path'     => '/',
+            'secure'   => $this->isHttpsRequest(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+
+    public function getLockedUserFromCookie(): ?array
+    {
+        $raw = (string) ($_COOKIE['mlite_last_user'] ?? '');
+        if ($raw === '' || strpos($raw, '.') === false) {
+            return null;
+        }
+
+        [$b64, $sig] = explode('.', $raw, 2);
+        if ($b64 === '' || $sig === '') {
+            return null;
+        }
+
+        $expected = hash_hmac('sha256', $b64, $this->getLockCookieSecret());
+        if (!hash_equals($expected, $sig)) {
+            return null;
+        }
+
+        $json = base64_decode(strtr($b64, '-_', '+/'), true);
+        if ($json === false) {
+            return null;
+        }
+
+        $data = json_decode($json, true);
+        if (!is_array($data) || empty($data['username'])) {
+            return null;
+        }
+
+        if (!empty($data['ts']) && (time() - (int) $data['ts']) > (60 * 60 * 24 * 7)) {
+            return null;
+        }
+
+        return [
+            'id'       => (int) ($data['id'] ?? 0),
+            'username' => (string) $data['username'],
+            'fullname' => (string) ($data['fullname'] ?? $data['username']),
+            'role'     => (string) ($data['role'] ?? ''),
+        ];
+    }
+
+    public function clearLockedUserCookie(): void
+    {
+        unset($_COOKIE['mlite_last_user']);
+        setcookie('mlite_last_user', '', [
+            'expires'  => time() - 3600,
+            'path'     => '/',
+            'secure'   => $this->isHttpsRequest(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+
     public function addCSS($path)
     {
         $this->appends['header'][] = "<link rel=\"stylesheet\" href=\"$path\">\n";
@@ -237,6 +340,11 @@ abstract class Main
 
     public function loginCheck()
     {
+        // "Bukan Anda?" di layar login: lupakan user terakhir yang diingat.
+        if (isset($_GET['switch_account']) && $_GET['switch_account'] == '1') {
+            $this->clearLockedUserCookie();
+        }
+
         if (isset($_SESSION['mlite_user']) && isset($_SESSION['token']) && isset($_SESSION['userAgent']) && isset($_SESSION['IPaddress'])) {
             
             if($this->settings->get('settings.keamanan') == 'ya') {
@@ -282,6 +390,7 @@ abstract class Main
                         $_SESSION['token']      = bin2hex(openssl_random_pseudo_bytes(6));
                         $_SESSION['userAgent']  = $_SERVER['HTTP_USER_AGENT'];
                         $_SESSION['IPaddress']  = $_SERVER['REMOTE_ADDR'];
+                        $this->setLockedUserCookie($row);
 
                         $this->db('mlite_remember_me')->where('mlite_remember_me.user_id', $token[0])->where('mlite_remember_me.token', $token[1])->save(['expiry' => time()+60*60*24*30]);
 

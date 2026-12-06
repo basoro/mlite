@@ -54,6 +54,10 @@ class Admin extends Main
         $this->assign['websocket_proxy'] = $this->settings->get('settings.websocket_proxy');
         $this->assign['update_access'] = ($access == 'all') || in_array('settings', explode(',', $access)) ? true : false;
 
+        // Level 1: hanya dipakai layar login untuk mengingat user terakhir.
+        // Tidak berpengaruh pada sesi yang sedang berjalan.
+        $this->assign['locked_user'] = empty($_SESSION['mlite_user']) ? $this->getLockedUserFromCookie() : null;
+
         $this->assign['header'] = isset_or($this->appends['header'], ['']);
         $this->assign['footer'] = isset_or($this->appends['footer'], ['']);
 
@@ -347,6 +351,7 @@ class Admin extends Main
             $_SESSION['token']      = bin2hex(openssl_random_pseudo_bytes(6));
             $_SESSION['userAgent']  = $_SERVER['HTTP_USER_AGENT'];
             $_SESSION['IPaddress']  = $_SERVER['REMOTE_ADDR'];
+            $this->setLockedUserCookie($row);
 
             // Enforce password expiry (30 days) with OTP via WhatsApp
             try {
