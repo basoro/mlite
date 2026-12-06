@@ -66,11 +66,11 @@ class JenjangJabatan
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('jnj_jabatan')
-            ->like('kode', '%'.$_POST['cari'].'%')
-            ->orLike('nama', '%'.$_POST['cari'].'%')
-	          ->orLike('tnj', '%'.$_POST['cari'].'%')
+            ->like('kode', '%'.$_POST['q'].'%')
+            ->orLike('nama', '%'.$_POST['q'].'%')
+	          ->orLike('tnj', '%'.$_POST['q'].'%')
             ->desc('kode')
             ->offset(0)
             ->limit($perpage)

@@ -165,13 +165,13 @@ $("#form").on("click","#hapus", function(event){
 });
 
 // ketika inputbox pencarian diisi
-$('input:text[name=cari]').on('input',function(e){
+$('input:text[name=q]').on('input',function(e){
   var baseURL = mlite.url + '/' + mlite.admin;
   var url    = baseURL + '/master/databarangdisplay?t=' + mlite.token;
-  var cari = $('input:text[name=cari]').val();
+  var cari = $('input:text[name=q]').val();
 
   if(cari!="") {
-      $.post(url, {cari: cari} ,function(data) {
+      $.post(url, {q: cari} ,function(data) {
       // tampilkan data yang sudah di perbaharui
         $("#display").html(data).show();
       });

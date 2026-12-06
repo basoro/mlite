@@ -114,9 +114,37 @@ class Admin extends AdminModule
         $this->_addHeaderFiles();
         $tgl_awal = isset_or($_POST['tgl_awal'], isset_or($_GET['tgl_awal'], date('Y')."-01-01"));
         $tgl_akhir = isset_or($_POST['tgl_akhir'], isset_or($_GET['tgl_akhir'], date('Y')."-12-31"));
+        // Kata kunci memakai nama baku "q"; "cari" tetap diterima untuk tautan lama.
+        $cari = trim((string) isset_or($_POST['q'], isset_or($_GET['q'], isset_or($_POST['cari'], isset_or($_GET['cari'], '')))));
+        if (mb_strlen($cari) > 50) {
+            $cari = mb_substr($cari, 0, 50);
+        }
+
+        // Unduhan Excel memuat seluruh baris yang cocok dengan filter tanggal dan
+        // kata kunci, bukan hanya satu halaman yang sedang tampil.
+        if (isset($_POST['export']) && $_POST['export'] == 'excel') {
+            $rows = $this->_antrianQuery($tgl_awal, $tgl_akhir, $cari)
+                ->select([
+                    'reg_periksa.no_rawat',
+                    'reg_periksa.no_rkm_medis',
+                    'pasien.nm_pasien',
+                    'reg_periksa.tgl_registrasi',
+                    'reg_periksa.jam_reg',
+                    'poliklinik.nm_poli',
+                    'dokter.nm_dokter',
+                    'reg_periksa.status_bayar',
+                    'reg_periksa.stts'
+                ])
+                ->desc('reg_periksa.tgl_registrasi')
+                ->desc('reg_periksa.jam_reg')
+                ->desc('reg_periksa.no_rawat')
+                ->toArray();
+
+            return $this->exportAntrianToExcel($rows, 'Laporan_Antrian_Online_' . $tgl_awal . '_' . $tgl_akhir);
+        }
 
         // Tampilan memakai paginasi server-side agar rentang setahun penuh tetap ringan
-        $total_data = (int) $this->_antrianQuery($tgl_awal, $tgl_akhir)
+        $total_data = (int) $this->_antrianQuery($tgl_awal, $tgl_akhir, $cari)
             ->select(['total' => 'COUNT(reg_periksa.no_rawat)'])
             ->oneArray()['total'];
 
@@ -124,7 +152,7 @@ class Admin extends AdminModule
         $halaman = max(1, min((int) isset_or($_GET['page'], 1), $total_halaman));
         $offset = ($halaman - 1) * self::ANTRIAN_PER_HALAMAN;
 
-        $query = $this->_antrianQuery($tgl_awal, $tgl_akhir)
+        $query = $this->_antrianQuery($tgl_awal, $tgl_akhir, $cari)
             ->select([
                 'reg_periksa.no_rawat',
                 'reg_periksa.no_rkm_medis',
@@ -149,6 +177,9 @@ class Admin extends AdminModule
         // Tautan paginasi membuka laporanantrian?tgl_awal=...&page=N
         $pageBase = url([ADMIN, 'laporan', 'laporanantrian']);
         $pageQuery = ['tgl_awal' => $tgl_awal, 'tgl_akhir' => $tgl_akhir];
+        if ($cari !== '') {
+            $pageQuery['q'] = $cari;
+        }
         $pageUrl = function ($target) use ($pageBase, $pageQuery) {
             return $pageBase . '&' . http_build_query(array_merge($pageQuery, ['page' => $target]));
         };
@@ -171,6 +202,7 @@ class Admin extends AdminModule
             'total_data' => $total_data,
             'halaman' => $halaman,
             'total_halaman' => $total_halaman,
+            'cari' => htmlspecialchars_array($cari),
             'page_links' => $page_links
         ]);
     }
@@ -178,15 +210,30 @@ class Admin extends AdminModule
     /**
      * Query dasar Laporan Antrian Online (kunjungan rawat jalan pada rentang tanggal)
      */
-    private function _antrianQuery($tgl_awal, $tgl_akhir)
+    private function _antrianQuery($tgl_awal, $tgl_akhir, $cari = '')
     {
-        return $this->db('reg_periksa')
+        $query = $this->db('reg_periksa')
             ->join('pasien', 'pasien.no_rkm_medis = reg_periksa.no_rkm_medis')
             ->join('poliklinik', 'poliklinik.kd_poli = reg_periksa.kd_poli')
             ->join('dokter', 'dokter.kd_dokter = reg_periksa.kd_dokter')
             ->where('reg_periksa.tgl_registrasi', '>=', $tgl_awal)
             ->where('reg_periksa.tgl_registrasi', '<=', $tgl_akhir)
             ->where('reg_periksa.status_lanjut', '=', 'Ralan');
+
+        // Kata kunci disaring sebagai satu grup agar tidak melebar ke kondisi lain.
+        $cari = trim((string) $cari);
+        if ($cari !== '') {
+            $term = '%' . $cari . '%';
+            $query->where(function ($sub) use ($term) {
+                $sub->where('reg_periksa.no_rawat', 'LIKE', $term)
+                    ->orWhere('reg_periksa.no_rkm_medis', 'LIKE', $term)
+                    ->orWhere('pasien.nm_pasien', 'LIKE', $term)
+                    ->orWhere('poliklinik.nm_poli', 'LIKE', $term)
+                    ->orWhere('dokter.nm_dokter', 'LIKE', $term);
+            });
+        }
+
+        return $query;
     }
 
     public function anyLaporanPenyakitRalan()
@@ -875,11 +922,9 @@ class Admin extends AdminModule
     {
         $tgl_awal = isset_or($_GET['tgl_awal'], date('Y').'-01-01');
         $tgl_akhir = isset_or($_GET['tgl_akhir'], date('Y').'-12-31');
-        
-        $query = $this->db('reg_periksa')
-            ->join('pasien', 'pasien.no_rkm_medis = reg_periksa.no_rkm_medis')
-            ->join('poliklinik', 'poliklinik.kd_poli = reg_periksa.kd_poli')
-            ->join('dokter', 'dokter.kd_dokter = reg_periksa.kd_dokter')
+        $cari = trim((string) isset_or($_GET['q'], isset_or($_GET['cari'], '')));
+
+        $query = $this->_antrianQuery($tgl_awal, $tgl_akhir, $cari)
             ->select([
                 'reg_periksa.no_rawat',
                 'reg_periksa.no_rkm_medis',
@@ -891,17 +936,15 @@ class Admin extends AdminModule
                 'reg_periksa.status_bayar',
                 'reg_periksa.stts'
             ])
-            ->where('reg_periksa.tgl_registrasi', '>=', $tgl_awal)
-            ->where('reg_periksa.tgl_registrasi', '<=', $tgl_akhir)
-            ->where('reg_periksa.status_lanjut', '=', 'Ralan')
             ->toArray();
 
         $settings = $this->settings('settings');
-        
+
         return $this->draw('cetak_pdf_antrian.html', [
             'laporan' => htmlspecialchars_array($query),
             'tgl_awal' => htmlspecialchars_array($tgl_awal),
             'tgl_akhir' => htmlspecialchars_array($tgl_akhir),
+            'cari' => htmlspecialchars_array($cari),
             'settings' => htmlspecialchars_array($settings)
         ]);
     }
@@ -1013,6 +1056,55 @@ class Admin extends AdminModule
             $output .= implode("\t", $dataRow) . "\n";
         }
         
+        echo $output;
+        exit;
+    }
+
+    private function exportAntrianToExcel($data, $filename)
+    {
+        // Set headers for Excel download
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="' . $filename . '.xlsx"');
+        header('Cache-Control: max-age=0');
+
+        // Create Excel content using simple CSV format that Excel can read
+        $output = "\xEF\xBB\xBF"; // UTF-8 BOM
+
+        // Header row
+        $headers = [
+            'No',
+            'No. Rawat',
+            'No. RM',
+            'Nama Pasien',
+            'Tanggal Registrasi',
+            'Jam Registrasi',
+            'Poliklinik',
+            'Dokter',
+            'Status Bayar',
+            'Status Periksa'
+        ];
+
+        $output .= implode("\t", $headers) . "\n";
+
+        // Data rows
+        $no = 1;
+        foreach ($data as $row) {
+            $dataRow = [
+                $no++,
+                $row['no_rawat'],
+                $row['no_rkm_medis'],
+                $row['nm_pasien'],
+                $row['tgl_registrasi'],
+                $row['jam_reg'],
+                $row['nm_poli'],
+                $row['nm_dokter'],
+                $row['status_bayar'],
+                $row['stts']
+            ];
+
+            $output .= implode("\t", $dataRow) . "\n";
+        }
+
         echo $output;
         exit;
     }

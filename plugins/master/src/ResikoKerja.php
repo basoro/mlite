@@ -66,10 +66,10 @@ class ResikoKerja
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('resiko_kerja')
-            ->like('kode_resiko', '%'.$_POST['cari'].'%')
-            ->orLike('nama_resiko', '%'.$_POST['cari'].'%')
+            ->like('kode_resiko', '%'.$_POST['q'].'%')
+            ->orLike('nama_resiko', '%'.$_POST['q'].'%')
             ->desc('kode_resiko')
             ->offset(0)
             ->limit($perpage)

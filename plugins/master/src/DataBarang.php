@@ -163,7 +163,7 @@ class DataBarang
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('databarang')
             ->select([
               'kode_brng' => 'kode_brng',
@@ -198,8 +198,8 @@ class DataBarang
             ->join('industrifarmasi', 'industrifarmasi.kode_industri=databarang.kode_industri')
             ->join('kategori_barang', 'kategori_barang.kode=databarang.kode_kategori')
             ->join('golongan_barang', 'golongan_barang.kode=databarang.kode_golongan')
-            ->like('kode_brng', '%'.$_POST['cari'].'%')
-            ->orLike('nama_brng', '%'.$_POST['cari'].'%')
+            ->like('kode_brng', '%'.$_POST['q'].'%')
+            ->orLike('nama_brng', '%'.$_POST['q'].'%')
             ->desc('kode_brng')
             ->offset(0)
             ->limit($perpage)

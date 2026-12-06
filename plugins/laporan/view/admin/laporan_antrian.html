@@ -7,19 +7,28 @@
       <div class="panel-body">
         <form method="post" action="{?=url([ADMIN, 'laporan', 'laporanantrian'])?}">
           <div class="row">
-            <div class="col-md-3">
+            <div class="col-sm-2">
               <div class="form-group">
                 <label>Tanggal Awal</label>
                 <input type="date" name="tgl_awal" class="form-control" value="{?=isset_or($tgl_awal)?}" required>
               </div>
             </div>
-            <div class="col-md-3">
+            <div class="col-sm-2">
               <div class="form-group">
                 <label>Tanggal Akhir</label>
                 <input type="date" name="tgl_akhir" class="form-control" value="{?=isset_or($tgl_akhir)?}" required>
               </div>
             </div>
-            <div class="col-md-6">
+            <div class="col-sm-4">
+              <div class="form-group">
+                <label>Kata Kunci</label>
+                <div class="input-group">
+                  <span class="input-group-addon"><i class="fa fa-search"></i></span>
+                  <input type="search" name="q" class="form-control" placeholder="No. rawat / No. RM / nama / poli / dokter" value="{?=isset_or($cari)?}" autocomplete="off">
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-4">
               <div class="form-group">
                 <label>&nbsp;</label><br>
                 <button type="submit" class="btn btn-primary">Tampilkan Laporan</button>
@@ -83,6 +92,9 @@
           {/if}
         </div>
         {/if}
+        {if: $cari && !$laporan}
+        <div class="alert alert-info" style="margin-top:15px;">Tidak ada kunjungan yang cocok dengan kata kunci pencarian.</div>
+        {/if}
       </div>
     </div>
   </div>
@@ -103,21 +115,26 @@ $(document).ready(function() {
 });
 
 function exportExcel() {
-  var form = $('form').clone();
-  form.append('<input type="hidden" name="export" value="excel">');
-  form.submit();
+  // Kirim form laporan (tanggal + kata kunci) apa adanya, tambahkan penanda ekspor.
+  var form = $('form').has('input[name="tgl_awal"]').first();
+  if (!form.length) {
+    return;
+  }
+  $('<input type="hidden" name="export" value="excel">').appendTo(form);
+  form.get(0).submit();
 }
 
 function cetakPdfAntrian() {
   var tgl_awal = document.querySelector('input[name="tgl_awal"]').value;
   var tgl_akhir = document.querySelector('input[name="tgl_akhir"]').value;
+  var cari = document.querySelector('input[name="q"]').value;
   
   if (!tgl_awal || !tgl_akhir) {
     alert('Silakan pilih rentang tanggal terlebih dahulu!');
     return;
   }
   
-  var url = '{?=url([ADMIN, "laporan", "cetakpdfantrian"])?}&tgl_awal=' + tgl_awal + '&tgl_akhir=' + tgl_akhir;
+  var url = '{?=url([ADMIN, "laporan", "cetakpdfantrian"])?}&tgl_awal=' + tgl_awal + '&tgl_akhir=' + tgl_akhir + '&q=' + encodeURIComponent(cari);
   window.open(url, '_blank', 'width=800,height=600');
 }
 </script>

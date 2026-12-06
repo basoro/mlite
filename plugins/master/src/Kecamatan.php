@@ -65,10 +65,10 @@ class Kecamatan
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('kecamatan')
-            ->like('kd_kec', '%'.$_POST['cari'].'%')
-            ->orLike('nm_kec', '%'.$_POST['cari'].'%')
+            ->like('kd_kec', '%'.$_POST['q'].'%')
+            ->orLike('nm_kec', '%'.$_POST['q'].'%')
             ->desc('kd_kec')
             ->offset(0)
             ->limit($perpage)

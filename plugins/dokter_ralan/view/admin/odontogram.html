@@ -157,7 +157,7 @@
     pointer-events: none;
     text-anchor: middle;
   }
-  .rsgm-odo-kondisi-pill {
+  .app-odo-kondisi-pill {
     display: inline-block;
     padding: 2px 8px;
     border-radius: 5px;
@@ -174,19 +174,19 @@
     font-style: italic;
     font-size: 11.5px;
   }
-  .rsgm-ohis-matrix {
+  .app-ohis-matrix {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
   }
-  .rsgm-ohis-cell {
+  .app-ohis-cell {
     background: #ffffff;
     border: 1px solid #dbe3ec;
     border-radius: 7px;
     padding: 8px 10px;
     text-align: center;
   }
-  .rsgm-ohis-tooth-tag {
+  .app-ohis-tooth-tag {
     display: block;
     font-size: 11px;
     font-weight: 700;
@@ -203,7 +203,7 @@
 </div>
 
 <div class="modal-body" style="background-color: #f8fafc;">
-  <ul class="nav nav-tabs rsgm-rincian-tabs" id="odontogram-tabs" style="margin-bottom: 14px;">
+  <ul class="nav nav-tabs app-rincian-tabs" id="odontogram-tabs" style="margin-bottom: 14px;">
     <li class="active"><a href="#tabs-odontogram" data-toggle="tab"><i class="fa fa-th"></i> Odontogram</a></li>
     <li><a href="#tabs-peta-mukosa" data-toggle="tab"><i class="fa fa-heartbeat"></i> Peta Mukosa</a></li>
     <li><a href="#tabs-ohis" data-toggle="tab"><i class="fa fa-calculator"></i> Indeks OHIS</a></li>
@@ -213,7 +213,7 @@
     <div class="tab-pane active" id="tabs-odontogram">
       <div class="table-odontogram">
         <div class="odontogram-panel-head">
-          <h5><span class="rsgm-rincian-icon rsgm-rincian-icon-blue"><i class="fa fa-th"></i></span> Peta Odontogram Gigi</h5>
+          <h5><span class="app-rincian-icon app-rincian-icon-blue"><i class="fa fa-th"></i></span> Peta Odontogram Gigi</h5>
           <span class="text-muted" style="font-size: 11.5px;"><i class="fa fa-hand-pointer-o"></i> Pilih kondisi lalu klik penampang elemen gigi</span>
         </div>
 
@@ -281,20 +281,20 @@
         </div>
 
         <div class="tampildata">
-          <div class="rsgm-rincian-card">
-            <div class="rsgm-rincian-card-head">
-              <div class="rsgm-rincian-card-title">
-                <span class="rsgm-rincian-icon rsgm-rincian-icon-blue"><i class="fa fa-history"></i></span>
+          <div class="app-rincian-card">
+            <div class="app-rincian-card-head">
+              <div class="app-rincian-card-title">
+                <span class="app-rincian-icon app-rincian-icon-blue"><i class="fa fa-history"></i></span>
                 <div>
                   <h5>History Odontogram</h5>
                   <small>Klik 2x pada kolom Kondisi atau Catatan untuk mengubah data secara langsung</small>
                 </div>
               </div>
-              <span class="rsgm-rincian-total">Total: <strong>{?=count($odontogram)?}</strong> catatan</span>
+              <span class="app-rincian-total">Total: <strong>{?=count($odontogram)?}</strong> catatan</span>
             </div>
-            <div class="rsgm-rincian-card-body" style="padding: 0;">
+            <div class="app-rincian-card-body" style="padding: 0;">
               <div class="table-responsive">
-                <table class="table table-bordered table-hover rsgm-rincian-table display nowrap" width="100%">
+                <table class="table table-bordered table-hover app-rincian-table display nowrap" width="100%">
                   <thead>
                     <tr>
                       <th style="width: 115px;">Tanggal</th>
@@ -310,13 +310,13 @@
                         <tr>
                           <td>{?=isset_or($value.tgl_input)?}</td>
                           <td><strong>{?=str_replace('gg_','Gigi ',$value.pemeriksaan)?}</strong></td>
-                          <td class="edit-kondisi" title="Klik 2x untuk edit kondisi" style="cursor: pointer;" data-tgl_input="{?=isset_or($value.tgl_input)?}" data-pemeriksaan="{?=isset_or($value.pemeriksaan)?}" data-kondisi="{?=isset_or($value.kondisi)?}"><span class="kondisi-text rsgm-odo-kondisi-pill">{?=isset_or($value.kondisi)?}</span><input type="text" class="form-control input-sm input-kondisi" value="{?=isset_or($value.kondisi)?}" style="display:none;" /></td>
+                          <td class="edit-kondisi" title="Klik 2x untuk edit kondisi" style="cursor: pointer;" data-tgl_input="{?=isset_or($value.tgl_input)?}" data-pemeriksaan="{?=isset_or($value.pemeriksaan)?}" data-kondisi="{?=isset_or($value.kondisi)?}"><span class="kondisi-text app-odo-kondisi-pill">{?=isset_or($value.kondisi)?}</span><input type="text" class="form-control input-sm input-kondisi" value="{?=isset_or($value.kondisi)?}" style="display:none;" /></td>
                           <td class="edit-catatan" title="Klik 2x untuk edit catatan" style="cursor: pointer;" data-tgl_input="{?=isset_or($value.tgl_input)?}" data-pemeriksaan="{?=isset_or($value.pemeriksaan)?}" data-kondisi="{?=isset_or($value.kondisi)?}"><span class="catatan-text">{?=isset_or($value.catatan)?}</span><input type="text" class="form-control input-sm input-catatan" value="{?=isset_or($value.catatan)?}" style="display:none;" /></td>
                           <td class="text-center"><a href="#" class="btn btn-xs btn-danger delete" data-id="{?=isset_or($value.id)?}" data-tgl_input="{?=isset_or($value.tgl_input)?}" data-pemeriksaan="{?=isset_or($value.pemeriksaan)?}" data-kondisi="{?=isset_or($value.kondisi)?}" data-catatan="{?=isset_or($value.catatan)?}"><span class="fa fa-trash"></span> <span class="hidden-xs">Hapus</span></a></td>
                         </tr>
                       {/loop}
                     {else}
-                      <tr class="rsgm-empty-row">
+                      <tr class="app-empty-row">
                         <td colspan="5" class="text-center text-muted" style="padding: 18px !important;"><i class="fa fa-info-circle"></i> Belum ada riwayat pemeriksaan odontogram.</td>
                       </tr>
                     {/if}
@@ -332,7 +332,7 @@
     <div class="tab-pane" id="tabs-peta-mukosa">
       <div class="table-peta-mukosa">
         <div class="odontogram-panel-head">
-          <h5><span class="rsgm-rincian-icon rsgm-rincian-icon-rose"><i class="fa fa-heartbeat"></i></span> Peta Mukosa Rongga Mulut</h5>
+          <h5><span class="app-rincian-icon app-rincian-icon-rose"><i class="fa fa-heartbeat"></i></span> Peta Mukosa Rongga Mulut</h5>
         </div>
 
         <div class="odontogram-toolbar">
@@ -363,79 +363,79 @@
     </div>
 
     <div class="tab-pane" id="tabs-ohis">
-      <div class="ohis rsgm-reg-shell" style="margin-bottom: 16px;">
-        <div class="rsgm-reg-header">
-          <div class="rsgm-reg-header-title">
-            <span class="rsgm-reg-icon"><i class="fa fa-calculator"></i></span>
+      <div class="ohis app-reg-shell" style="margin-bottom: 16px;">
+        <div class="app-reg-header">
+          <div class="app-reg-header-title">
+            <span class="app-reg-icon"><i class="fa fa-calculator"></i></span>
             <div>
               <h5>Input Indeks Kebersihan Mulut (OHIS)</h5>
               <small>Masukkan skor indeks 0 – 3 pada masing-masing gigi indeks untuk Debris &amp; Calculus</small>
             </div>
           </div>
         </div>
-        <div class="rsgm-reg-body">
+        <div class="app-reg-body">
           <div class="row">
             <div class="col-md-6">
-              <div class="rsgm-soap-section" style="margin-bottom: 10px;">
-                <div class="rsgm-soap-sec-title">
-                  <span class="rsgm-soap-tag rsgm-soap-tag-s">DI</span> Debris Index (DI-S)
+              <div class="app-soap-section" style="margin-bottom: 10px;">
+                <div class="app-soap-sec-title">
+                  <span class="app-soap-tag app-soap-tag-s">DI</span> Debris Index (DI-S)
                 </div>
-                <div class="rsgm-ohis-matrix">
-                  <div class="rsgm-ohis-cell">
-                    <span class="rsgm-ohis-tooth-tag">Gigi 16</span>
+                <div class="app-ohis-matrix">
+                  <div class="app-ohis-cell">
+                    <span class="app-ohis-tooth-tag">Gigi 16</span>
                     <input type="text" name="d_16" class="form-control text-center" placeholder="16" />
                   </div>
-                  <div class="rsgm-ohis-cell">
-                    <span class="rsgm-ohis-tooth-tag">Gigi 11</span>
+                  <div class="app-ohis-cell">
+                    <span class="app-ohis-tooth-tag">Gigi 11</span>
                     <input type="text" name="d_11" class="form-control text-center" placeholder="11" />
                   </div>
-                  <div class="rsgm-ohis-cell">
-                    <span class="rsgm-ohis-tooth-tag">Gigi 26</span>
+                  <div class="app-ohis-cell">
+                    <span class="app-ohis-tooth-tag">Gigi 26</span>
                     <input type="text" name="d_26" class="form-control text-center" placeholder="26" />
                   </div>
-                  <div class="rsgm-ohis-cell">
-                    <span class="rsgm-ohis-tooth-tag">Gigi 46</span>
+                  <div class="app-ohis-cell">
+                    <span class="app-ohis-tooth-tag">Gigi 46</span>
                     <input type="text" name="d_46" class="form-control text-center" placeholder="46" />
                   </div>
-                  <div class="rsgm-ohis-cell">
-                    <span class="rsgm-ohis-tooth-tag">Gigi 31</span>
+                  <div class="app-ohis-cell">
+                    <span class="app-ohis-tooth-tag">Gigi 31</span>
                     <input type="text" name="d_31" class="form-control text-center" placeholder="31" />
                   </div>
-                  <div class="rsgm-ohis-cell">
-                    <span class="rsgm-ohis-tooth-tag">Gigi 36</span>
+                  <div class="app-ohis-cell">
+                    <span class="app-ohis-tooth-tag">Gigi 36</span>
                     <input type="text" name="d_36" class="form-control text-center" placeholder="36" />
                   </div>
                 </div>
               </div>
             </div>
             <div class="col-md-6">
-              <div class="rsgm-soap-section" style="margin-bottom: 10px;">
-                <div class="rsgm-soap-sec-title">
-                  <span class="rsgm-soap-tag rsgm-soap-tag-o">CI</span> Calculus Index (CI-S)
+              <div class="app-soap-section" style="margin-bottom: 10px;">
+                <div class="app-soap-sec-title">
+                  <span class="app-soap-tag app-soap-tag-o">CI</span> Calculus Index (CI-S)
                 </div>
-                <div class="rsgm-ohis-matrix">
-                  <div class="rsgm-ohis-cell">
-                    <span class="rsgm-ohis-tooth-tag">Gigi 16</span>
+                <div class="app-ohis-matrix">
+                  <div class="app-ohis-cell">
+                    <span class="app-ohis-tooth-tag">Gigi 16</span>
                     <input type="text" name="c_16" class="form-control text-center" placeholder="16" />
                   </div>
-                  <div class="rsgm-ohis-cell">
-                    <span class="rsgm-ohis-tooth-tag">Gigi 11</span>
+                  <div class="app-ohis-cell">
+                    <span class="app-ohis-tooth-tag">Gigi 11</span>
                     <input type="text" name="c_11" class="form-control text-center" placeholder="11" />
                   </div>
-                  <div class="rsgm-ohis-cell">
-                    <span class="rsgm-ohis-tooth-tag">Gigi 26</span>
+                  <div class="app-ohis-cell">
+                    <span class="app-ohis-tooth-tag">Gigi 26</span>
                     <input type="text" name="c_26" class="form-control text-center" placeholder="26" />
                   </div>
-                  <div class="rsgm-ohis-cell">
-                    <span class="rsgm-ohis-tooth-tag">Gigi 46</span>
+                  <div class="app-ohis-cell">
+                    <span class="app-ohis-tooth-tag">Gigi 46</span>
                     <input type="text" name="c_46" class="form-control text-center" placeholder="46" />
                   </div>
-                  <div class="rsgm-ohis-cell">
-                    <span class="rsgm-ohis-tooth-tag">Gigi 31</span>
+                  <div class="app-ohis-cell">
+                    <span class="app-ohis-tooth-tag">Gigi 31</span>
                     <input type="text" name="c_31" class="form-control text-center" placeholder="31" />
                   </div>
-                  <div class="rsgm-ohis-cell">
-                    <span class="rsgm-ohis-tooth-tag">Gigi 36</span>
+                  <div class="app-ohis-cell">
+                    <span class="app-ohis-tooth-tag">Gigi 36</span>
                     <input type="text" name="c_36" class="form-control text-center" placeholder="36" />
                   </div>
                 </div>
@@ -443,26 +443,26 @@
             </div>
           </div>
         </div>
-        <div class="rsgm-reg-footer">
+        <div class="app-reg-footer">
           <button type="button" class="btn btn-primary simpanohis"><i class="fa fa-save"></i> Simpan Penilaian OHIS</button>
         </div>
       </div>
 
       <div class="tampildataohis">
-        <div class="rsgm-rincian-card">
-          <div class="rsgm-rincian-card-head">
-            <div class="rsgm-rincian-card-title">
-              <span class="rsgm-rincian-icon rsgm-rincian-icon-emerald"><i class="fa fa-check-square-o"></i></span>
+        <div class="app-rincian-card">
+          <div class="app-rincian-card-head">
+            <div class="app-rincian-card-title">
+              <span class="app-rincian-icon app-rincian-icon-emerald"><i class="fa fa-check-square-o"></i></span>
               <div>
                 <h5>History OHIS</h5>
                 <small>Riwayat penilaian Debris Index, Calculus Index, dan Kriteria OHIS</small>
               </div>
             </div>
-            <span class="rsgm-rincian-total">Total: <strong>{?=count($ohis)?}</strong> entri</span>
+            <span class="app-rincian-total">Total: <strong>{?=count($ohis)?}</strong> entri</span>
           </div>
-          <div class="rsgm-rincian-card-body" style="padding: 0;">
+          <div class="app-rincian-card-body" style="padding: 0;">
             <div class="table-responsive">
-              <table class="table table-bordered table-hover rsgm-rincian-table display nowrap" width="100%">
+              <table class="table table-bordered table-hover app-rincian-table display nowrap" width="100%">
                 <thead>
                   <tr>
                     <th style="width: 130px;">Tanggal</th>
@@ -486,7 +486,7 @@
                       </tr>
                     {/loop}
                   {else}
-                    <tr class="rsgm-empty-row">
+                    <tr class="app-empty-row">
                       <td colspan="6" class="text-center text-muted" style="padding: 18px !important;"><i class="fa fa-info-circle"></i> Belum ada riwayat pemeriksaan OHIS.</td>
                     </tr>
                   {/if}

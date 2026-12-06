@@ -65,10 +65,10 @@ class Suku
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('suku_bangsa')
-            ->like('id', '%'.$_POST['cari'].'%')
-            ->orLike('nama_suku_bangsa', '%'.$_POST['cari'].'%')
+            ->like('id', '%'.$_POST['q'].'%')
+            ->orLike('nama_suku_bangsa', '%'.$_POST['q'].'%')
             ->desc('id')
             ->offset(0)
             ->limit($perpage)

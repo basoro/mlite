@@ -77,10 +77,10 @@ class Poliklinik
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('poliklinik')
-            ->like('kd_poli', '%'.$_POST['cari'].'%')
-            ->orLike('nm_poli', '%'.$_POST['cari'].'%')
+            ->like('kd_poli', '%'.$_POST['q'].'%')
+            ->orLike('nm_poli', '%'.$_POST['q'].'%')
             ->desc('kd_poli')
             ->offset(0)
             ->limit($perpage)

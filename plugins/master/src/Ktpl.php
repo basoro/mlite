@@ -60,10 +60,10 @@ class Ktpl
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $query = $this->db('mlite_ktpl')
-            ->like('kode_ktpl', '%'.htmlspecialchars($_POST['cari'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
-            ->orLike('nama_ktpl', '%'.htmlspecialchars($_POST['cari'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%');
+            ->like('kode_ktpl', '%'.htmlspecialchars($_POST['q'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
+            ->orLike('nama_ktpl', '%'.htmlspecialchars($_POST['q'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%');
             
           $jumlah_data = $query->count();
           

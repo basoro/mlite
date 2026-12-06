@@ -74,27 +74,27 @@
                 <li class="dropdown{if: isset_or($module.category) == 'main' && empty($mlite.is_rme_pasien_page)} active{/if}">
                   <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false"><img src="{?=url()?}/favicon.png" height="20px" style="margin-right: 5px;"> mLITE</a>
                   <ul class="dropdown-menu">
-                    <li><a href="#" data-toggle="modal" data-target="#tentangModal" class="dropdown-item"><i class="fa fa-info-circle rsgm-dd-ico"></i><span>Tentang</span></a></li>
-                    <li><a href="{?=url([ADMIN,'dashboard', 'menu'])?}" data-toggle="modal" data-target="#menuModal" class="dropdown-item"><i class="fa fa-th rsgm-dd-ico"></i><span>Menu</span></a></li>
+                    <li><a href="#" data-toggle="modal" data-target="#tentangModal" class="dropdown-item"><i class="fa fa-info-circle app-dd-ico"></i><span>Tentang</span></a></li>
+                    <li><a href="{?=url([ADMIN,'dashboard', 'menu'])?}" data-toggle="modal" data-target="#menuModal" class="dropdown-item"><i class="fa fa-th app-dd-ico"></i><span>Menu</span></a></li>
                     <li role="separator" class="divider"></li>                  
                     {loop: $mlite.nav}
                     {if: $value.category == 'main'}
                     <li class="{if: !empty($value.subnav)}dropdown-submenu {/if}{if: !empty($value.active)}active{/if}">
                       {if: !empty($value.subnav)}
                       <a href="{$value.url}" class="dropdown-item">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{$value.name}</span>
                       </a>
                       <ul class="dropdown-menu {if: $value.name == 'Master Data'}columns-2{/if}">
                         {loop: $value.subnav as $sub}
                         <li class="{if: !empty($sub.active)}active{/if}">
-                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{$sub.name}</span></a>
+                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right app-dd-subico"></i><span>{$sub.name}</span></a>
                         </li>
                         {/loop}
                       </ul>
                       {else}
                       <a href="{$value.url}" class="dropdown-item">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{$value.name}</span>
                       </a>
                       {/if}
@@ -102,7 +102,7 @@
                     {/if}
                     {/loop}
                     <li role="separator" class="divider"></li>
-                    <li><a href="#" data-toggle="modal" data-target="#menuModal" class="dropdown-item"><i class="fa fa-sign-in rsgm-dd-ico"></i><span>Login</span></a></li>
+                    <li><a href="#" data-toggle="modal" data-target="#menuModal" class="dropdown-item"><i class="fa fa-sign-in app-dd-ico"></i><span>Login</span></a></li>
                   </ul>  
                 </li>
                 <li class="dropdown{if: isset_or($module.category) == 'layanan' && empty($mlite.is_rme_pasien_page)} active{/if}">
@@ -113,19 +113,19 @@
                     <li class="{if: !empty($value.subnav)}dropdown-submenu {/if}{if: !empty($value.active)}active{/if}">
                       {if: !empty($value.subnav)}
                       <a href="{$value.url}" class="dropdown-item">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{$value.name}</span>
                       </a>
                       <ul class="dropdown-menu">
                         {loop: $value.subnav as $sub}
                         <li class="{if: !empty($sub.active)}active{/if}">
-                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{$sub.name}</span></a>
+                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right app-dd-subico"></i><span>{$sub.name}</span></a>
                         </li>
                         {/loop}
                       </ul>
                       {else}
                       <a href="{$value.url}" class="dropdown-item">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{$value.name}</span>
                       </a>
                       {/if}
@@ -142,19 +142,19 @@
                     <li class="{if: !empty($value.subnav)}dropdown-submenu {/if}{if: !empty($value.active)}active{/if}">
                       {if: !empty($value.subnav)}
                       <a href="{$value.url}" class="dropdown-item">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{$value.name}</span>
                       </a>
                       <ul class="dropdown-menu">
                         {loop: $value.subnav as $sub}
                         <li class="{if: !empty($sub.active)}active{/if}">
-                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{$sub.name}</span></a>
+                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right app-dd-subico"></i><span>{$sub.name}</span></a>
                         </li>
                         {/loop}
                       </ul>
                       {else}
                       <a href="{$value.url}" class="dropdown-item">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{$value.name}</span>
                       </a>
                       {/if}
@@ -171,19 +171,19 @@
                     <li class="{if: !empty($value.subnav)}dropdown-submenu {/if}{if: !empty($value.active)}active{/if}">
                       {if: !empty($value.subnav)}
                       <a href="{$value.url}" class="dropdown-item">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{$value.name}</span>
                       </a>
                       <ul class="dropdown-menu">
                         {loop: $value.subnav as $sub}
                         <li class="{if: !empty($sub.active)}active{/if}">
-                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{$sub.name}</span></a>
+                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right app-dd-subico"></i><span>{$sub.name}</span></a>
                         </li>
                         {/loop}
                       </ul>
                       {else}
                       <a href="{$value.url}" class="dropdown-item">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{$value.name}</span>
                       </a>
                       {/if}
@@ -200,19 +200,19 @@
                     <li class="{if: !empty($value.subnav)}dropdown-submenu {/if}{if: !empty($value.active)}active{/if}">
                       {if: !empty($value.subnav)}
                       <a href="{$value.url}" class="dropdown-item">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{$value.name}</span>
                       </a>
                       <ul class="dropdown-menu">
                         {loop: $value.subnav as $sub}
                         <li class="{if: !empty($sub.active)}active{/if}">
-                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{$sub.name}</span></a>
+                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right app-dd-subico"></i><span>{$sub.name}</span></a>
                         </li>
                         {/loop}
                       </ul>
                       {else}
                       <a href="{$value.url}" class="dropdown-item">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{$value.name}</span>
                       </a>
                       {/if}
@@ -229,19 +229,19 @@
                     <li class="{if: !empty($value.subnav)}dropdown-submenu {/if}{if: !empty($value.active)}active{/if}">
                       {if: !empty($value.subnav)}
                       <a href="{$value.url}" class="dropdown-item">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{$value.name}</span>
                       </a>
                       <ul class="dropdown-menu">
                         {loop: $value.subnav as $sub}
                         <li class="{if: !empty($sub.active)}active{/if}">
-                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{$sub.name}</span></a>
+                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right app-dd-subico"></i><span>{$sub.name}</span></a>
                         </li>
                         {/loop}
                       </ul>
                       {else}
                       <a href="{$value.url}" class="dropdown-item">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{$value.name}</span>
                       </a>
                       {/if}
@@ -258,19 +258,19 @@
                     <li class="{if: !empty($value.subnav)}dropdown-submenu {/if}{if: !empty($value.active)}active{/if}">
                       {if: !empty($value.subnav)}
                       <a href="{$value.url}" class="dropdown-item">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{$value.name}</span>
                       </a>
                       <ul class="dropdown-menu">
                         {loop: $value.subnav as $sub}
                         <li class="{if: !empty($sub.active)}active{/if}">
-                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{$sub.name}</span></a>
+                          <a href="{$sub.url}" class="dropdown-item"><i class="fa fa-angle-right app-dd-subico"></i><span>{$sub.name}</span></a>
                         </li>
                         {/loop}
                       </ul>
                       {else}
                       <a href="{$value.url}" class="dropdown-item">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{$value.name}</span>
                       </a>
                       {/if}
@@ -283,26 +283,26 @@
                   <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Anjungan</a>
                   <ul class="dropdown-menu">
                     {if: $mlite.presensi}
-                    <li><a href="{?=url()?}/anjungan/presensi" target="_blank" class="dropdown-item"><i class="fa fa-id-badge rsgm-dd-ico"></i><span>Presensi Pegawai</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/presensi" target="_blank" class="dropdown-item"><i class="fa fa-id-badge app-dd-ico"></i><span>Presensi Pegawai</span></a></li>
                     {/if}
-                    <li><a href="{?=url()?}/anjungan/bed" target="_blank" class="dropdown-item"><i class="fa fa-bed rsgm-dd-ico"></i><span>Ketersediaan Kamar</span></a></li>
-                    <li><a href="{?=url()?}/anjungan/pasien" target="_blank" class="dropdown-item"><i class="fa fa-desktop rsgm-dd-ico"></i><span>Anjungan Pasien Mandiri</span></a></li>
-                    <li><a href="{?=url()?}/anjungan/sep" target="_blank" class="dropdown-item"><i class="fa fa-print rsgm-dd-ico"></i><span>Anjungan Cetak SEP</span></a></li>
-                    <li><a href="{?=url()?}/anjungan/apotek/ambilantrian" target="_blank" class="dropdown-item"><i class="fa fa-ticket rsgm-dd-ico"></i><span>Anjungan Apotek</span></a></li>
-                    <li><a href="{?=url()?}/jknmobilefktp/apm" target="_blank" class="dropdown-item"><i class="fa fa-mobile rsgm-dd-ico"></i><span>Anjungan Pasien FKTP</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/bed" target="_blank" class="dropdown-item"><i class="fa fa-bed app-dd-ico"></i><span>Ketersediaan Kamar</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/pasien" target="_blank" class="dropdown-item"><i class="fa fa-desktop app-dd-ico"></i><span>Anjungan Pasien Mandiri</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/sep" target="_blank" class="dropdown-item"><i class="fa fa-print app-dd-ico"></i><span>Anjungan Cetak SEP</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/apotek/ambilantrian" target="_blank" class="dropdown-item"><i class="fa fa-ticket app-dd-ico"></i><span>Anjungan Apotek</span></a></li>
+                    <li><a href="{?=url()?}/jknmobilefktp/apm" target="_blank" class="dropdown-item"><i class="fa fa-mobile app-dd-ico"></i><span>Anjungan Pasien FKTP</span></a></li>
                     <li role="separator" class="divider"></li>
-                    <li><a href="{?=url()?}/anjungan/loket" target="_blank" class="dropdown-item"><i class="fa fa-television rsgm-dd-ico"></i><span>Antrian Loket</span></a></li>
-                    <li><a href="{?=url()?}/anjungan/laboratorium" target="_blank" class="dropdown-item"><i class="fa fa-flask rsgm-dd-ico"></i><span>Antrian Laboratorium</span></a></li>
-                    <li><a href="{?=url()?}/anjungan/radiologi" target="_blank" class="dropdown-item"><i class="fa fa-film rsgm-dd-ico"></i><span>Antrian Radiologi</span></a></li>
-                    <li><a href="{?=url()?}/anjungan/apotek" target="_blank" class="dropdown-item"><i class="fa fa-medkit rsgm-dd-ico"></i><span>Antrian Apotek</span></a></li>
-                    <li><a href="{?=url()?}/anjungan/poli" target="_blank" class="dropdown-item"><i class="fa fa-stethoscope rsgm-dd-ico"></i><span>Antrian Poliklinik</span></a></li>
-                    <li><a href="{?=url()?}/anjungan/jadwaloperasi" target="_blank" class="dropdown-item"><i class="fa fa-calendar-check-o rsgm-dd-ico"></i><span>Jadwal Operasi</span></a></li>
-                    <li><a href="{?=url()?}/jknmobilefktp/display" target="_blank" class="dropdown-item"><i class="fa fa-television rsgm-dd-ico"></i><span>Display Antrian FKTP</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/loket" target="_blank" class="dropdown-item"><i class="fa fa-television app-dd-ico"></i><span>Antrian Loket</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/laboratorium" target="_blank" class="dropdown-item"><i class="fa fa-flask app-dd-ico"></i><span>Antrian Laboratorium</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/radiologi" target="_blank" class="dropdown-item"><i class="fa fa-film app-dd-ico"></i><span>Antrian Radiologi</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/apotek" target="_blank" class="dropdown-item"><i class="fa fa-medkit app-dd-ico"></i><span>Antrian Apotek</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/poli" target="_blank" class="dropdown-item"><i class="fa fa-stethoscope app-dd-ico"></i><span>Antrian Poliklinik</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/jadwaloperasi" target="_blank" class="dropdown-item"><i class="fa fa-calendar-check-o app-dd-ico"></i><span>Jadwal Operasi</span></a></li>
+                    <li><a href="{?=url()?}/jknmobilefktp/display" target="_blank" class="dropdown-item"><i class="fa fa-television app-dd-ico"></i><span>Display Antrian FKTP</span></a></li>
                     <li role="separator" class="divider"></li>
-                    <li><a href="{?=url()?}/anjungan/poli/all" target="_blank" class="dropdown-item"><i class="fa fa-th-list rsgm-dd-ico"></i><span>Antrian Poliklinik Alternatif</span></a></li>
+                    <li><a href="{?=url()?}/anjungan/poli/all" target="_blank" class="dropdown-item"><i class="fa fa-th-list app-dd-ico"></i><span>Antrian Poliklinik Alternatif</span></a></li>
                     {loop: $mlite.poliklinik}
                       {if: $value.attr == 'selected'}
-                        <li><a href="{?=url()?}/anjungan/poli/{$value.kd_poli}" target="_blank" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>Antrian {$value.nm_poli}</span></a></li>
+                        <li><a href="{?=url()?}/anjungan/poli/{$value.kd_poli}" target="_blank" class="dropdown-item"><i class="fa fa-angle-right app-dd-subico"></i><span>Antrian {$value.nm_poli}</span></a></li>
                       {/if}
                     {/loop}
                   </ul>
@@ -310,7 +310,7 @@
                 <li class="dropdown{if: isset_or($module.category) == 'bantuan'} active{/if}">
                   <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Bantuan</a>
                   <ul class="dropdown-menu">
-                    <li><a href="#" data-toggle="modal" data-target="#bantuanModal" class="dropdown-item"><i class="fa fa-question-circle rsgm-dd-ico"></i><span>Bantuan</span></a></li>
+                    <li><a href="#" data-toggle="modal" data-target="#bantuanModal" class="dropdown-item"><i class="fa fa-question-circle app-dd-ico"></i><span>Bantuan</span></a></li>
                   </ul>
                 </li>
               </ul>  
@@ -357,29 +357,9 @@
               {/if}
             </ul>
             <ul class="nav navbar-nav navbar-right">
-              <li class="menu-icon dropdown" id="klpcmBellDrop">
-                <a href="#" class="btn dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false" title="Pusat Notifikasi" style="border-radius: 5px !important; position: relative;">
-                  <i class="fa fa-bell-o"></i> Notifikasi
-                  <span id="klpcmBellBadge" style="display:none; position:absolute; top:-3px; right:-3px; background:#dc2626; color:#fff; border-radius:999px; font-size:9.5px; font-weight:800; min-width:16px; height:16px; line-height:16px; text-align:center; padding:0 4px; box-shadow:0 0 0 2px #fff;">0</span>
-                </a>
-                <ul class="dropdown-menu dropdown-menu-right" style="width:380px; max-width:94vw; padding:0; border-radius:10px; overflow:hidden; box-shadow:0 14px 32px rgba(15,23,42,.18);">
-                  <li style="background:#0f172a; color:#fff; padding:10px 14px; display:flex; align-items:center; justify-content:space-between;">
-                    <span style="font-weight:700; font-size:12.5px;"><i class="fa fa-bell"></i> Pusat Notifikasi</span>
-                    <span id="klpcmBellCountTxt" style="font-size:11px; color:#cbd5e1;">0 aktif</span>
-                  </li>
-                  <li style="background:#f8fafc; border-bottom:1px solid #e2e8f0; padding:6px 10px; display:flex; gap:5px; flex-wrap:wrap;">
-                    <button type="button" class="btn btn-xs btn-primary js-notif-tab" data-cat="all" style="border-radius:999px; font-size:11px;">Semua <span id="ntCntAll">0</span></button>
-                    <button type="button" class="btn btn-xs btn-default js-notif-tab" data-cat="klpcm" style="border-radius:999px; font-size:11px;">KLPCM <span id="ntCntKlpcm">0</span></button>
-                    <button type="button" class="btn btn-xs btn-default js-notif-tab" data-cat="klinis" style="border-radius:999px; font-size:11px;">Klinis <span id="ntCntKlinis">0</span></button>
-                    <button type="button" class="btn btn-xs btn-default js-notif-tab" data-cat="penunjang" style="border-radius:999px; font-size:11px;">Penunjang <span id="ntCntPenunjang">0</span></button>
-                  </li>
-                  <li style="list-style:none;">
-                    <div id="klpcmBellList" style="max-height:330px; overflow-y:auto; background:#fff; padding:8px; font-size:12px;">
-                      <div class="text-center text-muted" style="padding:18px 10px;">Memeriksa notifikasi...</div>
-                    </div>
-                  </li>
-                </ul>
-              </li>
+              {if: !empty($mlite.module_rme_pro) && is_file(MODULES . '/rme_pro/view/admin/notifikasi.bell.html')}
+              {include: ../plugins/rme_pro/view/admin/notifikasi.bell.html}
+              {/if}
               <li class="menu-icon"><a href="{?=url(ADMIN.'/logout')?}" class="btn" style="border-radius: 5px !important;" title="Logout"><i class="fa fa-power-off"></i> Logout</a></li>
             </ul>
           </div>
@@ -528,166 +508,9 @@
     }
     </script>
     <!-- End PWA Support -->
-    <!-- Modal konfirmasi PPA: berkas KLPCM sudah dilengkapi -->
-<div class="modal fade" id="modalPpaResubmitKlpcm" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content" style="border-radius:10px; overflow:hidden;">
-            <div class="modal-header" style="background:#0f172a; color:#fff; padding:11px 15px;">
-                <button type="button" class="close" data-dismiss="modal" style="color:#fff; opacity:.9;">&times;</button>
-                <h4 class="modal-title" style="color:#fff; font-size:14px; font-weight:700;"><i class="fa fa-check-circle"></i> Konfirmasi Berkas Sudah Dilengkapi</h4>
-            </div>
-            <div class="modal-body" style="font-size:12.5px;">
-                <input type="hidden" id="ppaResubNoRawat">
-                <div id="ppaResubInfo" class="well well-sm" style="margin-bottom:10px;"></div>
-                <div class="form-group" style="margin-bottom:0;">
-                    <label for="ppaResubNote" style="font-weight:700;">Catatan Perbaikan untuk Komite RM (Opsional)</label>
-                    <textarea id="ppaResubNote" class="form-control" rows="2" placeholder="Contoh: Form RJ04 &amp; TTE DPJP sudah dilengkapi..."></textarea>
-                </div>
-                <div id="ppaResubErr" class="text-danger" style="display:none; margin-top:6px; font-weight:600;"></div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">Batal</button>
-                <button type="button" class="btn btn-success btn-sm" id="btnConfirmPpaResubmit" style="font-weight:700;"><i class="fa fa-paper-plane"></i> Kirim ke Komite RM</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<script>
-jQuery(function () {
-    var $ = jQuery;
-    if (!$('#klpcmBellDrop').length) return;
-
-    var notifUrl = '{?=url([ADMIN, "rme_pro", "klpcmnotif"])?}';
-    var resubUrl = '{?=url([ADMIN, "rme_pro", "klpcmresubmit"])?}';
-    var riwayatBase = '{?=url([ADMIN, "pasien", "riwayatperawatan"])?}'.replace(/\?.*$/, '');
-    var token = (typeof mlite !== 'undefined' && mlite.token) ? mlite.token : '';
-    var allItems = [];
-    var activeCat = 'all';
-
-    function esc(s) {
-        if (s === null || s === undefined) return '';
-        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
-    }
-
-    function renderList() {
-        var filtered = [];
-        for (var i = 0; i < allItems.length; i++) {
-            if (activeCat === 'all' || allItems[i].category === activeCat) filtered.push(allItems[i]);
-        }
-        if (!filtered.length) {
-            $('#klpcmBellList').html('<div class="text-center text-muted" style="padding:20px 12px;"><i class="fa fa-check-circle text-success" style="font-size:20px;display:block;margin-bottom:6px;"></i>Tidak ada notifikasi yang perlu ditindaklanjuti.</div>');
-            return;
-        }
-        var html = '';
-        for (var j = 0; j < filtered.length; j++) {
-            var it = filtered[j];
-            var sev = it.severity || 'info';
-            var bg = sev === 'danger' ? '#fef2f2' : (sev === 'warning' ? '#fffbeb' : '#f8fafc');
-            var bd = sev === 'danger' ? '#fecaca' : (sev === 'warning' ? '#fde68a' : '#e2e8f0');
-            var badgeCls = sev === 'danger' ? 'label-danger' : (sev === 'warning' ? 'label-warning' : 'label-info');
-            var catPill = '<span style="font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:4px;background:#e2e8f0;color:#334155;margin-right:4px;">' + esc(it.category_label || it.category) + '</span>';
-            var actHtml = '';
-
-            if (it.action_type === 'klpcm_ppa') {
-                var rUrl = riwayatBase + '/' + encodeURIComponent(it.no_rkm_medis || '') + (token ? ('?t=' + encodeURIComponent(token)) : '');
-                actHtml = '<a href="' + rUrl + '" target="_blank" rel="noopener" class="btn btn-default btn-xs" style="font-weight:600;"><i class="fa fa-folder-open-o"></i> Buka e-RM</a> ' +
-                    '<button type="button" class="btn btn-success btn-xs js-open-ppa-resubmit" data-norawat="' + esc(it.no_rawat) + '" data-pasien="' + esc((it.nm_pasien || '') + ' (' + (it.no_rkm_medis || '') + ')') + '" style="font-weight:700;"><i class="fa fa-check"></i> Sudah Dilengkapi</button>';
-            } else if (it.action_url) {
-                actHtml = '<a href="' + it.action_url + '" class="btn btn-primary btn-xs" style="font-weight:700;">' + esc(it.action_label || 'Buka') + '</a>';
-            }
-
-            html += '<div style="background:' + bg + '; border:1px solid ' + bd + '; border-radius:8px; padding:9px 11px; margin-bottom:7px;">' +
-                '<div style="margin-bottom:3px;"><strong style="color:#0f172a;">' + esc(it.title || '-') +
-                    (it.no_rkm_medis ? ' <span style="color:#64748b;font-weight:500;">(' + esc(it.no_rkm_medis) + ')</span>' : '') + '</strong></div>' +
-                '<div style="margin-bottom:4px;">' + catPill + '<span class="label ' + badgeCls + '" style="font-size:9.5px;">' + esc(it.badge || '') + '</span></div>' +
-                '<div style="color:#334155; margin-bottom:6px; line-height:1.35;">' + esc(it.message || '-') + '</div>' +
-                '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">' +
-                    '<span style="font-size:10px; color:#64748b; font-family:monospace;">' + esc(it.no_rawat || it.created_at || '') + '</span>' +
-                    '<div>' + actHtml + '</div>' +
-                '</div>' +
-            '</div>';
-        }
-        $('#klpcmBellList').html(html);
-    }
-
-    function refreshKlpcmBell() {
-        $.getJSON(notifUrl, function (res) {
-            if (!res || res.status !== 'success') return;
-            var cnt = parseInt(res.count || 0, 10);
-            var counts = res.counts || { all: cnt, klpcm: cnt, klinis: 0, penunjang: 0 };
-            allItems = res.items || [];
-            if (cnt > 0) {
-                $('#klpcmBellBadge').text(cnt > 99 ? '99+' : cnt).show();
-            } else {
-                $('#klpcmBellBadge').hide();
-            }
-            $('#klpcmBellCountTxt').text(cnt + ' aktif');
-            $('#ntCntAll').text(counts.all || 0);
-            $('#ntCntKlpcm').text(counts.klpcm || 0);
-            $('#ntCntKlinis').text(counts.klinis || 0);
-            $('#ntCntPenunjang').text(counts.penunjang || 0);
-            renderList();
-        });
-    }
-
-    window.refreshKlpcmBell = refreshKlpcmBell;
-
-    $(document).on('click', '.js-notif-tab', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        activeCat = $(this).attr('data-cat') || 'all';
-        $('.js-notif-tab').removeClass('btn-primary').addClass('btn-default');
-        $(this).removeClass('btn-default').addClass('btn-primary');
-        renderList();
-    });
-
-    $('#klpcmBellDrop').on('click', '.dropdown-menu', function (e) {
-        if (!$(e.target).closest('a').length) e.stopPropagation();
-    });
-
-    $(document).on('click', '.js-open-ppa-resubmit', function (e) {
-        e.preventDefault();
-        var nr = $(this).attr('data-norawat') || '';
-        var ps = $(this).attr('data-pasien') || '';
-        $('#ppaResubNoRawat').val(nr);
-        $('#ppaResubInfo').html('<strong>Pasien:</strong> ' + esc(ps) + '<br><strong>No. Rawat:</strong> <code>' + esc(nr) + '</code>');
-        $('#ppaResubNote').val('');
-        $('#ppaResubErr').hide();
-        $('#klpcmBellDrop').removeClass('open');
-        $('#modalPpaResubmitKlpcm').modal('show');
-    });
-
-    $('#btnConfirmPpaResubmit').on('click', function () {
-        var $b = $(this).prop('disabled', true);
-        $.ajax({
-            url: resubUrl,
-            method: 'POST',
-            dataType: 'json',
-            data: {
-                t: token,
-                no_rawat: $('#ppaResubNoRawat').val(),
-                note: $('#ppaResubNote').val()
-            },
-            success: function (res) {
-                if (res && res.status === 'success') {
-                    $('#modalPpaResubmitKlpcm').modal('hide');
-                    refreshKlpcmBell();
-                } else {
-                    $('#ppaResubErr').text((res && res.message) || 'Gagal mengirim konfirmasi.').show();
-                }
-            },
-            error: function (xhr) {
-                $('#ppaResubErr').text((xhr.responseJSON && xhr.responseJSON.message) || 'Terjadi kesalahan jaringan.').show();
-            },
-            complete: function () { $b.prop('disabled', false); }
-        });
-    });
-
-    refreshKlpcmBell();
-});
-</script>
+    {if: !empty($mlite.module_rme_pro) && is_file(MODULES . '/rme_pro/view/admin/notifikasi.html')}
+    {include: ../plugins/rme_pro/view/admin/notifikasi.html}
+    {/if}
 
 <script src="{?= url(THEMES.'/admin/js/scripts.js?v='.$mlite.version) ?}"></script>
     {loop: $mlite.footer}{$value}{/loop}  

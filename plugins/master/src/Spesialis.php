@@ -65,10 +65,10 @@ class Spesialis
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('spesialis')
-            ->like('kd_sps', '%'.$_POST['cari'].'%')
-            ->orLike('nm_sps', '%'.$_POST['cari'].'%')
+            ->like('kd_sps', '%'.$_POST['q'].'%')
+            ->orLike('nm_sps', '%'.$_POST['q'].'%')
             ->desc('id')
             ->offset(0)
             ->limit($perpage)

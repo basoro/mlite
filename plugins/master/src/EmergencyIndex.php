@@ -66,10 +66,10 @@ class EmergencyIndex
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('emergency_index')
-            ->like('kode_emergency', '%'.$_POST['cari'].'%')
-            ->orLike('nama_emergency', '%'.$_POST['cari'].'%')
+            ->like('kode_emergency', '%'.$_POST['q'].'%')
+            ->orLike('nama_emergency', '%'.$_POST['q'].'%')
             ->desc('kode_emergency')
             ->offset(0)
             ->limit($perpage)

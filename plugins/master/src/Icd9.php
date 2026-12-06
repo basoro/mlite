@@ -62,11 +62,11 @@ class Icd9
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $query = $this->db('icd9')
-            ->like('kode', '%'.htmlspecialchars($_POST['cari'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
-            ->orLike('deskripsi_panjang', '%'.htmlspecialchars($_POST['cari'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
-            ->orLike('deskripsi_pendek', '%'.htmlspecialchars($_POST['cari'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%');
+            ->like('kode', '%'.htmlspecialchars($_POST['q'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
+            ->orLike('deskripsi_panjang', '%'.htmlspecialchars($_POST['q'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
+            ->orLike('deskripsi_pendek', '%'.htmlspecialchars($_POST['q'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%');
             
           $jumlah_data = $query->count();
           

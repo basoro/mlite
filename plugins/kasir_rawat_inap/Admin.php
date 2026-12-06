@@ -825,9 +825,10 @@ class Admin extends AdminModule
         if(isset($_GET['status_periksa'])) {
           $status_periksa = $_GET['status_periksa'];
         }
+        $q = isset($_GET['q']) ? (string) $_GET['q'] : (isset($_POST['q']) ? (string) $_POST['q'] : '');
         $page = isset($_GET['page']) ? (int) $_GET['page'] : 1;
         $cek_vclaim = $this->db('mlite_modules')->where('dir', 'vclaim')->oneArray();
-        $this->_Display($tgl_masuk, $tgl_masuk_akhir, $status_pulang, $status_periksa, $page);
+        $this->_Display($tgl_masuk, $tgl_masuk_akhir, $status_pulang, $status_periksa, $page, $q);
 
         // Tautan dari modul lain (mis. vedika_pro) dapat membawa ?no_rawat=...
         // agar billing perawatan tersebut langsung dibuka tanpa mencari di daftar.
@@ -857,10 +858,10 @@ class Admin extends AdminModule
         $status_pulang = '';
         $status_periksa = '';
 
-        if(isset($_POST['periode_rawat_inap'])) {
+        if (isset($_POST['periode_rawat_inap']) && trim((string) $_POST['periode_rawat_inap']) !== '') {
           $tgl_masuk = $_POST['periode_rawat_inap'];
         }
-        if(isset($_POST['periode_rawat_inap_akhir'])) {
+        if (isset($_POST['periode_rawat_inap_akhir']) && trim((string) $_POST['periode_rawat_inap_akhir']) !== '') {
           $tgl_masuk_akhir = $_POST['periode_rawat_inap_akhir'];
         }
         if(isset($_POST['status_pulang'])) {
@@ -871,12 +872,13 @@ class Admin extends AdminModule
         }
         $cek_vclaim = $this->db('mlite_modules')->where('dir', 'vclaim')->oneArray();
         $page = isset($_POST['page']) ? (int) $_POST['page'] : (isset($_GET['page']) ? (int) $_GET['page'] : 1);
-        $this->_Display($tgl_masuk, $tgl_masuk_akhir, $status_pulang, $status_periksa, $page);
+        $q = isset($_POST['q']) ? (string) $_POST['q'] : (isset($_GET['q']) ? (string) $_GET['q'] : '');
+        $this->_Display($tgl_masuk, $tgl_masuk_akhir, $status_pulang, $status_periksa, $page, $q);
         echo $this->draw('display.html', ['rawat_inap' => htmlspecialchars_array($this->assign), 'cek_vclaim' => htmlspecialchars_array($cek_vclaim)]);
         exit();
     }
 
-    public function _Display($tgl_masuk='', $tgl_masuk_akhir='', $status_pulang='', $status_periksa='', $page=1)
+    public function _Display($tgl_masuk='', $tgl_masuk_akhir='', $status_pulang='', $status_periksa='', $page=1, $q='')
     {
         ini_set('memory_limit', '512M');
         $this->_addHeaderFiles();
@@ -941,6 +943,19 @@ class Admin extends AdminModule
           $params[] = $tgl_masuk_akhir;
         }
 
+        // Kata kunci disaring di SQL agar mencakup seluruh halaman, bukan hanya
+        // 50 baris yang sedang tampil.
+        $q = trim((string) $q);
+        if (mb_strlen($q) > 50) {
+          $q = mb_substr($q, 0, 50);
+        }
+        if ($q !== '') {
+          $sql .= " AND (pasien.nm_pasien LIKE ? OR reg_periksa.no_rkm_medis LIKE ? OR kamar_inap.no_rawat LIKE ? OR bangsal.nm_bangsal LIKE ? OR kamar.kd_kamar LIKE ?)";
+          for ($i = 0; $i < 5; $i++) {
+            $params[] = '%' . $q . '%';
+          }
+        }
+
         $page = max(1, (int) $page);
         $perpage = 50;
         $countStmt = $this->db()->pdo()->prepare("SELECT COUNT(*) FROM ($sql) AS sub");
@@ -963,6 +978,9 @@ class Admin extends AdminModule
         $this->assign['page'] = $page;
         $this->assign['perpage'] = $perpage;
         $this->assign['total_pages'] = $totalPages;
+        $this->assign['q'] = $q;
+        $this->assign['status_pulang'] = $status_pulang;
+        $this->assign['status_periksa'] = $status_periksa;
 
         $pageBase = url([ADMIN, 'kasir_rawat_inap', 'manage']);
         $pageQuery = [
@@ -974,6 +992,9 @@ class Admin extends AdminModule
         }
         if ($status_periksa !== '') {
           $pageQuery['status_periksa'] = $status_periksa;
+        }
+        if ($q !== '') {
+          $pageQuery['q'] = $q;
         }
         $pageUrl = function ($target) use ($pageBase, $pageQuery) {
           return $pageBase . '&' . http_build_query(array_merge($pageQuery, ['page' => $target]));

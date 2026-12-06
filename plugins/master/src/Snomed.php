@@ -60,10 +60,10 @@ class Snomed
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $query = $this->db('mlite_snomed')
-            ->like('kode', '%'.htmlspecialchars($_POST['cari'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
-            ->orLike('istilah', '%'.htmlspecialchars($_POST['cari'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%');
+            ->like('kode', '%'.htmlspecialchars($_POST['q'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
+            ->orLike('istilah', '%'.htmlspecialchars($_POST['q'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%');
           
           $jumlah_data = $query->count();
           

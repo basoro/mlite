@@ -1,4 +1,11 @@
-<div id="display">
+<div id="display" data-app-status-periksa="{?=isset_or($rawat_jalan.status_periksa)?}" data-app-type="{?=isset_or($type)?}">
+  <div class="clearfix" style="margin:0 0 10px; padding:0 0 8px; border-bottom:1px solid #eee;">
+    <h3 class="hidden-xs" style="float:left; margin:0; font-size:15px; font-weight:600; line-height:30px; color:#475569; white-space:nowrap;">Total: <strong style="color:#0f172a;">{?=isset_or($rawat_jalan.total_rows, 0)?}</strong></h3>
+    <div class="input-group input-group-sm pull-right" style="width:100%; max-width:320px;">
+      <span class="input-group-addon"><i class="fa fa-search"></i></span>
+      <input type="search" id="app_pasien_search" class="form-control" placeholder="Cari pasien, RM, dokter, poli..." value="{?=isset_or($rawat_jalan.q)?}" autocomplete="off">
+    </div>
+  </div>
   <div class="table-responsive no-margin">
     <table class="table table-striped no-padding dataTables" width="100%">
       <thead>
@@ -90,6 +97,9 @@
           <td class="edit" data-no_rawat="{?=isset_or($value.no_rawat)?}" style="white-space: nowrap;">{?=isset_or($value.status_bayar)?}</td>
         </tr>
         {/loop}
+      {if: !empty($rawat_jalan.q) && empty($rawat_jalan.list)}
+        <tr class="app-search-empty"><td colspan="99" class="text-center text-muted" style="padding:14px;white-space:normal;">Tidak ada pasien yang cocok dengan pencarian.</td></tr>
+      {/if}
       </tbody>
     </table>
   </div>
@@ -162,9 +172,8 @@
     "searching": false,
     "info": false,
     "scrollX": true,
-    dom: "<<'data-table-title'>><'row'<'col-sm-12'tr>>"
+    dom: "<'row'<'col-sm-12'tr>>"
   });
-  $(".data-table-title").html('<h3 style="display:inline;float:left;margin-top:0;" class="hidden-xs">Total: {?=isset_or($rawat_jalan.total_rows, 0)?}</h3>');
 </script>
 <script type="text/javascript">
    $(function () {
@@ -184,4 +193,77 @@
   $('body').on('hidden.bs.modal', '.modal', function () {
       $(this).removeData('bs.modal');
   });
+</script>
+<script type="text/javascript">
+  // Daftar pasien dipaginasi di server (50 baris per halaman), jadi kata kunci
+  // ikut dikirim ke server agar pencarian mencakup seluruh halaman.
+  (function () {
+    var timer = null;
+
+    function box() {
+      return jQuery('#app_pasien_search').last();
+    }
+
+    // Simpul #display bisa bersarang setelah AJAX, ambil yang paling dalam.
+    function rootAttr(name) {
+      var root = jQuery('[' + name + ']').last();
+      return root.length ? (root.attr(name) || '') : '';
+    }
+
+    // Permintaan daftar lain (tombol filter status) tetap membawa kata kunci.
+    jQuery.ajaxPrefilter(function (options) {
+      if (!/\/display(\?|$)/.test(options.url || '')) {
+        return;
+      }
+      var q = jQuery.trim(box().val() || '');
+      if (q === '') {
+        return;
+      }
+      var param = 'q=' + encodeURIComponent(q);
+      if (typeof options.data === 'string') {
+        if (/(^|&)q=/.test(options.data)) {
+          return;
+        }
+        options.data += '&' + param;
+      } else if (options.data && typeof options.data === 'object') {
+        options.data.q = q;
+      } else {
+        options.url += (options.url.indexOf('?') === -1 ? '?' : '&') + param;
+      }
+    });
+
+    function applySearch() {
+      var q = jQuery.trim(box().val());
+      jQuery.post(mlite.url + '/' + mlite.admin + '/laboratorium/display?t=' + mlite.token, {
+        periode_rawat_jalan: jQuery('input[name=periode_rawat_jalan]').last().val(),
+        periode_rawat_jalan_akhir: jQuery('input[name=periode_rawat_jalan_akhir]').last().val(),
+        status: rootAttr('data-app-type'),
+        q: q
+      }, function (data) {
+        jQuery('#display').html(data);
+        var fresh = box();
+        fresh.val(q);
+        var field = fresh.get(0);
+        if (field) {
+          field.focus();
+          if (field.setSelectionRange) {
+            field.setSelectionRange(q.length, q.length);
+          }
+        }
+      });
+    }
+
+    jQuery(document).on('input', '#app_pasien_search', function () {
+      clearTimeout(timer);
+      timer = setTimeout(applySearch, 400);
+    });
+
+    jQuery(document).on('keydown', '#app_pasien_search', function (event) {
+      if (event.which === 13) {
+        event.preventDefault();
+        clearTimeout(timer);
+        applySearch();
+      }
+    });
+  })();
 </script>

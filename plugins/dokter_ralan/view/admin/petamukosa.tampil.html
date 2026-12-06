@@ -1,17 +1,17 @@
-<div class="rsgm-rincian-card" style="margin-top: 14px;">
-  <div class="rsgm-rincian-card-head">
-    <div class="rsgm-rincian-card-title">
-      <span class="rsgm-rincian-icon rsgm-rincian-icon-rose"><i class="fa fa-heartbeat"></i></span>
+<div class="app-rincian-card" style="margin-top: 14px;">
+  <div class="app-rincian-card-head">
+    <div class="app-rincian-card-title">
+      <span class="app-rincian-icon app-rincian-icon-rose"><i class="fa fa-heartbeat"></i></span>
       <div>
         <h5>History Peta Mukosa</h5>
         <small>Riwayat temuan kelainan mukosa rongga mulut</small>
       </div>
     </div>
-    <span class="rsgm-rincian-total">Total: <strong>{?=count($riwayat)?}</strong></span>
+    <span class="app-rincian-total">Total: <strong>{?=count($riwayat)?}</strong></span>
   </div>
-  <div class="rsgm-rincian-card-body" style="padding: 0;">
+  <div class="app-rincian-card-body" style="padding: 0;">
     <div class="table-responsive">
-      <table class="table table-bordered table-hover rsgm-rincian-table display nowrap" width="100%">
+      <table class="table table-bordered table-hover app-rincian-table display nowrap" width="100%">
         <thead>
           <tr>
             <th style="white-space: nowrap;">Tgl. Kunjungan</th>
@@ -38,7 +38,7 @@
               </tr>
             {/loop}
           {else}
-            <tr class="rsgm-empty-row">
+            <tr class="app-empty-row">
               <td colspan="6" class="text-center text-muted" style="padding: 16px !important;"><i class="fa fa-info-circle"></i> Belum ada riwayat peta mukosa.</td>
             </tr>
           {/if}

@@ -870,3 +870,58 @@ Melindungi dari kompilasi tag sistem template di dalam array.
 ```php
 $this->tpl->noParse_array(['{$no}', '{$changes}']);
 ```
+
+
+Pencarian
+=========
+
+Semua kotak cari pada halaman daftar memakai satu nama parameter: `q`.
+Gunakan nama ini untuk pencarian baru agar tautan, formulir, dan JavaScript
+antar modul dapat dipertukarkan.
+
+### Nama parameter
+
++ `q` — nama baku. Dikirim sebagai `GET` untuk tautan/paginasi atau `POST`
+  untuk pemuatan ulang sebagian halaman (AJAX).
++ `cari` — nama lama yang masih dipakai beberapa modul. Nilainya tetap diterima
+  karena `alias_search_params()` di `systems/functions.php` (dipanggil
+  `Systems\Admin::__construct()`) melengkapi `q` dari `cari` dan sebaliknya bila
+  salah satunya belum ada. Nilai yang sudah dikirim tidak pernah ditimpa dan
+  nilai non-skalar (array) diabaikan, sehingga perilaku modul lama tidak berubah.
+
+Modul yang sudah memakai `q`: daftar pasien (`rawat_jalan`, `rawat_inap`,
+`dokter_ralan`, `dokter_ranap`, `dokter_igd`, `igd`, `laboratorium`, `radiologi`,
+`oral_diagnostic`, `kasir_rawat_jalan`, `kasir_rawat_inap`, `apotek_ralan`,
+`apotek_ranap`), `operasi`, `laporan` (Antrian Online), `master` (seluruh data
+master), dan `esignature`. Modul yang masih memakai `cari` — `pasien`, `api`,
+`jkn_mobile_fktp`, `satu_sehat`, `rme_pro` — tetap berjalan seperti sebelumnya;
+ketika modul tersebut disentuh, ganti bidangnya ke `q` agar tidak lagi bergantung
+pada alias.
+
+### Alur standar
+
+1. Tampilan memuat satu kotak cari dengan `name="q"` (atau parameter `q` pada
+   tautan) dan menaruhnya di toolbar di atas tabel.
+2. Backend membaca `q` dari `POST` lalu `GET`, memangkasnya, dan hanya memakai
+   `LIKE` bila tidak kosong:
+   ```php
+   $q = trim((string) isset_or($_POST['q'], isset_or($_GET['q'], '')));
+   $query = $this->db('tabel')->desc('id');
+   if ($q !== '') {
+       $query->like('kolom', '%' . $q . '%')->orLike('kolom_lain', '%' . $q . '%');
+   }
+   $data = $query->limit(50)->toArray();
+   ```
+3. Hasil dikirim balik beserta `$q`, dan tautan paginasi/ekspor menyertakan
+   parameter yang sama supaya kata kunci tidak hilang saat pindah halaman.
+4. Pesan kosong ("Tidak ada … yang cocok") hanya ditampilkan bila `q` terisi dan
+   hasilnya nol; tanpa kata kunci tampilkan pesan kosong biasa.
+5. Filter lain (mis. rentang tanggal) hanya dikirim bila terisi, agar tidak
+   menghasilkan daftar kosong saat kotak cari dipakai.
+
+### Catatan tema
+
+Kotak cari disimpan di tampilan plugin (`plugins/<modul>/view/admin/*.html`),
+bukan di `manage.html`, karena tampilan plugin dipakai semua tema yang tidak
+meng-override-nya. Tema berbayar yang menyediakan versi sendiri
+(`themes/<tema>/plugins/<modul>/view/...`) harus memakai `name="q"` yang sama.

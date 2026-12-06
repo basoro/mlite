@@ -66,10 +66,10 @@ class KelompokJabatan
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('kelompok_jabatan')
-            ->like('kode_kelompok', '%'.$_POST['cari'].'%')
-            ->orLike('nama_kelompok', '%'.$_POST['cari'].'%')
+            ->like('kode_kelompok', '%'.$_POST['q'].'%')
+            ->orLike('nama_kelompok', '%'.$_POST['q'].'%')
             ->desc('kode_kelompok')
             ->offset(0)
             ->limit($perpage)

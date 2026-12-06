@@ -635,7 +635,7 @@ class SoapRevision
     /**
      * Enrich SOAP rows with formal revision badges, per-field diffs, Option B grace status, & void flags.
      */
-    public static function enrichRows($core, $table, array $rows, $actorUsername = '')
+    public static function enrichRows($core, $table, array $rows, $actorUsername = '', $effectiveCreatorNip = null)
     {
         if (empty($rows)) {
             return [];

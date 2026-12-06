@@ -66,9 +66,9 @@ class Bank
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('bank')
-            ->like('namabank', '%'.$_POST['cari'].'%')
+            ->like('namabank', '%'.$_POST['q'].'%')
             ->desc('namabank')
             ->offset(0)
             ->limit($perpage)

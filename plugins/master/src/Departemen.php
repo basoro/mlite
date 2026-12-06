@@ -65,10 +65,10 @@ class Departemen
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('departemen')
-            ->like('dep_id', '%'.$_POST['cari'].'%')
-            ->orLike('nama', '%'.$_POST['cari'].'%')
+            ->like('dep_id', '%'.$_POST['q'].'%')
+            ->orLike('nama', '%'.$_POST['q'].'%')
             ->desc('dep_id')
             ->offset(0)
             ->limit($perpage)

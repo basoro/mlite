@@ -1681,17 +1681,17 @@ class Admin extends AdminModule
         ->where('no_rawat', $row['no_rawat'])
         ->toArray();
 
-      $rsgm_tables = [];
-      $row['rsgm_data'] = [];
+      $app_tables = [];
+      $row['app_data'] = [];
       if (DBDRIVER == 'mysql') {
         $stmt = $this->db()->pdo()->query("SHOW TABLES LIKE 'rsgm__%'");
         while ($r = $stmt->fetch(\PDO::FETCH_NUM)) {
-          $rsgm_tables[] = $r[0];
+          $app_tables[] = $r[0];
         }
-        foreach ($rsgm_tables as $rsgm_table) {
-          $data = $this->db($rsgm_table)->where('no_rawat', $row['no_rawat'])->toArray();
+        foreach ($app_tables as $app_table) {
+          $data = $this->db($app_table)->where('no_rawat', $row['no_rawat'])->toArray();
           if (!empty($data)) {
-            $row['rsgm_data'][$rsgm_table] = $data;
+            $row['app_data'][$app_table] = $data;
           }
         }
       }

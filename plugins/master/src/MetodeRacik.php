@@ -65,10 +65,10 @@ class MetodeRacik
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('metode_racik')
-            ->like('kd_racik', '%'.$_POST['cari'].'%')
-            ->orLike('nm_racik', '%'.$_POST['cari'].'%')
+            ->like('kd_racik', '%'.$_POST['q'].'%')
+            ->orLike('nm_racik', '%'.$_POST['q'].'%')
             ->desc('kd_racik')
             ->offset(0)
             ->limit($perpage)

@@ -66,11 +66,11 @@ class KategoriPenyakit
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('kategori_penyakit')
-            ->like('kd_ktg', '%'.htmlspecialchars($_POST['cari'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
-            ->orLike('nm_kategori', '%'.htmlspecialchars($_POST['cari'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
-	     ->orLike('ciri_umum', '%'.htmlspecialchars($_POST['cari'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
+            ->like('kd_ktg', '%'.htmlspecialchars($_POST['q'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
+            ->orLike('nm_kategori', '%'.htmlspecialchars($_POST['q'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
+	     ->orLike('ciri_umum', '%'.htmlspecialchars($_POST['q'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
             ->desc('kd_ktg')
             ->offset(0)
             ->limit($perpage)

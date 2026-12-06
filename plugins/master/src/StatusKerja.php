@@ -66,10 +66,10 @@ class StatusKerja
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('stts_kerja')
-            ->like('stts', '%'.$_POST['cari'].'%')
-            ->orLike('ktg', '%'.$_POST['cari'].'%')
+            ->like('stts', '%'.$_POST['q'].'%')
+            ->orLike('ktg', '%'.$_POST['q'].'%')
             ->desc('stts')
             ->offset(0)
             ->limit($perpage)

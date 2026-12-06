@@ -52,9 +52,10 @@ class Admin extends AdminModule
         $tgl_masuk_akhir = $_GET['tgl_akhir'] . ' 23:59:59';
       }
       $page = isset($_GET['page']) ? (int) $_GET['page'] : 1;
+      $q = isset($_GET['q']) ? (string) $_GET['q'] : (isset($_POST['q']) ? (string) $_POST['q'] : '');
       $cek_vclaim = $this->db('mlite_modules')->where('dir', 'vclaim')->oneArray();
       $master_berkas_digital = $this->db('master_berkas_digital')->toArray();
-      $this->_Display($tgl_masuk, $tgl_masuk_akhir, $page);
+      $this->_Display($tgl_masuk, $tgl_masuk_akhir, $page, $q);
       return $this->draw('pasienoperasi.html', ['operasi' => htmlspecialchars_array($this->assign), 'cek_vclaim' => htmlspecialchars_array($cek_vclaim), 'master_berkas_digital' => htmlspecialchars_array($master_berkas_digital)]);
     }
 
@@ -63,21 +64,24 @@ class Admin extends AdminModule
         $tgl_masuk = date('Y-m-d 00:00:00');
         $tgl_masuk_akhir = date('Y-m-d 23:59:59');
 
-        if(isset($_POST['periode_rawat'])) {
+        // Nilai periode kosong (mis. dikirim kotak pencarian) berarti pakai
+        // rentang bawaan hari ini, bukan rentang kosong.
+        if(isset($_POST['periode_rawat']) && trim((string) $_POST['periode_rawat']) !== '') {
           $tgl_masuk = $_POST['periode_rawat'];
         }
-        if(isset($_POST['periode_rawat_akhir'])) {
+        if(isset($_POST['periode_rawat_akhir']) && trim((string) $_POST['periode_rawat_akhir']) !== '') {
           $tgl_masuk_akhir = $_POST['periode_rawat_akhir'];
         }
         $cek_vclaim = $this->db('mlite_modules')->where('dir', 'vclaim')->oneArray();
         $master_berkas_digital = $this->db('master_berkas_digital')->toArray();
         $page = isset($_POST['page']) ? (int) $_POST['page'] : (isset($_GET['page']) ? (int) $_GET['page'] : 1);
-        $this->_Display($tgl_masuk, $tgl_masuk_akhir, $page);
+        $q = isset($_POST['q']) ? (string) $_POST['q'] : (isset($_GET['q']) ? (string) $_GET['q'] : '');
+        $this->_Display($tgl_masuk, $tgl_masuk_akhir, $page, $q);
         echo $this->draw('display.html', ['operasi' => htmlspecialchars_array($this->assign), 'cek_vclaim' => htmlspecialchars_array($cek_vclaim), 'master_berkas_digital' => htmlspecialchars_array($master_berkas_digital)]);
         exit();
     }
 
-    public function _Display($tgl_masuk='', $tgl_masuk_akhir='', $page=1)
+    public function _Display($tgl_masuk='', $tgl_masuk_akhir='', $page=1, $q='')
     {
         ini_set('memory_limit', '512M');
         $this->_addHeaderFiles();
@@ -120,6 +124,19 @@ class Admin extends AdminModule
             $params[] = $username;
         }
 
+        // Kata kunci disaring di SQL agar mencakup seluruh halaman, bukan hanya
+        // 50 baris yang sedang tampil.
+        $q = trim((string) $q);
+        if (mb_strlen($q) > 50) {
+          $q = mb_substr($q, 0, 50);
+        }
+        if ($q !== '') {
+          $sql .= " AND (pasien.nm_pasien LIKE ? OR reg_periksa.no_rkm_medis LIKE ? OR reg_periksa.no_rawat LIKE ? OR operasi.operator1 LIKE ? OR operasi.asisten_operator1 LIKE ? OR operasi.kategori LIKE ? OR operasi.jenis_anasthesi LIKE ?)";
+          for ($i = 0; $i < 7; $i++) {
+            $params[] = '%' . $q . '%';
+          }
+        }
+
         $page = max(1, (int) $page);
         $perpage = 50;
         $countStmt = $this->db()->pdo()->prepare("SELECT COUNT(*) FROM ($sql) AS sub");
@@ -142,12 +159,16 @@ class Admin extends AdminModule
         $this->assign['page'] = $page;
         $this->assign['perpage'] = $perpage;
         $this->assign['total_pages'] = $totalPages;
+        $this->assign['q'] = $q;
 
         $pageBase = url([ADMIN, 'operasi', 'pasienoperasi']);
         $pageQuery = [
           'tgl_awal' => substr($tgl_masuk, 0, 10),
           'tgl_akhir' => substr($tgl_masuk_akhir, 0, 10)
         ];
+        if ($q !== '') {
+          $pageQuery['q'] = $q;
+        }
         $pageUrl = function ($target) use ($pageBase, $pageQuery) {
           return $pageBase . '&' . http_build_query(array_merge($pageQuery, ['page' => $target]));
         };

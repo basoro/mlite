@@ -733,8 +733,9 @@ class Admin extends AdminModule
     if (isset($_GET['page'])) {
       $page = (int) $_GET['page'];
     }
+    $q = isset($_GET['q']) ? (string) $_GET['q'] : (isset($_POST['q']) ? (string) $_POST['q'] : '');
     $cek_vclaim = $this->db('mlite_modules')->where('dir', 'vclaim')->oneArray();
-    $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, $status_pulang, $status_bayar, $type, $page);
+    $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, $status_pulang, $status_bayar, $type, $page, $q);
 
     // Tautan dari modul lain dapat membawa ?no_rawat=... agar pasien langsung dibuka.
     $this->assign['auto_no_rawat'] = '';
@@ -764,10 +765,10 @@ class Admin extends AdminModule
     $status_pulang = '';
     $type = htmlspecialchars(isset_or($_POST['status']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
-    if (isset($_POST['periode_rawat_jalan'])) {
+    if (isset($_POST['periode_rawat_jalan']) && trim((string) $_POST['periode_rawat_jalan']) !== '') {
       $tgl_kunjungan = $_POST['periode_rawat_jalan'];
     }
-    if (isset($_POST['periode_rawat_jalan_akhir'])) {
+    if (isset($_POST['periode_rawat_jalan_akhir']) && trim((string) $_POST['periode_rawat_jalan_akhir']) !== '') {
       $tgl_kunjungan_akhir = $_POST['periode_rawat_jalan_akhir'];
     }
     if (isset($_POST['status_periksa'])) {
@@ -775,12 +776,13 @@ class Admin extends AdminModule
     }
     $cek_vclaim = $this->db('mlite_modules')->where('dir', 'vclaim')->oneArray();
     $page = isset($_POST['page']) ? (int) $_POST['page'] : (isset($_GET['page']) ? (int) $_GET['page'] : 1);
-    $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, $status_pulang, $status_bayar, $type, $page);
+    $q = isset($_POST['q']) ? (string) $_POST['q'] : (isset($_GET['q']) ? (string) $_GET['q'] : '');
+    $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, $status_pulang, $status_bayar, $type, $page, $q);
     echo $this->draw('display.html', ['rawat_jalan' => htmlspecialchars_array($this->assign), 'cek_vclaim' => htmlspecialchars_array($cek_vclaim), 'type' => $type, 'no_rawat_baru' => '', 'no_reg_baru' => '']);
     exit();
   }
 
-  public function _Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa = '', $status_pulang = '', $status_bayar = '', $type = '', $page = 1)
+  public function _Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa = '', $status_pulang = '', $status_bayar = '', $type = '', $page = 1, $q = '')
   {
     ini_set('memory_limit', '512M');
     $this->_addHeaderFiles();
@@ -886,6 +888,25 @@ class Admin extends AdminModule
 
     }
 
+    // Kata kunci disaring di SQL agar mencakup seluruh halaman, bukan hanya
+    // 50 baris yang sedang tampil.
+    $q = trim((string) $q);
+    if (mb_strlen($q) > 50) {
+      $q = mb_substr($q, 0, 50);
+    }
+    if ($q !== '') {
+      $qKolom = 5;
+      if ($type == 'permintaan') {
+        $sql .= " AND (permintaan_lab.no_rawat LIKE ? OR reg_periksa.no_rkm_medis LIKE ? OR pasien.nm_pasien LIKE ? OR dokter.nm_dokter LIKE ? OR poliklinik.nm_poli LIKE ?)";
+      } elseif ($type == 'ranap') {
+        $sql .= " AND (kamar_inap.no_rawat LIKE ? OR reg_periksa.no_rkm_medis LIKE ? OR pasien.nm_pasien LIKE ? OR bangsal.nm_bangsal LIKE ?)";
+        $qKolom = 4;
+      } else {
+        $sql .= " AND (reg_periksa.no_rawat LIKE ? OR reg_periksa.no_rkm_medis LIKE ? OR pasien.nm_pasien LIKE ? OR dokter.nm_dokter LIKE ? OR poliklinik.nm_poli LIKE ?)";
+      }
+      $params = array_merge($params, array_fill(0, $qKolom, '%' . $q . '%'));
+    }
+
     $page = max(1, (int) $page);
     $perpage = 50;
     $countStmt = $this->db()->pdo()->prepare("SELECT COUNT(*) FROM ($sql) AS sub");
@@ -906,6 +927,8 @@ class Admin extends AdminModule
     $this->assign['page'] = $page;
     $this->assign['perpage'] = $perpage;
     $this->assign['total_pages'] = $totalPages;
+    $this->assign['q'] = $q;
+    $this->assign['status_periksa'] = $status_periksa;
 
     $pageBase = url(array_merge([ADMIN, 'laboratorium', 'manage'], ($type !== '' && $type !== 'ralan') ? [$type] : []));
     $pageQuery = [
@@ -917,6 +940,9 @@ class Admin extends AdminModule
     }
     if ($status_bayar !== '') {
       $pageQuery['status_bayar'] = $status_bayar;
+    }
+    if ($q !== '') {
+      $pageQuery['q'] = $q;
     }
     $pageUrl = function ($target) use ($pageBase, $pageQuery) {
       return $pageBase . '&' . http_build_query(array_merge($pageQuery, ['page' => $target]));

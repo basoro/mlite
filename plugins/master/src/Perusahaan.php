@@ -68,10 +68,10 @@ class Perusahaan
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('perusahaan_pasien')
-            ->like('kode_perusahaan', '%'.$_POST['cari'].'%')
-            ->orLike('nama_perusahaan', '%'.$_POST['cari'].'%')
+            ->like('kode_perusahaan', '%'.$_POST['q'].'%')
+            ->orLike('nama_perusahaan', '%'.$_POST['q'].'%')
             ->desc('kode_perusahaan')
             ->offset(0)
             ->limit($perpage)

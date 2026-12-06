@@ -165,33 +165,34 @@
                       // Column 1: No RM & Dropdown
                       rows += '<td>';
                       rows += '<span class="dropdown-toggle" data-toggle="dropdown" aria-expanded="true"><button type="button" class="btn btn-sm btn-default">' + item.no_rkm_medis + ' <span class="caret"></span></button></span>';
-                      rows += '<ul class="dropdown-menu" role="menu">';
+                      rows += '<ul class="dropdown-menu app-action-menu" role="menu">';
                       
                       if(response.meta.cek_vclaim) {
-                          rows += '<li><a href="' + item.cekbynokartu + '" data-toggle="modal" data-target="#asuransiModal">[VClaim] Cek Nomor Kartu</a></li>';
-                          rows += '<li><a href="' + item.cekbynik + '" data-toggle="modal" data-target="#asuransiModal">[VClaim] Cek Nomor KTP</a></li>';
+                          rows += '<li><a href="' + item.cekbynokartu + '" data-toggle="modal" data-target="#asuransiModal"><i class="fa fa-credit-card app-ico-emerald"></i> [VClaim] Cek Nomor Kartu</a></li>';
+                          rows += '<li><a href="' + item.cekbynik + '" data-toggle="modal" data-target="#asuransiModal"><i class="fa fa-id-card-o app-ico-emerald"></i> [VClaim] Cek Nomor KTP</a></li>';
                       }
                       if(response.meta.cek_pcare) {
-                          rows += '<li><a href="' + item.pcare_bynokartu + '" data-toggle="modal" data-target="#asuransiModal">[PCare] Cek Nomor Kartu</a></li>';
-                          rows += '<li><a href="' + item.pcare_bynik + '" data-toggle="modal" data-target="#asuransiModal">[PCare] Cek Nomor KTP</a></li>';
+                          rows += '<li><a href="' + item.pcare_bynokartu + '" data-toggle="modal" data-target="#asuransiModal"><i class="fa fa-credit-card app-ico-indigo"></i> [PCare] Cek Nomor Kartu</a></li>';
+                          rows += '<li><a href="' + item.pcare_bynik + '" data-toggle="modal" data-target="#asuransiModal"><i class="fa fa-id-card-o app-ico-indigo"></i> [PCare] Cek Nomor KTP</a></li>';
                       }
                       
                       rows += '<li class="dropdown-submenu">';
-                      rows += '<a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Pendaftaran</a>';
+                      rows += '<a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false"><i class="fa fa-plus-square-o app-ico-blue"></i><span>Pendaftaran</span></a>';
                       rows += '<ul class="dropdown-menu">';
                       if(response.meta.active_modules.oral_diagnostic) {
-                          rows += '<li><a href="' + item.oral_diagnostic + '">Oral Diagnostic</a></li>';
+                          rows += '<li><a href="' + item.oral_diagnostic + '"><i class="fa fa-user-md app-ico-sky"></i> Oral Diagnostic</a></li>';
                       }
                       if(response.meta.active_modules.igd) {
-                          rows += '<li><a href="' + item.igd + '">IGD / UGD</a></li>';
+                          rows += '<li><a href="' + item.igd + '"><i class="fa fa-ambulance app-ico-rose"></i> IGD / UGD</a></li>';
                       }
-                      rows += '<li><a href="' + item.rawat_jalan + '">Poliklinik / Rawat Jalan</a></li>';
+                      rows += '<li><a href="' + item.rawat_jalan + '"><i class="fa fa-stethoscope app-ico-blue"></i> Poliklinik / Rawat Jalan</a></li>';
                       rows += '</ul></li>';
                       
-                      rows += '<li><a href="' + item.riwayatperawatan + '" data-toggle="modal" data-target="#riwayatModal">Elektronik Rekam Medis</a></li>';
-                      rows += '<li><a href="' + item.folder + '">Folder Berkas Digital</a></li>';
+                      rows += '<li><a href="' + item.riwayatperawatan + '" data-toggle="modal" data-target="#riwayatModal"><i class="fa fa-folder-open app-ico-blue"></i> Elektronik Rekam Medis</a></li>';
+                      rows += '<li><a href="' + item.folder + '"><i class="fa fa-folder-o app-ico-slate"></i> Folder Berkas Digital</a></li>';
                       if(canUpdate && canDelete) {
-                        rows += '<li><a href="#" class="gabung-nrm-trigger" data-no_rkm_medis="' + item.no_rkm_medis + '">Gabung No. RM</a></li>';
+                        rows += '<li class="divider"></li>';
+                        rows += '<li><a href="#" class="gabung-nrm-trigger" data-no_rkm_medis="' + item.no_rkm_medis + '"><i class="fa fa-compress app-ico-amber"></i> Gabung No. RM</a></li>';
                       }
                       rows += '</ul>';
                       rows += '</td>';

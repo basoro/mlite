@@ -30,7 +30,7 @@
 #rujukan-internal .dataTables tbody td:nth-child(10) { width: 7% !important; }
 </style>
 
-<div id="display">
+<div id="display" data-app-status-periksa="{?=isset_or($rawat_jalan.status_periksa)?}">
   <!-- Tab Navigation -->
   <ul class="nav nav-tabs" role="tablist">
     <li role="presentation" class="active">
@@ -51,6 +51,13 @@
   <div class="tab-content" style="margin-top: 15px;">
     <!-- Tab Rawat Jalan -->
     <div role="tabpanel" class="tab-pane active" id="rawat-jalan" data-total="{?=isset_or($rawat_jalan.total_rows, 0)?}">
+      <div class="clearfix" style="margin:0 0 10px; padding:0 0 8px; border-bottom:1px solid #eee;">
+        <h3 class="hidden-xs" style="float:left; margin:0; font-size:15px; font-weight:600; line-height:30px; color:#475569; white-space:nowrap;">Total: <strong style="color:#0f172a;">{?=isset_or($rawat_jalan.total_rows, 0)?}</strong></h3>
+        <div class="input-group input-group-sm pull-right" style="width:100%; max-width:320px;">
+          <span class="input-group-addon"><i class="fa fa-search"></i></span>
+          <input type="search" id="app_pasien_search" class="form-control" placeholder="Cari pasien, RM, dokter, poli..." value="{?=isset_or($rawat_jalan.q)?}" autocomplete="off">
+        </div>
+      </div>
       <div class="table-responsive no-margin">
         <table class="table table-striped no-padding dataTables" width="100%">
       <thead>
@@ -208,6 +215,12 @@
     </div>
     <!-- Tab Rujukan Internal -->
     <div role="tabpanel" class="tab-pane" id="rujukan-internal">
+      <div class="clearfix" style="margin:0 0 10px; padding:0 0 8px; border-bottom:1px solid #eee;">
+        <div class="input-group input-group-sm pull-right" style="width:100%; max-width:320px;">
+          <span class="input-group-addon"><i class="fa fa-search"></i></span>
+          <input type="search" id="app_rujukan_search" class="form-control" placeholder="Cari rujukan, pasien, poli, dokter..." value="{?=isset_or($rawat_jalan.q)?}" autocomplete="off">
+        </div>
+      </div>
       <div class="table-responsive no-margin">
         <table class="table table-striped no-padding dataTables" width="100%" style="table-layout: fixed;">
           <thead>
@@ -661,6 +674,7 @@
   $('#rujukan-internal .dataTables').DataTable({
     "order": [[ 3, "desc" ]],
     "pagingType": "full",
+    "searching": false,
     "language": {
       "paginate": {
         "first": "&laquo;",
@@ -681,9 +695,48 @@
       { "width": "12%", "targets": [5, 6] },
       { "width": "7%", "targets": 9 }
     ],
-    dom: "<<'data-table-title'><'datatable-search'f>><'row'<'col-sm-12'tr>><<'pmd-datatable-pagination' l i p>>"
+    dom: "<'row'<'col-sm-12'tr>><<'pmd-datatable-pagination' l i p>>"
   });
   //event.stopPropagation();
+</script>
+<script type="text/javascript">
+  // Pencarian pasien dikerjakan di server agar mencakup seluruh halaman
+  // (daftar dipaginasi 50 baris), bukan hanya baris yang sedang tampil.
+  (function () {
+    var boxes = '#app_pasien_search, #app_rujukan_search';
+
+    function applySearch(source) {
+      var q = jQuery.trim(source.val() || '');
+      var root = jQuery('[data-app-status-periksa]').last();
+      jQuery.post(mlite.url + '/' + mlite.admin + '/rawat_jalan/display?t=' + mlite.token, {
+        periode_rawat_jalan: jQuery('input[name=periode_rawat_jalan]').val(),
+        periode_rawat_jalan_akhir: jQuery('input[name=periode_rawat_jalan_akhir]').val(),
+        status_periksa: root.length ? (root.attr('data-app-status-periksa') || '') : '',
+        q: q
+      }, function (data) {
+        jQuery('#display').html(data);
+        jQuery(boxes).val(q);
+        if (source.attr('id') === 'app_rujukan_search') {
+          jQuery('a[href="#rujukan-internal"]').tab('show');
+        }
+        var fresh = jQuery('#' + source.attr('id'));
+        var field = fresh.get(0);
+        if (field) {
+          field.focus();
+          if (field.setSelectionRange) {
+            field.setSelectionRange(q.length, q.length);
+          }
+        }
+      });
+    }
+
+    jQuery(document).on('keypress', boxes, function (event) {
+      if (event.which === 13) {
+        event.preventDefault();
+        applySearch(jQuery(this));
+      }
+    });
+  })();
 </script>
 <script type="text/javascript">
    $(function () {

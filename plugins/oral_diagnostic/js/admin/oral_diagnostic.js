@@ -456,7 +456,7 @@ $("#form_soap").on("click", "#simpan_soap", function(event){
     var spo2            = $('input:text[name=spo2]').val();
 
     var url = baseURL + '/oral_diagnostic/savesoap?t=' + mlite.token;
-    $.post(url, {no_rawat : no_rawat,
+    var soapPayload = {no_rawat : no_rawat,
     tgl_perawatan: tgl_perawatan,
     jam_rawat: jam_rawat,
     suhu_tubuh : suhu_tubuh,
@@ -476,7 +476,9 @@ $("#form_soap").on("click", "#simpan_soap", function(event){
     instruksi : instruksi,
     evaluasi : evaluasi,
     spo2 : spo2
-    }, function(data) {
+    };
+
+    var afterSave = function(data) {
       // tampilkan data
       $("#display").hide();
       var url = baseURL + '/oral_diagnostic/soap?t=' + mlite.token;
@@ -509,7 +511,15 @@ $("#form_soap").on("click", "#simpan_soap", function(event){
       "Data soap telah disimpan!"+
       "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
       "</div>").show();
-    });
+    };
+
+    // RmeSoapRevision menangani koreksi (alasan wajib di luar masa tenggang)
+    // dan masa tenggang 15 menit; tanpa helper tetap pakai jalur lama.
+    if (window.RmeSoapRevision) {
+      RmeSoapRevision.saveSoap('oral_diagnostic', url, soapPayload, afterSave);
+    } else {
+      $.post(url, soapPayload, afterSave);
+    }
   {/if}
 });
 
@@ -599,6 +609,11 @@ $("#soap").on("click",".copy_soap", function(event){
   $('textarea[name=evaluasi]').val(evaluasi);
   $('input:text[name=spo2]').val(spo2);
 
+  // Tandai mode koreksi (kunci tanggal/jam & tampilkan alasan bila perlu).
+  if (window.RmeSoapRevision) {
+    RmeSoapRevision.enterEdit($(this), 'oral_diagnostic');
+  }
+
 });
 
 // ketika tombol hapus ditekan
@@ -609,6 +624,18 @@ $("#soap").on("click",".hapus_soap", function(event){
   var no_rawat = $(this).attr("data-no_rawat");
   var tgl_perawatan = $(this).attr("data-tgl_perawatan");
   var jam_rawat = $(this).attr("data-jam_rawat");
+
+  // Batalkan sebagai VOID berjejak audit, bukan DELETE permanen.
+  if (window.RmeSoapRevision) {
+    var $voidBtn = $(this);
+    RmeSoapRevision.voidSoap($voidBtn, 'oral_diagnostic', url, function() {
+      $.post(baseURL + '/oral_diagnostic/soap?t=' + mlite.token, {no_rawat : no_rawat}, function(data) {
+        $("#soap").html(data).show();
+      });
+      RmeSoapRevision.resetEdit(true);
+    });
+    return;
+  }
 
   // tampilkan dialog konfirmasi
   bootbox.confirm("Apakah Anda yakin ingin menghapus data ini?", function(result){
@@ -1218,3 +1245,137 @@ $(function () {
   });
 });
 {/if}
+
+// Tanda tangan elektronik (TTE) catatan SOAP dari riwayat CPPT.
+$(document).on('click', '.btn-tte', function(e) {
+  e.preventDefault();
+  var $btn = $(this);
+  var ref_type = $btn.attr('data-ref_type');
+  var ref_id = $btn.attr('data-ref_id');
+  var signer_name = $btn.attr('data-signer_name');
+  var baseURL = mlite.url + '/' + mlite.admin;
+  var url = baseURL + '/esignature/saveSignature?t=' + mlite.token;
+
+  if ($('#tte-modal-style').length === 0) {
+    $('head').append('<style id="tte-modal-style">'+
+      '.modal-tte-center { display: flex !important; align-items: center; justify-content: center; background: rgba(0,0,0,0.5); }' +
+      '.modal-tte-center .modal-dialog { margin: auto; width: 400px; max-width: 90vw; }' +
+      '.modal-tte-center .modal-content { border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); border: none; }' +
+      '.modal-tte-center .modal-header { border-bottom: none; padding-top: 20px; }' +
+      '.modal-tte-center .modal-footer { border-top: none; background: #f8f9fa; border-radius: 0 0 12px 12px; padding: 15px 20px; }' +
+      '.modal-tte-center .btn-tte-confirm { background: #3498db; color: white; border: none; padding: 8px 20px; border-radius: 20px; font-weight: bold; width: 100%; transition: all 0.3s; }' +
+      '.modal-tte-center .btn-tte-confirm:hover { background: #2980b9; }' +
+      '.modal-tte-center .btn-tte-cancel { color: #888; background: transparent; border: none; font-weight: bold; padding: 8px; width: 100%; margin-top: 5px; }' +
+      '.modal-tte-center .btn-tte-cancel:hover { color: #555; }' +
+    '</style>');
+  }
+
+  var formHtml = '<div class="text-center" style="padding: 10px;">' +
+    '<i class="fa fa-lock fa-4x" style="margin-bottom: 20px; color: #3498db;"></i>' +
+    '<h4 style="margin-bottom: 15px; color: #333; font-weight: bold;">Tanda Tangan Elektronik</h4>' +
+    '<p class="text-muted" style="margin-bottom: 25px; font-size: 14px;">Masukkan passphrase TTE akun Anda untuk memverifikasi catatan ini.<br><strong style="color: #e74c3c;">Pastikan isian data telah benar dan sesuai.</strong></p>' +
+    '<div class="form-group">' +
+      '<input type="password" id="tte-passphrase-input" class="form-control text-center" placeholder="Passphrase" style="font-size: 18px; letter-spacing: 2px; padding: 20px 15px; border-radius: 8px; border: 2px solid #ddd; outline: none; box-shadow: none;">' +
+    '</div>' +
+  '</div>';
+
+  var dialog = bootbox.dialog({
+    message: formHtml,
+    className: 'modal-tte-center',
+    closeButton: false,
+    buttons: {
+      confirm: {
+        label: 'VERIFIKASI SEKARANG',
+        className: 'btn-tte-confirm',
+        callback: function() {
+          var passphrase = $('#tte-passphrase-input').val();
+          if (passphrase === '') {
+            $('#tte-passphrase-input').css('border-color', '#e74c3c');
+            return false;
+          }
+
+          var processingDialog = bootbox.dialog({
+            message: '<p class="text-center mb-0" style="padding: 20px;"><i class="fa fa-spin fa-spinner fa-2x" style="margin-bottom:10px;color:#3498db;"></i><br>Sedang memverifikasi...</p>',
+            closeButton: false,
+            className: 'modal-tte-center'
+          });
+
+          $.post(url, {
+            ref_type: ref_type,
+            ref_id: ref_id,
+            signer_name: signer_name,
+            passphrase: passphrase
+          }, function(response) {
+            processingDialog.modal('hide');
+            var res = {};
+            try {
+              res = typeof response === 'object' ? response : JSON.parse(response);
+            } catch (err) {
+              bootbox.alert({
+                message: 'Gagal: ' + (typeof response === 'string' ? response : 'Respon server tidak dikenali.'),
+                className: 'modal-tte-center'
+              });
+              return;
+            }
+            if (res.status == 'success') {
+              bootbox.alert({
+                message: 'Tanda tangan elektronik berhasil disimpan.',
+                className: 'modal-tte-center'
+              });
+              var container = $('#sign_container_' + ref_id);
+              if (container.length) {
+                container.closest('.app-cppt-card, .app-soap-entry, tr').find('.app-soap-tte-warn-badge').remove();
+                var verifyUrl = mlite.url + '/esignature/verify/' + res.hash;
+                var qrClass = 'qr_' + String(res.hash).substring(0, 8);
+                container.html(
+                  '<a href="' + verifyUrl + '" target="_blank" class="app-cppt-qr-card">' +
+                  '<div class="' + qrClass + ' app-cppt-qr"></div>' +
+                  '<div class="app-cppt-qr-meta">' +
+                  '<span class="app-cppt-qr-ok"><i class="fa fa-check-circle"></i> Terverifikasi TTE</span>' +
+                  '<span class="app-cppt-qr-sub">Klik QR untuk cek validitas</span>' +
+                  '</div>' +
+                  '</a>'
+                );
+                $('.' + qrClass).qrcode({
+                  width: 76,
+                  height: 76,
+                  text: res.hash
+                });
+              } else {
+                $('<div>').addClass('hidden').text('');
+              }
+            } else {
+              bootbox.alert({
+                message: 'Gagal: ' + (res.message || 'Passphrase tidak valid.'),
+                className: 'modal-tte-center'
+              });
+            }
+          }).fail(function(xhr) {
+            processingDialog.modal('hide');
+            var res = {};
+            try { res = JSON.parse(xhr.responseText || '{}'); } catch (err) {}
+            bootbox.alert({
+              message: 'Gagal: ' + (res.message || 'Terjadi kesalahan pada server.'),
+              className: 'modal-tte-center'
+            });
+          });
+        }
+      },
+      cancel: {
+        label: 'Batal',
+        className: 'btn-tte-cancel',
+        callback: function() {}
+      }
+    }
+  });
+
+  dialog.on('shown.bs.modal', function() {
+    $('#tte-passphrase-input').focus();
+    $('#tte-passphrase-input').on('keypress', function(ev) {
+      if (ev.which === 13) {
+        ev.preventDefault();
+        $('.btn-tte-confirm').click();
+      }
+    });
+  });
+});

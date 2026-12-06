@@ -1221,7 +1221,7 @@ select[multiple].form-control {
 }
 
 /* Ikon pada dropdown menu utama */
-.rsgm-dd-ico {
+.app-dd-ico {
     display: inline-block;
     width: 16px;
     margin-right: 7px;
@@ -1230,7 +1230,7 @@ select[multiple].form-control {
     color: #64748b;
 }
 
-.rsgm-dd-subico {
+.app-dd-subico {
     display: inline-block;
     width: 12px;
     margin-right: 6px;
@@ -1239,10 +1239,10 @@ select[multiple].form-control {
     color: #94a3b8;
 }
 
-.dropdown-menu > li.active > a > .rsgm-dd-ico,
-.dropdown-menu > li.active > a > .rsgm-dd-subico,
-.dropdown-menu > li > a:hover > .rsgm-dd-ico,
-.dropdown-menu > li > a:hover > .rsgm-dd-subico {
+.dropdown-menu > li.active > a > .app-dd-ico,
+.dropdown-menu > li.active > a > .app-dd-subico,
+.dropdown-menu > li > a:hover > .app-dd-ico,
+.dropdown-menu > li > a:hover > .app-dd-subico {
     color: #2563eb;
 }
 
@@ -1259,16 +1259,16 @@ select[multiple].form-control {
 }
 
 /* Halaman login (dipindah dari themes/admin/login.html) */
-body.rsgm-login {
+body.app-login {
     position: absolute;
     top: 0; bottom: 0; left: 0; right: 0;
     height: 100%;
 }
 
-body.rsgm-login:before {
+body.app-login:before {
     content: "";
     position: absolute;
-    background: var(--rsgm-login-wallpaper, none);
+    background: var(--app-login-wallpaper, none);
     background-size: cover;
     z-index: -1; /* Keep the background behind the content */
     height: 20%; width: 20%; /* Using Glen Maddern's trick /via @mente */
@@ -1280,53 +1280,53 @@ body.rsgm-login:before {
 }
 
 /* Halaman dashboard publik (dipindah dari plugins/dashboard/view/main.html) */
-html.rsgm-dashboard {
+html.app-dashboard {
     height: 0;
-    background: var(--rsgm-dashboard-wallpaper, none) no-repeat center center fixed;
+    background: var(--app-dashboard-wallpaper, none) no-repeat center center fixed;
     -webkit-background-size: cover;
     -moz-background-size: cover;
     -o-background-size: cover;
     background-size: cover;
 }
 
-html.rsgm-dashboard body {
+html.app-dashboard body {
     height: 0;
 }
 
-html.rsgm-dashboard #content-wrapper {
+html.app-dashboard #content-wrapper {
     top: 0;
     background: transparent;
 }
 
-html.rsgm-dashboard .dashboard_wall {
+html.app-dashboard .dashboard_wall {
     position: fixed; bottom: 120px; left: 80px; width: 100%;
-    color: var(--rsgm-dashboard-text-color, inherit) !important;
+    color: var(--app-dashboard-text-color, inherit) !important;
 }
 
-html.rsgm-dashboard p.title {
+html.app-dashboard p.title {
     position: absolute; bottom: 30px; left: 140px; font-size: 32px; text-shadow: -1px -1px 0 #ffffff, 1px -1px 0 #ffffff, -1px 1px 0 #ffffff, 1px 1px 0 #ffffff;
 }
 
-html.rsgm-dashboard p.alamat {
+html.app-dashboard p.alamat {
     position: absolute; bottom: 0px; left: 140px; font-size: 16px; text-shadow: -1px -1px 0 #ffffff, 1px -1px 0 #ffffff, -1px 1px 0 #ffffff, 1px 1px 0 #ffffff;
 }
 
 /* Ukuran font menu pada halaman dashboard */
-html.rsgm-dashboard .menu-top .navbar-nav>li>a {
+html.app-dashboard .menu-top .navbar-nav>li>a {
     font-size: 14px !important;
 }
 
 @media (max-width: 768px) {
-    html.rsgm-dashboard .dashboard_wall {
+    html.app-dashboard .dashboard_wall {
         position: fixed; bottom: 80px; left: 0px; min-width: 600px;
     }
-    html.rsgm-dashboard img.logo {
+    html.app-dashboard img.logo {
         width: 80px;
     }
-    html.rsgm-dashboard p.title {
+    html.app-dashboard p.title {
         position: absolute; bottom: 10px; left: 80px; font-size: 18px; text-shadow: -1px -1px 0 #ffffff, 1px -1px 0 #ffffff, -1px 1px 0 #ffffff, 1px 1px 0 #ffffff;
     }
-    html.rsgm-dashboard p.alamat {
+    html.app-dashboard p.alamat {
         position: absolute; bottom: 0px; left: 80px; font-size: 10px; text-shadow: -1px -1px 0 #ffffff, 1px -1px 0 #ffffff, -1px 1px 0 #ffffff, 1px 1px 0 #ffffff;
     }
 }

@@ -959,3 +959,27 @@ function getRomawi($bln){
             break;
     }
 }
+
+/**
+ * Menyediakan alias parameter pencarian antar modul.
+ *
+ * Modul lama mengirim kata kunci sebagai "cari" (form master, pasien, satu
+ * sehat, dan lain-lain), sedangkan modul daftar pasien memakai "q". Supaya
+ * semua modul menerima nama yang sama, parameter yang belum ada diisi dari
+ * nama lainnya. Parameter yang sudah dikirim tidak pernah ditimpa, sehingga
+ * perilaku lama (URL, form, dan JavaScript yang sudah berjalan) tetap sama.
+ *
+ * @return void
+ */
+function alias_search_params()
+{
+    foreach ([['q', 'cari'], ['cari', 'q']] as $pair) {
+        list($from, $to) = $pair;
+
+        foreach (['_GET', '_POST'] as $source) {
+            if (!isset($GLOBALS[$source][$to]) && isset($GLOBALS[$source][$from]) && is_scalar($GLOBALS[$source][$from])) {
+                $GLOBALS[$source][$to] = $GLOBALS[$source][$from];
+            }
+        }
+    }
+}

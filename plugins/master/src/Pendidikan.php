@@ -68,11 +68,11 @@ class Pendidikan
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('pendidikan')
-            ->like('tingkat', '%'.$_POST['cari'].'%')
-            ->orLike('indek', '%'.$_POST['cari'].'%')
-	          ->orLike('gapok1', '%'.$_POST['cari'].'%')
+            ->like('tingkat', '%'.$_POST['q'].'%')
+            ->orLike('indek', '%'.$_POST['q'].'%')
+	          ->orLike('gapok1', '%'.$_POST['q'].'%')
             ->desc('tingkat')
             ->offset(0)
             ->limit($perpage)

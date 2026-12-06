@@ -65,10 +65,10 @@ class Jabatan
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('jabatan')
-            ->like('kd_jbtn', '%'.$_POST['cari'].'%')
-            ->orLike('nm_jbtn', '%'.$_POST['cari'].'%')
+            ->like('kd_jbtn', '%'.$_POST['q'].'%')
+            ->orLike('nm_jbtn', '%'.$_POST['q'].'%')
             ->desc('kd_jbtn')
             ->offset(0)
             ->limit($perpage)

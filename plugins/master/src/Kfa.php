@@ -67,11 +67,11 @@ class Kfa
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $query = $this->db('mlite_kfa')
-            ->like('kode_kfa', '%'.htmlspecialchars($_POST['cari'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
-            ->orLike('nama_kfa', '%'.htmlspecialchars($_POST['cari'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
-            ->orLike('nama_bahan', '%'.htmlspecialchars($_POST['cari'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%');
+            ->like('kode_kfa', '%'.htmlspecialchars($_POST['q'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
+            ->orLike('nama_kfa', '%'.htmlspecialchars($_POST['q'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%')
+            ->orLike('nama_bahan', '%'.htmlspecialchars($_POST['q'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'%');
             
           $jumlah_data = $query->count();
           

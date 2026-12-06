@@ -66,7 +66,12 @@
         doc.setFontSize(16);
         doc.text("LAPORAN ANTRIAN ONLINE", 20, 95, null, null, null);
         doc.setFontSize(12);
-        doc.text("Periode: {?=isset_or($tgl_awal)?} s/d {?=isset_or($tgl_akhir)?}", 20, 115, null, null, null);
+        var periode = "Periode: {?=isset_or($tgl_awal)?} s/d {?=isset_or($tgl_akhir)?}";
+        var kataKunci = "{?=isset_or($cari)?}";
+        if (kataKunci) {
+            periode += "  |  Kata kunci: " + kataKunci;
+        }
+        doc.text(periode, 20, 115, null, null, null);
         
         // Tabel data
         const totalPagesExp = "{total_pages_count_string}";

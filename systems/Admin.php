@@ -11,6 +11,10 @@ class Admin extends Main
     {
         parent::__construct();
 
+        // Modul lama memakai "cari", modul daftar pasien memakai "q". Keduanya
+        // diterima di semua modul tanpa mengubah perilaku yang sudah berjalan.
+        alias_search_params();
+
         $this->router->set('logout', function () {
             $this->logout();
         });
@@ -69,6 +73,8 @@ class Admin extends Main
         $this->assign['laboratorium_access'] = ($access == 'all') || in_array('laboratorium', explode(',', $access)) ? true : false;
         $this->assign['module_radiologi'] = $this->db('mlite_modules')->where('dir', 'radiologi')->oneArray();
         $this->assign['radiologi_access'] = ($access == 'all') || in_array('radiologi', explode(',', $access)) ? true : false;
+        // Pusat Notifikasi berasal dari modul rme_pro; tema menampilkannya hanya bila aktif.
+        $this->assign['module_rme_pro'] = $this->db('mlite_modules')->where('dir', 'rme_pro')->oneArray();
 
         $this->assign['dokter_igd_access'] = ($access == 'all') || in_array('dokter_igd', explode(',', $access)) ? true : false;
         $this->assign['dokter_ralan_access'] = ($access == 'all') || in_array('dokter_ralan', explode(',', $access)) ? true : false;

@@ -86,11 +86,11 @@ class Dokter
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('dokter')
             ->join('spesialis', 'spesialis.kd_sps=dokter.kd_sps')
-            ->like('kd_dokter', '%'.$_POST['cari'].'%')
-            ->orLike('nm_dokter', '%'.$_POST['cari'].'%')
+            ->like('kd_dokter', '%'.$_POST['q'].'%')
+            ->orLike('nm_dokter', '%'.$_POST['q'].'%')
             ->desc('kd_dokter')
             ->offset(0)
             ->limit($perpage)

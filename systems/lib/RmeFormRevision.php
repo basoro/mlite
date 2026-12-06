@@ -1194,7 +1194,7 @@ class RmeFormRevision
     }
 
     /**
-     * Endpoint JSON timeline riwayat revisi formulir RME untuk Modal `#rsgmRevModal`.
+     * Endpoint JSON timeline riwayat revisi formulir RME untuk Modal `#appRevModal`.
      */
     public static function outputHistoryJson($core)
     {

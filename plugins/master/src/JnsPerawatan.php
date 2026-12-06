@@ -91,13 +91,13 @@ class JnsPerawatan
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('jns_perawatan')
             ->join('kategori_perawatan', 'kategori_perawatan.kd_kategori=jns_perawatan.kd_kategori')
             ->join('penjab', 'penjab.kd_pj=jns_perawatan.kd_pj')
             ->join('poliklinik', 'poliklinik.kd_poli=jns_perawatan.kd_poli')
             ->where('jns_perawatan.status', '1')
-            ->like('nm_perawatan', '%'.$_POST['cari'].'%')
+            ->like('nm_perawatan', '%'.$_POST['q'].'%')
             ->desc('kd_jenis_prw')
             ->offset(0)
             ->limit($perpage)

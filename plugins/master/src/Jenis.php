@@ -66,10 +66,10 @@ class Jenis
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('jenis')
-            ->like('kdjns', '%'.$_POST['cari'].'%')
-            ->orLike('nama', '%'.$_POST['cari'].'%')
+            ->like('kdjns', '%'.$_POST['q'].'%')
+            ->orLike('nama', '%'.$_POST['q'].'%')
             ->desc('kdjns')
             ->offset(0)
             ->limit($perpage)

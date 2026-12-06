@@ -66,10 +66,10 @@ class Bangsal
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('bangsal')
-            ->like('kd_bangsal', '%'.$_POST['cari'].'%')
-            ->orLike('nm_bangsal', '%'.$_POST['cari'].'%')
+            ->like('kd_bangsal', '%'.$_POST['q'].'%')
+            ->orLike('nm_bangsal', '%'.$_POST['q'].'%')
             ->desc('kd_bangsal')
             ->offset(0)
             ->limit($perpage)

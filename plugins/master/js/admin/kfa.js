@@ -75,15 +75,15 @@ $(document).ready(function() {
     $(".display").on("click", ".halaman", function(e) {
         e.preventDefault();
         var halaman = $(this).data("halaman");
-        var cari = $('input:text[name=cari]').val();
-        $(".display").load(baseURL + '/master/kfadisplay?t=' + mlite.token, {halaman: halaman, cari: cari});
+        var cari = $('input:text[name=q]').val();
+        $(".display").load(baseURL + '/master/kfadisplay?t=' + mlite.token, {halaman: halaman, q: cari});
     });
 
     // Search
-    $('input:text[name=cari]').on('input', function() {
+    $('input:text[name=q]').on('input', function() {
         var cari = $(this).val();
         if (cari.length >= 3 || cari.length === 0) {
-            $(".display").load(baseURL + '/master/kfadisplay?t=' + mlite.token, {cari: cari});
+            $(".display").load(baseURL + '/master/kfadisplay?t=' + mlite.token, {q: cari});
         }
     });
 });

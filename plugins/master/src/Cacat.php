@@ -65,10 +65,10 @@ class Cacat
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('cacat_fisik')
-            ->like('id', '%'.$_POST['cari'].'%')
-            ->orLike('nama_cacat', '%'.$_POST['cari'].'%')
+            ->like('id', '%'.$_POST['q'].'%')
+            ->orLike('nama_cacat', '%'.$_POST['q'].'%')
             ->desc('id')
             ->offset(0)
             ->limit($perpage)

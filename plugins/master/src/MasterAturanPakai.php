@@ -64,9 +64,9 @@ class MasterAturanPakai
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('master_aturan_pakai')
-            ->like('aturan', '%'.$_POST['cari'].'%')
+            ->like('aturan', '%'.$_POST['q'].'%')
             ->desc('aturan')
             ->offset(0)
             ->limit($perpage)

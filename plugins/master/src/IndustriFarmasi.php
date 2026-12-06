@@ -68,10 +68,10 @@ class IndustriFarmasi
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('industrifarmasi')
-            ->like('kode_industri', '%'.$_POST['cari'].'%')
-            ->orLike('nama_industri', '%'.$_POST['cari'].'%')
+            ->like('kode_industri', '%'.$_POST['q'].'%')
+            ->orLike('nama_industri', '%'.$_POST['q'].'%')
             ->desc('kode_industri')
             ->offset(0)
             ->limit($perpage)

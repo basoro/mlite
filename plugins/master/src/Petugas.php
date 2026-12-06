@@ -84,11 +84,11 @@ class Petugas
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('petugas')
             ->join('jabatan', 'jabatan.kd_jbtn=petugas.kd_jbtn')
-            ->like('nip', '%'.$_POST['cari'].'%')
-            ->orLike('nama', '%'.$_POST['cari'].'%')
+            ->like('nip', '%'.$_POST['q'].'%')
+            ->orLike('nama', '%'.$_POST['q'].'%')
             ->desc('nip')
             ->offset(0)
             ->limit($perpage)

@@ -53,7 +53,8 @@ class Admin extends AdminModule
           $status_periksa = $_GET['status_periksa'];
         }
         $page = isset($_GET['page']) ? (int) $_GET['page'] : 1;
-        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, $status_bayar, $page);
+        $q = isset($_GET['q']) ? (string) $_GET['q'] : '';
+        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, $status_bayar, $page, $q);
 
         // Tautan dari modul lain dapat membawa ?no_rawat=... agar pasien langsung dibuka.
         $this->assign['auto_no_rawat'] = '';
@@ -80,10 +81,10 @@ class Admin extends AdminModule
         $tgl_kunjungan_akhir = date('Y-m-d');
         $status_periksa = '';
 
-        if(isset($_POST['periode_rawat_jalan'])) {
+        if (isset($_POST['periode_rawat_jalan']) && trim((string) $_POST['periode_rawat_jalan']) !== '') {
           $tgl_kunjungan = $_POST['periode_rawat_jalan'];
         }
-        if(isset($_POST['periode_rawat_jalan_akhir'])) {
+        if (isset($_POST['periode_rawat_jalan_akhir']) && trim((string) $_POST['periode_rawat_jalan_akhir']) !== '') {
           $tgl_kunjungan_akhir = $_POST['periode_rawat_jalan_akhir'];
         }
         if(isset($_POST['status_periksa'])) {
@@ -91,12 +92,13 @@ class Admin extends AdminModule
         }
         $cek_vclaim = $this->db('mlite_modules')->where('dir', 'vclaim')->oneArray();
         $page = isset($_POST['page']) ? (int) $_POST['page'] : (isset($_GET['page']) ? (int) $_GET['page'] : 1);
-        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, '', $page);
+        $q = isset($_POST['q']) ? (string) $_POST['q'] : (isset($_GET['q']) ? (string) $_GET['q'] : '');
+        $this->_Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa, '', $page, $q);
         echo $this->draw('display.html', ['rawat_jalan' => htmlspecialchars_array($this->assign), 'cek_vclaim' => htmlspecialchars_array($cek_vclaim), 'admin_mode' => $this->settings->get('settings.admin_mode')]);
         exit();
     }
 
-    public function _Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa='', $status_bayar='', $page=1)
+    public function _Display($tgl_kunjungan, $tgl_kunjungan_akhir, $status_periksa='', $status_bayar='', $page=1, $q='')
     {
         ini_set('memory_limit', '512M');
         $this->_addHeaderFiles();
@@ -133,6 +135,19 @@ class Admin extends AdminModule
           $sql .= " AND mlite_pendaftaran_oral_diagnostic.status_bayar = 'Sudah Bayar'";
         }
 
+        // Pencarian dikerjakan di SQL agar mencakup seluruh halaman, bukan
+        // hanya baris yang sedang tampil.
+        $q = trim((string) $q);
+        if (mb_strlen($q) > 50) {
+          $q = mb_substr($q, 0, 50);
+        }
+        if ($q !== '') {
+          $sql .= " AND (pasien.nm_pasien LIKE ? OR mlite_pendaftaran_oral_diagnostic.no_rkm_medis LIKE ? OR mlite_pendaftaran_oral_diagnostic.no_rawat LIKE ? OR dokter.nm_dokter LIKE ? OR poliklinik.nm_poli LIKE ?)";
+          for ($i = 0; $i < 5; $i++) {
+            $params[] = '%' . $q . '%';
+          }
+        }
+
         $page = max(1, (int) $page);
         $perpage = 50;
         $countStmt = $this->db()->pdo()->prepare("SELECT COUNT(*) FROM ($sql) AS sub");
@@ -155,6 +170,8 @@ class Admin extends AdminModule
         $this->assign['page'] = $page;
         $this->assign['perpage'] = $perpage;
         $this->assign['total_pages'] = $totalPages;
+        $this->assign['q'] = $q;
+        $this->assign['status_periksa'] = $status_periksa;
 
         $pageBase = url([ADMIN, 'oral_diagnostic', 'manage']);
         $pageQuery = [
@@ -163,6 +180,9 @@ class Admin extends AdminModule
         ];
         if ($status_periksa !== '') {
           $pageQuery['status_periksa'] = $status_periksa;
+        }
+        if ($q !== '') {
+          $pageQuery['q'] = $q;
         }
         $pageUrl = function ($target) use ($pageBase, $pageQuery) {
           return $pageBase . '&' . http_build_query(array_merge($pageQuery, ['page' => $target]));
@@ -728,50 +748,112 @@ class Admin extends AdminModule
          $diagnosa[] = $row;
        }
 
-      $rows = $this->db('pemeriksaan_ralan')
-        ->where('no_rawat', $_POST['no_rawat'])
-        ->toArray();
+      // Data void, revisi, dan TTE diambil dari SoapRevision agar widget
+      // riwayat CPPT (badge koreksi, VOID, QR TTE) bisa aktif.
+      $pdo = $this->db()->pdo();
+      $current_user = $this->core->getUserInfo('username');
+      $reg = $this->db('reg_periksa')->where('no_rawat', $_POST['no_rawat'])->oneArray();
+      $stts_daftar = !empty($reg['stts_daftar']) ? $reg['stts_daftar'] : '-';
+      $status_poli_reg = !empty($reg['status_poli']) ? $reg['status_poli'] : '-';
+
       $i = 1;
       $row['nama_petugas'] = '';
       $row['departemen_petugas'] = '';
       $result = [];
+      $is_dokter_cache = [];
+      $check_dokter = function ($nip) use (&$is_dokter_cache) {
+        if (!isset($is_dokter_cache[$nip])) {
+          $dok = $this->db('dokter')->where('kd_dokter', $nip)->oneArray();
+          $is_dokter_cache[$nip] = !empty($dok);
+        }
+        return $is_dokter_cache[$nip];
+      };
+
+      $rows = \Systems\Lib\SoapRevision::fetchSoapRows($pdo, 'pemeriksaan_ralan', $_POST['no_rawat'], true, 'ASC');
       foreach ($rows as $row) {
         $row['nomor'] = $i++;
         $row['nama_petugas'] = $this->core->getPegawaiInfo('nama',$row['nip']);
         $row['departemen_petugas'] = $this->core->getDepartemenInfo($this->core->getPegawaiInfo('departemen',$row['nip']));
+        $row['stts_daftar'] = $stts_daftar;
+        $row['kasus_poli'] = !empty($row['kasus_poli']) ? $row['kasus_poli'] : $status_poli_reg;
+        $row['status_poli'] = $row['kasus_poli'];
+        $row['is_dokter'] = $check_dokter($row['nip']);
+        $row['sign_ref_id'] = \Systems\Lib\SoapRevision::buildTteRefId($row['no_rawat'], $row['tgl_perawatan'], $row['jam_rawat']);
+        $row['is_signed'] = false;
+        try {
+          $sig = $this->db('mlite_esignatures')->where('ref_type', 'soap_ralan')->where('ref_id', $row['sign_ref_id'])->desc('id')->oneArray();
+          if ($sig) {
+            $row['is_signed'] = true;
+            $row['signature_hash'] = $sig['signature_hash'];
+          }
+        } catch (\Throwable $e) {
+          // Modul esignature belum terpasang.
+        }
         $result[] = $row;
       }
+      $result = \Systems\Lib\SoapRevision::enrichRows($this->core, 'pemeriksaan_ralan', $result, $current_user);
+      $void_count = count(array_filter($result, function ($r) { return !empty($r['is_voided']); }));
 
-      $rows_ranap = $this->db('pemeriksaan_ranap')
-        ->where('no_rawat', $_POST['no_rawat'])
-        ->toArray();
+      $rows_ranap = \Systems\Lib\SoapRevision::fetchSoapRows($pdo, 'pemeriksaan_ranap', $_POST['no_rawat'], true, 'ASC');
       $result_ranap = [];
       foreach ($rows_ranap as $row) {
         $row['nomor'] = $i++;
         $row['nama_petugas'] = $this->core->getPegawaiInfo('nama',$row['nip']);
         $row['departemen_petugas'] = $this->core->getDepartemenInfo($this->core->getPegawaiInfo('departemen',$row['nip']));
+        $row['is_dokter'] = $check_dokter($row['nip']);
+        $row['sign_ref_id'] = \Systems\Lib\SoapRevision::buildTteRefId($row['no_rawat'], $row['tgl_perawatan'], $row['jam_rawat']);
+        $row['is_signed'] = false;
+        try {
+          $sig = $this->db('mlite_esignatures')->where('ref_type', 'soap_ranap')->where('ref_id', $row['sign_ref_id'])->desc('id')->oneArray();
+          if ($sig) {
+            $row['is_signed'] = true;
+            $row['signature_hash'] = $sig['signature_hash'];
+          }
+        } catch (\Throwable $e) {
+          // Modul esignature belum terpasang.
+        }
         $result_ranap[] = $row;
       }
+      $result_ranap = \Systems\Lib\SoapRevision::enrichRows($this->core, 'pemeriksaan_ranap', $result_ranap, $current_user);
+      $void_ranap_count = count(array_filter($result_ranap, function ($r) { return !empty($r['is_voided']); }));
 
-      echo $this->draw('soap.html', ['pemeriksaan' => htmlspecialchars_array($result), 'pemeriksaan_ranap' => htmlspecialchars_array($result_ranap), 'diagnosa' => htmlspecialchars_array($diagnosa), 'prosedur' => htmlspecialchars_array($prosedur), 'admin_mode' => $this->settings->get('settings.admin_mode')]);
+      echo $this->draw('soap.html', ['pemeriksaan' => htmlspecialchars_array($result), 'pemeriksaan_ranap' => htmlspecialchars_array($result_ranap), 'void_count' => $void_count, 'void_ranap_count' => $void_ranap_count, 'current_user' => $current_user, 'diagnosa' => htmlspecialchars_array($diagnosa), 'prosedur' => htmlspecialchars_array($prosedur), 'admin_mode' => $this->settings->get('settings.admin_mode')]);
       exit();
+    }
+
+    public function anySoapHistory()
+    {
+      \Systems\Lib\SoapRevision::outputHistoryJson($this->core);
     }
 
     public function postSaveSOAP()
     {
       $_POST['nip'] = $this->core->getUserInfo('username', null, true);
 
-      if(!$this->db('pemeriksaan_ralan')->where('no_rawat', $_POST['no_rawat'])->where('tgl_perawatan', $_POST['tgl_perawatan'])->where('jam_rawat', $_POST['jam_rawat'])->where('nip', $_POST['nip'])->oneArray()) {
-        $this->db('pemeriksaan_ralan')->save($_POST);
-      } else {
-        $this->db('pemeriksaan_ralan')->where('no_rawat', $_POST['no_rawat'])->where('tgl_perawatan', $_POST['tgl_perawatan'])->where('jam_rawat', $_POST['jam_rawat'])->where('nip', $_POST['nip'])->save($_POST);
-      }
+      // Lewat SoapRevision agar koreksi tercatat sebagai revisi berjejak audit.
+      $res = \Systems\Lib\SoapRevision::saveSoap($this->core, 'oral_diagnostic', 'pemeriksaan_ralan', $_POST);
+
+      header('Content-Type: application/json; charset=utf-8');
+      echo json_encode($res, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
       exit();
     }
 
     public function postHapusSOAP()
     {
-      $this->db('pemeriksaan_ralan')->where('no_rawat', $_POST['no_rawat'])->where('tgl_perawatan', $_POST['tgl_perawatan'])->where('jam_rawat', $_POST['jam_rawat'])->delete();
+      // Soft-delete (VOID) supaya jejak catatan tetap tersimpan untuk audit.
+      $reason = trim((string) ($_POST['void_reason'] ?? ''));
+      $res = \Systems\Lib\SoapRevision::voidSoap(
+        $this->core,
+        'oral_diagnostic',
+        'pemeriksaan_ralan',
+        $_POST['no_rawat'] ?? '',
+        $_POST['tgl_perawatan'] ?? '',
+        $_POST['jam_rawat'] ?? '',
+        $reason
+      );
+
+      header('Content-Type: application/json; charset=utf-8');
+      echo json_encode($res, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
       exit();
     }
 
@@ -1760,6 +1842,8 @@ class Admin extends AdminModule
         $this->core->addCSS(url('assets/css/bootstrap-datetimepicker.css'));
         $this->core->addJS(url('assets/jscripts/moment-with-locales.js'));
         $this->core->addJS(url('assets/jscripts/bootstrap-datetimepicker.js'));
+        $this->core->addCSS(url('assets/css/soap_revision.css'));
+        $this->core->addJS(url('assets/jscripts/soap_revision.js'));
         $this->core->addJS(url([ADMIN, 'oral_diagnostic', 'javascript']), 'footer');
     }
 

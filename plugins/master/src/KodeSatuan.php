@@ -65,10 +65,10 @@ class KodeSatuan
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('kodesatuan')
-            ->like('kode_sat', '%'.$_POST['cari'].'%')
-            ->orLike('satuan', '%'.$_POST['cari'].'%')
+            ->like('kode_sat', '%'.$_POST['q'].'%')
+            ->orLike('satuan', '%'.$_POST['q'].'%')
             ->desc('kode_sat')
             ->offset(0)
             ->limit($perpage)

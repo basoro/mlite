@@ -64,9 +64,9 @@ class Bidang
           ->limit($perpage)
           ->toArray();
 
-        if(isset($_POST['cari'])) {
+        if(isset($_POST['q'])) {
           $return['list'] = $this->db('bidang')
-            ->like('nama', '%'.$_POST['cari'].'%')
+            ->like('nama', '%'.$_POST['q'].'%')
             ->desc('nama')
             ->offset(0)
             ->limit($perpage)

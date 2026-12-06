@@ -1,5 +1,5 @@
 <!DOCTYPE HTML>
-<html class="rsgm-dashboard" style="--rsgm-dashboard-wallpaper: url('{?=url()?}/{?=isset_or($settings.wallpaper)?}'); --rsgm-dashboard-text-color: {?=isset_or($settings.text_color)?};">
+<html class="app-dashboard" style="--app-dashboard-wallpaper: url('{?=url()?}/{?=isset_or($settings.wallpaper)?}'); --app-dashboard-text-color: {?=isset_or($settings.text_color)?};">
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
@@ -70,30 +70,30 @@
               <li class="dropdown">
                 <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false"><img src="{?=url()?}/favicon.png" height="20px" style="margin-right: 5px;"> mLITE</a>
                 <ul class="dropdown-menu">
-                  <li><a href="#" data-toggle="modal" data-target="#tentangModal" class="dropdown-item"><i class="fa fa-info-circle rsgm-dd-ico"></i><span>Tentang</span></a></li>
-                  <li class="disabled"><a href="#" class="dropdown-item"><i class="fa fa-th rsgm-dd-ico"></i><span>Menu</span></a></li>
+                  <li><a href="#" data-toggle="modal" data-target="#tentangModal" class="dropdown-item"><i class="fa fa-info-circle app-dd-ico"></i><span>Tentang</span></a></li>
+                  <li class="disabled"><a href="#" class="dropdown-item"><i class="fa fa-th app-dd-ico"></i><span>Menu</span></a></li>
                   <li role="separator" class="divider"></li>                  
                   {loop: $mlite.nav}
                   {if: $value.category == 'main'}
                   <li{if: !empty($value.subnav)} class="dropdown-submenu"{else} class="disabled"{/if}>
                       {if: !empty($value.subnav)}
                       <a class="dropdown-toggle" href="#" role="button" data-toggle="dropdown" aria-expanded="false">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{?=isset_or($value.name)?}</span>
                       </a>
                       <ul class="dropdown-menu {if: $value.name == 'Master Data'}columns-2{/if}">
                           {loop: $value.subnav as $sub}
-                          <li class="disabled"><a href="#" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{?=isset_or($sub.name)?}</span></a></li>
+                          <li class="disabled"><a href="#" class="dropdown-item"><i class="fa fa-angle-right app-dd-subico"></i><span>{?=isset_or($sub.name)?}</span></a></li>
                           {/loop}
                       </ul>
                       {else} 
-                      <a class="dropdown-item" href="#"><i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i><span>{?=isset_or($value.name)?}</span></a>
+                      <a class="dropdown-item" href="#"><i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i><span>{?=isset_or($value.name)?}</span></a>
                       {/if}
                   </li>
                   {/if}
                   {/loop}
                   <li role="separator" class="divider"></li>
-                  <li><a href="#" data-toggle="modal" data-target="#menuModal" class="dropdown-item"><i class="fa fa-sign-in rsgm-dd-ico"></i><span>Login</span></a></li>
+                  <li><a href="#" data-toggle="modal" data-target="#menuModal" class="dropdown-item"><i class="fa fa-sign-in app-dd-ico"></i><span>Login</span></a></li>
                 </ul>  
               </li>
               <li class="dropdown">
@@ -104,16 +104,16 @@
                   <li{if: !empty($value.subnav)} class="dropdown-submenu"{else} class="disabled"{/if}>
                       {if: !empty($value.subnav)}
                       <a class="dropdown-toggle" href="#" role="button" data-toggle="dropdown" aria-expanded="false">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{?=isset_or($value.name)?}</span>
                       </a>
                       <ul class="dropdown-menu">
                           {loop: $value.subnav as $sub}
-                          <li class="disabled"><a href="#" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{?=isset_or($sub.name)?}</span></a></li>
+                          <li class="disabled"><a href="#" class="dropdown-item"><i class="fa fa-angle-right app-dd-subico"></i><span>{?=isset_or($sub.name)?}</span></a></li>
                           {/loop}
                       </ul>
                       {else} 
-                      <a class="dropdown-item" href="#"><i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i><span>{?=isset_or($value.name)?}</span></a>
+                      <a class="dropdown-item" href="#"><i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i><span>{?=isset_or($value.name)?}</span></a>
                       {/if}
                   </li>
                   {/if}
@@ -128,16 +128,16 @@
                   <li{if: !empty($value.subnav)} class="dropdown-submenu"{else} class="disabled"{/if}>
                       {if: !empty($value.subnav)}
                       <a class="dropdown-toggle" href="#" role="button" data-toggle="dropdown" aria-expanded="false">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{?=isset_or($value.name)?}</span>
                       </a>
                       <ul class="dropdown-menu">
                           {loop: $value.subnav as $sub}
-                          <li class="disabled"><a href="#" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{?=isset_or($sub.name)?}</span></a></li>
+                          <li class="disabled"><a href="#" class="dropdown-item"><i class="fa fa-angle-right app-dd-subico"></i><span>{?=isset_or($sub.name)?}</span></a></li>
                           {/loop}
                       </ul>
                       {else} 
-                      <a class="dropdown-item" href="#"><i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i><span>{?=isset_or($value.name)?}</span></a>
+                      <a class="dropdown-item" href="#"><i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i><span>{?=isset_or($value.name)?}</span></a>
                       {/if}
                   </li>
                   {/if}
@@ -152,16 +152,16 @@
                   <li{if: !empty($value.subnav)} class="dropdown-submenu"{else} class="disabled"{/if}>
                       {if: !empty($value.subnav)}
                       <a class="dropdown-toggle" href="#" role="button" data-toggle="dropdown" aria-expanded="false">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{?=isset_or($value.name)?}</span>
                       </a>
                       <ul class="dropdown-menu">
                           {loop: $value.subnav as $sub}
-                          <li class="disabled"><a href="#" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{?=isset_or($sub.name)?}</span></a></li>
+                          <li class="disabled"><a href="#" class="dropdown-item"><i class="fa fa-angle-right app-dd-subico"></i><span>{?=isset_or($sub.name)?}</span></a></li>
                           {/loop}
                       </ul>
                       {else} 
-                      <a class="dropdown-item" href="#"><i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i><span>{?=isset_or($value.name)?}</span></a>
+                      <a class="dropdown-item" href="#"><i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i><span>{?=isset_or($value.name)?}</span></a>
                       {/if}
                   </li>
                   {/if}
@@ -176,16 +176,16 @@
                   <li{if: !empty($value.subnav)} class="dropdown-submenu"{else} class="disabled"{/if}>
                       {if: !empty($value.subnav)}
                       <a class="dropdown-toggle" href="#" role="button" data-toggle="dropdown" aria-expanded="false">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{?=isset_or($value.name)?}</span>
                       </a>
                       <ul class="dropdown-menu">
                           {loop: $value.subnav as $sub}
-                          <li class="disabled"><a href="#" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{?=isset_or($sub.name)?}</span></a></li>
+                          <li class="disabled"><a href="#" class="dropdown-item"><i class="fa fa-angle-right app-dd-subico"></i><span>{?=isset_or($sub.name)?}</span></a></li>
                           {/loop}
                       </ul>
                       {else} 
-                      <a class="dropdown-item" href="#"><i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i><span>{?=isset_or($value.name)?}</span></a>
+                      <a class="dropdown-item" href="#"><i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i><span>{?=isset_or($value.name)?}</span></a>
                       {/if}
                   </li>
                   {/if}
@@ -200,16 +200,16 @@
                   <li{if: !empty($value.subnav)} class="dropdown-submenu"{else} class="disabled"{/if}>
                       {if: !empty($value.subnav)}
                       <a class="dropdown-toggle" href="#" role="button" data-toggle="dropdown" aria-expanded="false">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{?=isset_or($value.name)?}</span>
                       </a>
                       <ul class="dropdown-menu">
                           {loop: $value.subnav as $sub}
-                          <li class="disabled"><a href="#" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{?=isset_or($sub.name)?}</span></a></li>
+                          <li class="disabled"><a href="#" class="dropdown-item"><i class="fa fa-angle-right app-dd-subico"></i><span>{?=isset_or($sub.name)?}</span></a></li>
                           {/loop}
                       </ul>
                       {else} 
-                      <a class="dropdown-item" href="#"><i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i><span>{?=isset_or($value.name)?}</span></a>
+                      <a class="dropdown-item" href="#"><i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i><span>{?=isset_or($value.name)?}</span></a>
                       {/if}
                   </li>
                   {/if}
@@ -224,16 +224,16 @@
                   <li{if: !empty($value.subnav)} class="dropdown-submenu"{else} class="disabled"{/if}>
                       {if: !empty($value.subnav)}
                       <a class="dropdown-toggle" href="#" role="button" data-toggle="dropdown" aria-expanded="false">
-                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i>
+                        <i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i>
                         <span>{?=isset_or($value.name)?}</span>
                       </a>
                       <ul class="dropdown-menu">
                           {loop: $value.subnav as $sub}
-                          <li class="disabled"><a href="#" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>{?=isset_or($sub.name)?}</span></a></li>
+                          <li class="disabled"><a href="#" class="dropdown-item"><i class="fa fa-angle-right app-dd-subico"></i><span>{?=isset_or($sub.name)?}</span></a></li>
                           {/loop}
                       </ul>
                       {else} 
-                      <a class="dropdown-item" href="#"><i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} rsgm-dd-ico"></i><span>{?=isset_or($value.name)?}</span></a>
+                      <a class="dropdown-item" href="#"><i class="fa fa-{?=isset_or($value.icon, 'circle-o')?} app-dd-ico"></i><span>{?=isset_or($value.name)?}</span></a>
                       {/if}
                   </li>
                   {/if}
@@ -244,26 +244,26 @@
                 <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Anjungan</a>
                 <ul class="dropdown-menu">
                   {if: $mlite.presensi}
-                  <li><a href="{?=url()?}/anjungan/presensi" target="_blank" class="dropdown-item"><i class="fa fa-id-badge rsgm-dd-ico"></i><span>Presensi Pegawai</span></a></li>
+                  <li><a href="{?=url()?}/anjungan/presensi" target="_blank" class="dropdown-item"><i class="fa fa-id-badge app-dd-ico"></i><span>Presensi Pegawai</span></a></li>
                   {/if}
-                  <li><a href="{?=url()?}/anjungan/bed" target="_blank" class="dropdown-item"><i class="fa fa-bed rsgm-dd-ico"></i><span>Ketersediaan Kamar</span></a></li>
-                  <li><a href="{?=url()?}/anjungan/pasien" target="_blank" class="dropdown-item"><i class="fa fa-desktop rsgm-dd-ico"></i><span>Anjungan Pasien Mandiri</span></a></li>
-                  <li><a href="{?=url()?}/anjungan/sep" target="_blank" class="dropdown-item"><i class="fa fa-print rsgm-dd-ico"></i><span>Anjungan Cetak SEP</span></a></li>
-                  <li><a href="{?=url()?}/anjungan/apotek/ambilantrian" target="_blank" class="dropdown-item"><i class="fa fa-ticket rsgm-dd-ico"></i><span>Anjungan Apotek</span></a></li>
-                  <li><a href="{?=url()?}/jknmobilefktp/apm" target="_blank" class="dropdown-item"><i class="fa fa-mobile rsgm-dd-ico"></i><span>Anjungan Pasien FKTP</span></a></li>
+                  <li><a href="{?=url()?}/anjungan/bed" target="_blank" class="dropdown-item"><i class="fa fa-bed app-dd-ico"></i><span>Ketersediaan Kamar</span></a></li>
+                  <li><a href="{?=url()?}/anjungan/pasien" target="_blank" class="dropdown-item"><i class="fa fa-desktop app-dd-ico"></i><span>Anjungan Pasien Mandiri</span></a></li>
+                  <li><a href="{?=url()?}/anjungan/sep" target="_blank" class="dropdown-item"><i class="fa fa-print app-dd-ico"></i><span>Anjungan Cetak SEP</span></a></li>
+                  <li><a href="{?=url()?}/anjungan/apotek/ambilantrian" target="_blank" class="dropdown-item"><i class="fa fa-ticket app-dd-ico"></i><span>Anjungan Apotek</span></a></li>
+                  <li><a href="{?=url()?}/jknmobilefktp/apm" target="_blank" class="dropdown-item"><i class="fa fa-mobile app-dd-ico"></i><span>Anjungan Pasien FKTP</span></a></li>
                   <li role="separator" class="divider"></li>
-                  <li><a href="{?=url()?}/anjungan/loket" target="_blank" class="dropdown-item"><i class="fa fa-television rsgm-dd-ico"></i><span>Antrian Loket</span></a></li>
-                  <li><a href="{?=url()?}/anjungan/laboratorium" target="_blank" class="dropdown-item"><i class="fa fa-flask rsgm-dd-ico"></i><span>Antrian Laboratorium</span></a></li>
-                  <li><a href="{?=url()?}/anjungan/radiologi" target="_blank" class="dropdown-item"><i class="fa fa-film rsgm-dd-ico"></i><span>Antrian Radiologi</span></a></li>
-                  <li><a href="{?=url()?}/anjungan/apotek" target="_blank" class="dropdown-item"><i class="fa fa-medkit rsgm-dd-ico"></i><span>Antrian Apotek</span></a></li>
-                  <li><a href="{?=url()?}/anjungan/poli" target="_blank" class="dropdown-item"><i class="fa fa-stethoscope rsgm-dd-ico"></i><span>Antrian Poliklinik</span></a></li>
-                  <li><a href="{?=url()?}/anjungan/jadwaloperasi" target="_blank" class="dropdown-item"><i class="fa fa-calendar-check-o rsgm-dd-ico"></i><span>Jadwal Operasi</span></a></li>
-                  <li><a href="{?=url()?}/jknmobilefktp/display" target="_blank" class="dropdown-item"><i class="fa fa-television rsgm-dd-ico"></i><span>Display Antrian FKTP</span></a></li>
+                  <li><a href="{?=url()?}/anjungan/loket" target="_blank" class="dropdown-item"><i class="fa fa-television app-dd-ico"></i><span>Antrian Loket</span></a></li>
+                  <li><a href="{?=url()?}/anjungan/laboratorium" target="_blank" class="dropdown-item"><i class="fa fa-flask app-dd-ico"></i><span>Antrian Laboratorium</span></a></li>
+                  <li><a href="{?=url()?}/anjungan/radiologi" target="_blank" class="dropdown-item"><i class="fa fa-film app-dd-ico"></i><span>Antrian Radiologi</span></a></li>
+                  <li><a href="{?=url()?}/anjungan/apotek" target="_blank" class="dropdown-item"><i class="fa fa-medkit app-dd-ico"></i><span>Antrian Apotek</span></a></li>
+                  <li><a href="{?=url()?}/anjungan/poli" target="_blank" class="dropdown-item"><i class="fa fa-stethoscope app-dd-ico"></i><span>Antrian Poliklinik</span></a></li>
+                  <li><a href="{?=url()?}/anjungan/jadwaloperasi" target="_blank" class="dropdown-item"><i class="fa fa-calendar-check-o app-dd-ico"></i><span>Jadwal Operasi</span></a></li>
+                  <li><a href="{?=url()?}/jknmobilefktp/display" target="_blank" class="dropdown-item"><i class="fa fa-television app-dd-ico"></i><span>Display Antrian FKTP</span></a></li>
                   <li role="separator" class="divider"></li>
-                  <li><a href="{?=url()?}/anjungan/poli/all" target="_blank" class="dropdown-item"><i class="fa fa-th-list rsgm-dd-ico"></i><span>Antrian Poliklinik Alternatif</span></a></li>
+                  <li><a href="{?=url()?}/anjungan/poli/all" target="_blank" class="dropdown-item"><i class="fa fa-th-list app-dd-ico"></i><span>Antrian Poliklinik Alternatif</span></a></li>
                   {loop: $mlite.poliklinik}
                     {if: $value.attr == 'selected'}
-                      <li><a href="{?=url()?}/anjungan/poli/{?=isset_or($value.kd_poli)?}" target="_blank" class="dropdown-item"><i class="fa fa-angle-right rsgm-dd-subico"></i><span>Antrian {?=isset_or($value.nm_poli)?}</span></a></li>
+                      <li><a href="{?=url()?}/anjungan/poli/{?=isset_or($value.kd_poli)?}" target="_blank" class="dropdown-item"><i class="fa fa-angle-right app-dd-subico"></i><span>Antrian {?=isset_or($value.nm_poli)?}</span></a></li>
                     {/if}
                   {/loop}  
                 </ul>
@@ -271,7 +271,7 @@
               <li class="dropdown">
                 <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Bantuan</a>
                 <ul class="dropdown-menu">
-                  <li><a href="#" data-toggle="modal" data-target="#bantuanModal" class="dropdown-item"><i class="fa fa-question-circle rsgm-dd-ico"></i><span>Bantuan</span></a></li>
+                  <li><a href="#" data-toggle="modal" data-target="#bantuanModal" class="dropdown-item"><i class="fa fa-question-circle app-dd-ico"></i><span>Bantuan</span></a></li>
                 </ul>  
               </li>
             </ul>
