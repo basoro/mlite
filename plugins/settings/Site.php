@@ -56,6 +56,7 @@ class Site extends SiteModule
                 <h1>404</h1>
                 <h4>Maaf, halaman tidak ditemukan.</h4>
                 <a href="'.url().'" class="btn btn-danger ">Halaman Depan</a>
+                <p style="margin-top: 20px; font-size: 12px; color: #777;">Powered by <a href="https://mlite.id/">mLITE</a></p>
               </div>
             </div>
           </section>

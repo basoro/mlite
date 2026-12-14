@@ -57,7 +57,7 @@ class Site extends SiteModule
 
     public function getAntrian()
     {
-        $powered = 'Powered by <a href="https://mlite.id/">mLITE.id</a>';
+        $powered = 'Powered by <a href="https://mlite.id/">mLITE</a>';
         $fktp = $this->settings->get('settings.nama_instansi');
         $poliklinik = $this->db('poliklinik')->where('status', '1')->toArray();
         $penjab = $this->db('penjab')->where('status', '1')->toArray();
@@ -67,7 +67,7 @@ class Site extends SiteModule
 
     public function getDisplayAntrian()
     {
-        $powered = 'Powered by <a href="https://mlite.id/">mLITE.id</a>';
+        $powered = 'Powered by <a href="https://mlite.id/">mLITE</a>';
         $fktp = $this->settings->get('settings.nama_instansi');
 
         $tanggal = date('Y-m-d');
