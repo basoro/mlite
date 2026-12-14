@@ -99,12 +99,18 @@
                                     </p>
                                     {if: !empty($value.view_overrides)}
                                     <div class="theme-overrides" style="margin-top:10px;">
-                                        <span class="label label-info"><i class="fa fa-puzzle-piece"></i> {?=count($value.view_overrides)?} override view plugin</span>
-                                        <ul class="list-unstyled text-muted small" style="margin:6px 0 0;">
-                                            {loop: $value.view_overrides as $view}
-                                            <li><code>{?=isset_or($view)?}</code></li>
-                                            {/loop}
-                                        </ul>
+                                        <button type="button" class="btn btn-info btn-xs" data-toggle="collapse"
+                                            data-target="#theme-overrides-{?=isset_or($value.dir)?}" aria-expanded="false">
+                                            <i class="fa fa-puzzle-piece"></i> {?=count($value.view_overrides)?} override view plugin
+                                            <span class="caret"></span>
+                                        </button>
+                                        <div class="collapse" id="theme-overrides-{?=isset_or($value.dir)?}">
+                                            <ul class="list-unstyled text-muted small" style="margin:6px 0 0;">
+                                                {loop: $value.view_overrides as $view}
+                                                <li><code>{?=isset_or($view)?}</code></li>
+                                                {/loop}
+                                            </ul>
+                                        </div>
                                     </div>
                                     {/if}
                                     <div class="theme-actions">
