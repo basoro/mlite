@@ -757,10 +757,10 @@ class Admin extends AdminModule
         $query = $this->db('kamar_inap')
             ->select([
               'count'       => 'COUNT(DISTINCT kamar_inap.no_rawat)',
-              'nm_dokter'   => 'dokter.nm_dokter',
+              'nm_dokter'   => "COALESCE(dokter.nm_dokter, 'Tanpa DPJP')",
             ])
-            ->join('dpjp_ranap', 'dpjp_ranap.no_rawat = kamar_inap.no_rawat')
-            ->join('dokter', 'dpjp_ranap.kd_dokter = dokter.kd_dokter')
+            ->leftJoin('dpjp_ranap', 'dpjp_ranap.no_rawat = kamar_inap.no_rawat')
+            ->leftJoin('dokter', 'dpjp_ranap.kd_dokter = dokter.kd_dokter')
             ->where('kamar_inap.stts_pulang', '-')
             ->where('kamar_inap.tgl_masuk', '>=', $start_date)
             ->where('kamar_inap.tgl_masuk', '<=', $end_date)
@@ -1304,10 +1304,10 @@ class Admin extends AdminModule
         $query = $this->db('kamar_inap')
             ->select([
               'count'       => 'COUNT(DISTINCT kamar_inap.no_rawat)',
-              'nm_dokter'     => 'dokter.nm_dokter',
+              'nm_dokter'     => "COALESCE(dokter.nm_dokter, 'Tanpa DPJP')",
             ])
-            ->join('dpjp_ranap', 'dpjp_ranap.no_rawat = kamar_inap.no_rawat')
-            ->join('dokter', 'dpjp_ranap.kd_dokter = dokter.kd_dokter')
+            ->leftJoin('dpjp_ranap', 'dpjp_ranap.no_rawat = kamar_inap.no_rawat')
+            ->leftJoin('dokter', 'dpjp_ranap.kd_dokter = dokter.kd_dokter')
             ->where('kamar_inap.stts_pulang', '-')
             ->group(['dpjp_ranap.kd_dokter'])
             ->desc('dokter.nm_dokter');
