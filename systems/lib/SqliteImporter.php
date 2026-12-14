@@ -143,7 +143,7 @@ class SqliteImporter
 
             if (stripos($line, 'CONSTRAINT') === 0) {
                 $line = preg_replace('/CONSTRAINT `\w+`/', '', $line);
-                $line = preg_replace('/ON UPDATE CURRENT_TIMESTAMP/i', '', $line);
+                $line = preg_replace('/ON UPDATE CURRENT_TIMESTAMP\s*(?:\(\s*\))?/i', '', $line);
                 $constraints[] = $line;
                 continue;
             }
@@ -177,7 +177,10 @@ class SqliteImporter
 
                 $def = str_ireplace('UNSIGNED', '', $def);
                 $def = str_ireplace('ZEROFILL', '', $def);
-                $def = preg_replace('/ON\s+UPDATE\s+CURRENT_TIMESTAMP/i', '', $def);
+                $def = preg_replace('/ON\s+UPDATE\s+CURRENT_TIMESTAMP\s*(?:\(\s*\))?/i', '', $def);
+                // MySQL 8 menulis DEFAULT current_timestamp(); SQLite hanya menerima
+                // kata kunci tanpa tanda kurung.
+                $def = preg_replace('/\b(?:current_timestamp|now)\s*\(\s*\)/i', 'CURRENT_TIMESTAMP', $def);
                 $def = str_ireplace('CURRENT_TIMESTAMP', 'CURRENT_TIMESTAMP', $def);
 
                 if ($colName === $pkColumn && stripos($def, 'PRIMARY KEY') === false) {
