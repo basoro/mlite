@@ -148,10 +148,11 @@ class Admin extends AdminModule
                     JOIN kamar ON kamar_inap.kd_kamar = kamar.kd_kamar 
                     JOIN bangsal ON kamar.kd_bangsal = bangsal.kd_bangsal 
                     JOIN penjab ON reg_periksa.kd_pj = penjab.kd_pj 
-                    LEFT JOIN dpjp_ranap ON dpjp_ranap.no_rawat = kamar_inap.no_rawat 
-                    LEFT JOIN dokter ON dokter.kd_dokter = dpjp_ranap.kd_dokter 
+                    LEFT JOIN dokter ON dokter.kd_dokter = reg_periksa.kd_dokter 
                     LEFT JOIN poliklinik ON reg_periksa.kd_poli = poliklinik.kd_poli
                     WHERE 1=1";
+      // DPJP diambil terpisah lewat $dpjpMap. Join dpjp_ranap di sini membuat
+      // satu rawat tampil beberapa kali bila DPJP-nya lebih dari satu.
 
       if ($status_periksa == '') {
         $sql .= " AND kamar_inap.stts_pulang = '-'";
@@ -959,8 +960,8 @@ class Admin extends AdminModule
           ->join('reg_periksa', 'reg_periksa.no_rawat=kamar_inap.no_rawat')
           ->join('pasien', 'pasien.no_rkm_medis=reg_periksa.no_rkm_medis')
           ->join('kamar', 'kamar.kd_kamar=kamar_inap.kd_kamar')
-          ->join('dpjp_ranap', 'dpjp_ranap.no_rawat=kamar_inap.no_rawat')
-          ->join('dokter', 'dokter.kd_dokter=dpjp_ranap.kd_dokter')
+          ->leftJoin('dpjp_ranap', 'dpjp_ranap.no_rawat=kamar_inap.no_rawat')
+          ->leftJoin('dokter', 'dokter.kd_dokter=dpjp_ranap.kd_dokter')
           ->join('penjab', 'penjab.kd_pj=reg_periksa.kd_pj')
           ->where('kamar_inap.no_rawat', htmlspecialchars($selectedNoRawat, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'))
           ->oneArray();

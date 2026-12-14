@@ -333,8 +333,8 @@ class Admin extends AdminModule
             ->join('reg_periksa', 'reg_periksa.no_rawat=kamar_inap.no_rawat')
             ->join('pasien', 'pasien.no_rkm_medis=reg_periksa.no_rkm_medis')
             ->join('kamar', 'kamar.kd_kamar=kamar_inap.kd_kamar')
-            ->join('dpjp_ranap', 'dpjp_ranap.no_rawat=kamar_inap.no_rawat')
-            ->join('dokter', 'dokter.kd_dokter=dpjp_ranap.kd_dokter')
+            ->leftJoin('dpjp_ranap', 'dpjp_ranap.no_rawat=kamar_inap.no_rawat')
+            ->leftJoin('dokter', 'dokter.kd_dokter=dpjp_ranap.kd_dokter')
             ->join('penjab', 'penjab.kd_pj=reg_periksa.kd_pj')
             ->where('kamar_inap.no_rawat', htmlspecialchars($selectedNoRawat, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'))
             ->oneArray();
@@ -372,8 +372,8 @@ class Admin extends AdminModule
           ->join('reg_periksa', 'reg_periksa.no_rawat=kamar_inap.no_rawat')
           ->join('pasien', 'pasien.no_rkm_medis=reg_periksa.no_rkm_medis')
           ->join('kamar', 'kamar.kd_kamar=kamar_inap.kd_kamar')
-          ->join('dpjp_ranap', 'dpjp_ranap.no_rawat=kamar_inap.no_rawat')
-          ->join('dokter', 'dokter.kd_dokter=dpjp_ranap.kd_dokter')
+          ->leftJoin('dpjp_ranap', 'dpjp_ranap.no_rawat=kamar_inap.no_rawat')
+          ->leftJoin('dokter', 'dokter.kd_dokter=dpjp_ranap.kd_dokter')
           ->join('penjab', 'penjab.kd_pj=reg_periksa.kd_pj')
           ->where('kamar_inap.no_rawat', $no_rawat)
           ->oneArray();
@@ -2468,8 +2468,8 @@ class Admin extends AdminModule
                 JOIN pasien ON reg_periksa.no_rkm_medis = pasien.no_rkm_medis
                 JOIN kamar ON kamar_inap.kd_kamar = kamar.kd_kamar
                 JOIN bangsal ON kamar.kd_bangsal = bangsal.kd_bangsal
-                JOIN dpjp_ranap ON kamar_inap.no_rawat = dpjp_ranap.no_rawat
-                JOIN dokter ON dpjp_ranap.kd_dokter = dokter.kd_dokter
+                LEFT JOIN dpjp_ranap ON kamar_inap.no_rawat = dpjp_ranap.no_rawat
+                LEFT JOIN dokter ON dpjp_ranap.kd_dokter = dokter.kd_dokter
                 JOIN penjab ON reg_periksa.kd_pj = penjab.kd_pj
                 WHERE 1=1";
         
@@ -2532,8 +2532,8 @@ class Admin extends AdminModule
             ->join('pasien', 'pasien.no_rkm_medis=reg_periksa.no_rkm_medis')
             ->join('kamar', 'kamar_inap.kd_kamar=kamar.kd_kamar')
             ->join('bangsal', 'kamar.kd_bangsal=bangsal.kd_bangsal')
-            ->join('dpjp_ranap', 'kamar_inap.no_rawat=dpjp_ranap.no_rawat')
-            ->join('dokter', 'dpjp_ranap.kd_dokter=dokter.kd_dokter')
+            ->leftJoin('dpjp_ranap', 'kamar_inap.no_rawat=dpjp_ranap.no_rawat')
+            ->leftJoin('dokter', 'dpjp_ranap.kd_dokter=dokter.kd_dokter')
             ->where('kamar_inap.no_rawat', $no_rawat)
             ->oneArray();
             
