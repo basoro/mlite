@@ -143,6 +143,8 @@
     <div class="panel-heading"><i class="fa fa-filter"></i> Filter Kunjungan {$erm_jenis|e}</div>
     <div class="panel-body">
       <form method="get" action="{$url_ermralan}" class="form-inline erm-filter-form">
+        {* Form GET membuang query ?t= milik action, jadi token dikirim lewat field. *}
+        <input type="hidden" name="t" value="{?=$_SESSION['token']?}">
         <div class="form-group">
           <label>Tgl Mulai</label>
           <input type="date" name="tgl_awal" value="{$tgl_awal|e}" class="form-control input-sm">
