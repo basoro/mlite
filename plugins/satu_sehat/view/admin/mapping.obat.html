@@ -120,7 +120,7 @@
                 <td>{?=isset_or($value.kode_route)?}</td>
                 <td>{?=isset_or($value.nama_route)?}</td>
                 <td>{?=isset_or($value.type)?}</td>
-                <td style="white-space: nowrap;">{?=isset_or($value.id_medication, '<a href="'.url([ADMIN, 'satu_sehat', 'medication', $value.kode_brng, 'mapping']).'" data-toggle="modal" data-target="#asuransiModal"><i class="fa fa-check"></i></a>')?}</td>
+                <td style="white-space: nowrap;">{if: trim((string) $value.id_medication) === ''}<a href="{?=url([ADMIN, 'satu_sehat', 'medication', $value.kode_brng, 'mapping'])?}" data-toggle="modal" data-target="#asuransiModal"><i class="fa fa-check"></i></a>{else}{$value.id_medication|e}{/if}</td>
             </tr>
             {/loop}
         </tbody>
