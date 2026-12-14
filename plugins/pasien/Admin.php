@@ -1500,16 +1500,70 @@ class Admin extends AdminModule
         ->desc('jam')
         ->toArray();
 
+      // Hasil lab dicocokkan ke header periksa_lab. Jam header dan jam detail
+      // kadang beda beberapa detik, jadi bila cocok persis kosong, ambil semua
+      // hasil untuk no_rawat + kd_jenis_prw yang sama.
       $row['periksa_lab'] = [];
+      $labTerpakai = [];
+      $labAdaHeader = [];
+      $labKey = function ($item) {
+        return $item['kd_jenis_prw'] . '|' . $item['tgl_periksa'] . '|' . $item['jam'];
+      };
       foreach ($rows_periksa_lab as $value) {
-        $value['detail_periksa_lab'] = $this->db('detail_periksa_lab')
+        $detail = $this->db('detail_periksa_lab')
           ->join('template_laboratorium', 'template_laboratorium.id_template=detail_periksa_lab.id_template')
           ->where('detail_periksa_lab.no_rawat', $value['no_rawat'])
           ->where('detail_periksa_lab.kd_jenis_prw', $value['kd_jenis_prw'])
           ->where('tgl_periksa', $value['tgl_periksa'])
           ->where('jam', $value['jam'])
           ->toArray();
+        if (empty($detail)) {
+          $detail = $this->db('detail_periksa_lab')
+            ->join('template_laboratorium', 'template_laboratorium.id_template=detail_periksa_lab.id_template')
+            ->where('detail_periksa_lab.no_rawat', $value['no_rawat'])
+            ->where('detail_periksa_lab.kd_jenis_prw', $value['kd_jenis_prw'])
+            ->toArray();
+        }
+        foreach ($detail as $detailItem) {
+          $labTerpakai[$labKey($detailItem)] = true;
+        }
+        $labAdaHeader[$value['kd_jenis_prw']] = true;
+        $value['detail_periksa_lab'] = $detail;
         $row['periksa_lab'][] = $value;
+      }
+
+      // Hasil lab yang tidak punya header periksa_lab tetap ditampilkan sebagai
+      // satu baris tersendiri, supaya hasilnya tidak hilang dari riwayat.
+      $labTanpaHeader = $this->db('detail_periksa_lab')
+        ->join('jns_perawatan_lab', 'jns_perawatan_lab.kd_jenis_prw=detail_periksa_lab.kd_jenis_prw')
+        ->join('template_laboratorium', 'template_laboratorium.id_template=detail_periksa_lab.id_template')
+        ->where('detail_periksa_lab.no_rawat', $row['no_rawat'])
+        ->asc('detail_periksa_lab.tgl_periksa')
+        ->asc('detail_periksa_lab.jam')
+        ->toArray();
+      if (!empty($labTanpaHeader)) {
+        $grup = [];
+        foreach ($labTanpaHeader as $detailItem) {
+          $key = $labKey($detailItem);
+          // Tindakan yang sudah punya header tidak perlu ditambah lagi.
+          if (isset($labTerpakai[$key]) || isset($labAdaHeader[$detailItem['kd_jenis_prw']])) {
+            continue;
+          }
+          if (!isset($grup[$key])) {
+            $grup[$key] = [
+              'no_rawat' => $detailItem['no_rawat'],
+              'kd_jenis_prw' => $detailItem['kd_jenis_prw'],
+              'nm_perawatan' => isset($detailItem['nm_perawatan']) ? $detailItem['nm_perawatan'] : '',
+              'tgl_periksa' => $detailItem['tgl_periksa'],
+              'jam' => $detailItem['jam'],
+              'detail_periksa_lab' => [],
+            ];
+          }
+          $grup[$key]['detail_periksa_lab'][] = $detailItem;
+        }
+        foreach ($grup as $sesi) {
+          $row['periksa_lab'][] = $sesi;
+        }
       }
 
       $row['periksa_radiologi'] = [];
