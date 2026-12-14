@@ -617,6 +617,10 @@ class Admin extends AdminModule
 
   private function gabungNrmTableExists(string $table): bool
   {
+    static $cache = [];
+    if (array_key_exists($table, $cache)) {
+      return $cache[$table];
+    }
     $isSqlite = defined('DBDRIVER') && DBDRIVER == 'sqlite';
     $pdo = $this->db()->pdo();
     if ($isSqlite) {
@@ -625,7 +629,7 @@ class Admin extends AdminModule
       $stmt = $pdo->prepare("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?");
     }
     $stmt->execute([$table]);
-    return (bool) $stmt->fetchColumn();
+    return $cache[$table] = (bool) $stmt->fetchColumn();
   }
 
   private function gabungNrmCount(string $table, string $noRm): int
@@ -1600,16 +1604,19 @@ class Admin extends AdminModule
         $row['periksa_radiologi'][] = $radiologi_session;
       }
 
-      $row['mini_pacs'] = $this->db('mlite_mini_pacs_study')->where('no_rawat', $row['no_rawat'])->toArray();
-      $mini_pacs_result = [];
-      foreach ($row['mini_pacs'] as $mp) {
-        $mp['series'] = $this->db('mlite_mini_pacs_series')->where('study_id', $mp['id'])->toArray();
-        foreach ($mp['series'] as &$series) {
-          $series['instances'] = $this->db('mlite_mini_pacs_instance')->where('series_id', $series['id'])->toArray();
+      $row['mini_pacs'] = [];
+      if ($this->gabungNrmTableExists('mlite_mini_pacs_study')) {
+        $row['mini_pacs'] = $this->db('mlite_mini_pacs_study')->where('no_rawat', $row['no_rawat'])->toArray();
+        $mini_pacs_result = [];
+        foreach ($row['mini_pacs'] as $mp) {
+          $mp['series'] = $this->db('mlite_mini_pacs_series')->where('study_id', $mp['id'])->toArray();
+          foreach ($mp['series'] as &$series) {
+            $series['instances'] = $this->db('mlite_mini_pacs_instance')->where('series_id', $series['id'])->toArray();
+          }
+          $mini_pacs_result[] = $mp;
         }
-        $mini_pacs_result[] = $mp;
+        $row['mini_pacs'] = $mini_pacs_result;
       }
-      $row['mini_pacs'] = $mini_pacs_result;
 
       $pemberian_obat_sessions = $this->db('detail_pemberian_obat')
         ->select(['tgl_perawatan', 'jam'])
@@ -1668,10 +1675,12 @@ class Admin extends AdminModule
         ->desc('tanggal')
         ->toArray();
 
-      $row['triase_igd'] = $this->db('mlite_triase_igd')
-        ->where('no_rawat', $row['no_rawat'])
-        // ->desc('tgl_triase')
-        ->toArray();
+      $row['triase_igd'] = [];
+      if ($this->gabungNrmTableExists('mlite_triase_igd')) {
+        $row['triase_igd'] = $this->db('mlite_triase_igd')
+          ->where('no_rawat', $row['no_rawat'])
+          ->toArray();
+      }
 
       if (file_exists(UPLOADS . '/lokalis/lokalis_' . convertNoRawat($row['no_rawat']) . '.png')) {
         $row['lokalis'] = url(UPLOADS . '/lokalis/lokalis_' . convertNoRawat($row['no_rawat']) . '.png');
@@ -1719,21 +1728,30 @@ class Admin extends AdminModule
         ->desc('tanggal')
         ->toArray();
 
-      $row['mlite_odontogram'] = $this->db('mlite_odontogram')
-        ->where('no_rkm_medis', $no_rkm_medis)
-        ->where('tgl_input', $row['tgl_registrasi'])
-        ->desc('tgl_input')
-        ->toArray();
+      $row['mlite_odontogram'] = [];
+      if ($this->gabungNrmTableExists('mlite_odontogram')) {
+        $row['mlite_odontogram'] = $this->db('mlite_odontogram')
+          ->where('no_rkm_medis', $no_rkm_medis)
+          ->where('tgl_input', $row['tgl_registrasi'])
+          ->desc('tgl_input')
+          ->toArray();
+      }
 
-      $row['mlite_ohis'] = $this->db('mlite_ohis')
-        ->where('no_rkm_medis', $no_rkm_medis)
-        ->where('tgl_input', $row['tgl_registrasi'])
-        ->desc('tgl_input')
-        ->toArray();
+      $row['mlite_ohis'] = [];
+      if ($this->gabungNrmTableExists('mlite_ohis')) {
+        $row['mlite_ohis'] = $this->db('mlite_ohis')
+          ->where('no_rkm_medis', $no_rkm_medis)
+          ->where('tgl_input', $row['tgl_registrasi'])
+          ->desc('tgl_input')
+          ->toArray();
+      }
 
-      $row['mlite_peta_mukosa'] = $this->db('mlite_peta_mukosa_rongga_mulut')
-        ->where('no_rawat', $row['no_rawat'])
-        ->toArray();
+      $row['mlite_peta_mukosa'] = [];
+      if ($this->gabungNrmTableExists('mlite_peta_mukosa_rongga_mulut')) {
+        $row['mlite_peta_mukosa'] = $this->db('mlite_peta_mukosa_rongga_mulut')
+          ->where('no_rawat', $row['no_rawat'])
+          ->toArray();
+      }
 
       $app_tables = [];
       $row['app_data'] = [];
