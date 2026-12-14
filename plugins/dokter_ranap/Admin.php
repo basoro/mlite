@@ -260,10 +260,9 @@ class Admin extends AdminModule
 
         $page = max(1, (int) $page);
         $perpage = 50;
-        // Hitung baris dengan filter yang sama, tanpa membungkus SELECT *.
-        // MySQL menolak nama kolom ganda (no_rkm_medis) di tabel turunan.
-        $countSql = preg_replace('/^SELECT\s+(?:DISTINCT\s+)?.*?\sFROM\s/is', 'SELECT COUNT(*) FROM ', $sql);
-        $countStmt = $this->db()->pdo()->prepare($countSql);
+        // SELECT di sini memakai nama kolom unik dan DISTINCT, jadi subquery aman di MySQL.
+        // DISTINCT harus tetap dipakai agar hitungan sama dengan baris yang tampil.
+        $countStmt = $this->db()->pdo()->prepare("SELECT COUNT(*) FROM ($sql) AS sub");
         $countStmt->execute($params);
         $totalRows = (int) $countStmt->fetchColumn();
         $totalPages = max(1, (int) ceil($totalRows / $perpage));
