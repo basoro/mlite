@@ -282,6 +282,14 @@ class License
             return self::TIME_OUT;
         }
 
+        // Kode validasi lama (md5 e-mail) tetap diterima secara lokal, sama
+        // seperti pemeriksaan di modul Settings. Tanpa ini, instalasi lama
+        // tidak bisa dipakai saat server lisensi tidak menjawab.
+        $email = trim((string) $core->settings->get('settings.email'));
+        if ($email !== '' && hash_equals(md5($email), strtolower(trim((string) $license)))) {
+            return self::REGISTERED;
+        }
+
         $cachedStatus = (int) $core->settings->get('settings.license_status');
         $checkedAt = (int) $core->settings->get('settings.license_checked_at');
 
