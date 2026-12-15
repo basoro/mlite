@@ -138,6 +138,43 @@ class Admin extends AdminModule
         return ((string) $val) === 'true';
     }
 
+    /**
+     * Kategori layanan yang dibebaskan untuk pasien (coass).
+     * Sumber: pengaturan modul kasir_coass, ditambah tindakan berstatus Suspen.
+     */
+    public function getCoassKategori($no_rawat)
+    {
+      $no_rawat = trim((string) $no_rawat);
+      $cats = [];
+      if ($no_rawat === '') {
+        return $cats;
+      }
+
+      try {
+        $setting = $this->db('mlite_settings')
+          ->where('module', 'kasir_coass')
+          ->where('field', $no_rawat)
+          ->oneArray();
+        if ($setting && !empty($setting['value'])) {
+          $decoded = json_decode($setting['value'], true);
+          if (is_array($decoded)) {
+            $cats = $decoded;
+          }
+        }
+
+        $has_suspen = $this->db('rawat_jl_dr')->where('no_rawat', $no_rawat)->where('stts_bayar', 'Suspen')->oneArray()
+          || $this->db('rawat_jl_pr')->where('no_rawat', $no_rawat)->where('stts_bayar', 'Suspen')->oneArray()
+          || $this->db('rawat_jl_drpr')->where('no_rawat', $no_rawat)->where('stts_bayar', 'Suspen')->oneArray();
+        if ($has_suspen && !isset($cats['tindakan'])) {
+          $cats['tindakan'] = true;
+        }
+      } catch (\Exception $e) {
+        return $cats;
+      }
+
+      return $cats;
+    }
+
     protected function getSplitBillPaidByKelompok($noRawat)
     {
         try {
@@ -159,6 +196,142 @@ class Admin extends AdminModule
             return $result;
         } catch (\Exception $e) {
             return [];
+        }
+    }
+
+    /**
+     * Ubah JSON alokasi dari form kasir menjadi total per kelompok billing.
+     * Hasil: ['ADMIN' => ['bayar' => 0, 'dibebaskan' => 0], ...]
+     */
+    protected function parseAlokasiPembayaran($raw)
+    {
+        $map = [
+            'pendaftaran' => 'ADMIN',
+            'tindakan' => 'TINDAKAN',
+            'obat' => 'OBAT',
+            'obat_pulang' => 'OBAT',
+            'laboratorium' => 'LAB',
+            'radiologi' => 'RAD',
+            'operasi' => 'OPERASI',
+            'tambahan' => 'TAMBAHAN'
+        ];
+
+        $data = is_array($raw) ? $raw : json_decode((string) $raw, true);
+        if (!is_array($data)) {
+            return [];
+        }
+
+        $hasil = [];
+        foreach ($data as $kategori => $item) {
+            $kunci = strtolower(trim((string) $kategori));
+            $kelompok = $map[$kunci] ?? '';
+            if ($kelompok === '' || !is_array($item)) {
+                continue;
+            }
+
+            $bayar = (float) ($item['bayar'] ?? 0);
+            $tagihan = (float) ($item['tagihan'] ?? 0);
+            $sisa = (float) ($item['sisa'] ?? 0);
+            $dibebaskan = array_key_exists('dibebaskan', $item)
+                ? (float) $item['dibebaskan']
+                : max(0, $tagihan - $bayar - $sisa);
+
+            if (!isset($hasil[$kelompok])) {
+                $hasil[$kelompok] = ['bayar' => 0, 'dibebaskan' => 0];
+            }
+            $hasil[$kelompok]['bayar'] += max(0, $bayar);
+            $hasil[$kelompok]['dibebaskan'] += max(0, $dibebaskan);
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Simpan alokasi pembayaran kasir ke mlite_billing_pembayaran + detail.
+     * Pembayaran biasa memakai ref_modul 'kasir_rawat_jalan'.
+     * Bebas biaya (tidak di-claim) memakai ref_modul 'nonklaim'.
+     */
+    protected function simpanAlokasiPembayaran(\PDO $pdo, array $billing, array $alokasi, $tidakDiklaim)
+    {
+        $noRawat = (string) ($billing['no_rawat'] ?? '');
+        if ($noRawat === '' || empty($alokasi)) {
+            return;
+        }
+
+        $totalBayar = 0;
+        $totalDibebaskan = 0;
+        foreach ($alokasi as $baris) {
+            $totalBayar += (float) ($baris['bayar'] ?? 0);
+            $totalDibebaskan += (float) ($baris['dibebaskan'] ?? 0);
+        }
+
+        if ($tidakDiklaim) {
+            if ($totalDibebaskan <= 0) {
+                return;
+            }
+            $totalBayar = 0;
+        } elseif ($totalBayar <= 0) {
+            return;
+        }
+
+        $tglBayar = (string) ($billing['tgl_billing'] ?? '');
+        if ($tglBayar === '') {
+            $tglBayar = date('Y-m-d');
+        }
+        $jamBayar = (string) ($billing['jam_billing'] ?? '');
+        if ($jamBayar === '') {
+            $jamBayar = date('H:i:s');
+        }
+
+        $keterangan = trim((string) ($billing['keterangan'] ?? ''));
+        if ($keterangan === '') {
+            $keterangan = 'Tunai';
+        }
+        $metode = (stripos($keterangan, 'Non Tunai') === 0) ? 'Non Tunai' : 'Tunai';
+
+        // Keterangan disamakan dengan split bill bawaan plugin; catatan kasir
+        // tetap disimpan di belakangnya.
+        $catatan = trim((string) preg_replace('/^(Tunai|Non Tunai)\s*-?\s*/i', '', $keterangan));
+        $ketSimpan = 'Split bill';
+        if ($tidakDiklaim) {
+            $ketSimpan .= ' (Tidak Di-claim)';
+        }
+        if ($catatan !== '' && stripos($catatan, 'tidak di-claim') === false) {
+            $ketSimpan .= ' - ' . $catatan;
+        }
+
+        $stmt = $pdo->prepare("INSERT INTO mlite_billing_pembayaran (no_rawat, tgl_bayar, jam_bayar, metode, jumlah_bayar, id_user, keterangan)
+          VALUES (?, ?, ?, ?, ?, ?, ?)");
+        $stmt->execute([
+            $noRawat,
+            $tglBayar,
+            $jamBayar,
+            $metode,
+            $totalBayar,
+            (int) ($billing['id_user'] ?? 0),
+            $ketSimpan
+        ]);
+
+        $pembayaranId = (int) $pdo->lastInsertId();
+        if ($pembayaranId <= 0) {
+            throw new \Exception('ID pembayaran alokasi tidak didapat.');
+        }
+
+        $stmtDetail = $pdo->prepare("INSERT INTO mlite_billing_pembayaran_detail (pembayaran_id, kelompok, jumlah_alokasi, ref_modul)
+          VALUES (?, ?, ?, ?)");
+        foreach ($alokasi as $kelompok => $baris) {
+            $nominal = $tidakDiklaim
+                ? (float) ($baris['dibebaskan'] ?? 0)
+                : (float) ($baris['bayar'] ?? 0);
+            if ($nominal <= 0) {
+                continue;
+            }
+            $stmtDetail->execute([
+                $pembayaranId,
+                $kelompok,
+                $nominal,
+                $tidakDiklaim ? 'nonklaim' : null
+            ]);
         }
     }
 
@@ -310,6 +483,76 @@ class Admin extends AdminModule
             ];
         } catch (\Exception $e) {
             return [];
+        }
+    }
+
+    /**
+     * Total tagihan seluruh kunjungan rawat jalan (semua pos layanan).
+     * Dipakai nota (struk) dan invoice lengkap supaya keduanya mencetak total
+     * semua tagihan kunjungan, bukan hanya baris faktur terakhir.
+     */
+    protected function getTotalTagihanKunjungan($noRawat)
+    {
+        $total = 0;
+        foreach ($this->calculateSplitBillGroupTotals($noRawat) as $nominal) {
+            $total += (float) $nominal;
+        }
+        return $total;
+    }
+
+    /**
+     * Ganti nilai uang faktur dengan total seluruh kunjungan.
+     * Potongan tetap diambil dari faktur terakhir (potongan aktif).
+     */
+    protected function terapkanTotalKunjunganKeBilling(array $billing, $noRawat)
+    {
+        $total = $this->getTotalTagihanKunjungan($noRawat);
+        if ($total <= 0) {
+            $total = (float) ($billing['jumlah_total'] ?? 0);
+        }
+        $potongan = (float) ($billing['potongan'] ?? 0);
+
+        $billing['jumlah_total'] = $total;
+        $billing['potongan'] = $potongan;
+        $billing['jumlah_harus_bayar'] = max(0, $total - $potongan);
+
+        return $billing;
+    }
+
+    /**
+     * Hitung ulang nominal faktur dan status bayar dari catatan split bill.
+     * Dipakai setelah pembayaran disimpan atau dihapus.
+     */
+    protected function updateFakturSetelahPembayaran($noRawat)
+    {
+        $noRawat = trim((string) $noRawat);
+        if ($noRawat === '') {
+            return;
+        }
+
+        $faktur = $this->db('mlite_billing')
+            ->where('no_rawat', $noRawat)
+            ->like('kd_billing', 'RJ%')
+            ->desc('id_billing')
+            ->oneArray();
+
+        $totalDibayar = 0;
+        try {
+            $stmt = $this->core->db()->pdo()->prepare("SELECT COALESCE(SUM(jumlah_bayar),0) FROM mlite_billing_pembayaran WHERE no_rawat = ?");
+            $stmt->execute([$noRawat]);
+            $totalDibayar = (float) $stmt->fetchColumn();
+        } catch (\Exception $e) {
+        }
+
+        if (!empty($faktur['id_billing'])) {
+            $this->db('mlite_billing')->where('id_billing', $faktur['id_billing'])->update(['jumlah_bayar' => $totalDibayar]);
+        }
+
+        $totals = $this->calculateSplitBillGroupTotals($noRawat, 'Ralan');
+        if ($totals) {
+            $this->updateStatusBayarFromSplitSummary($noRawat, $this->buildSplitBillSummary($noRawat, $totals));
+        } elseif (!empty($faktur['id_billing'])) {
+            $this->db('reg_periksa')->where('no_rawat', $noRawat)->update(['status_bayar' => 'Sudah Bayar']);
         }
     }
 
@@ -834,10 +1077,57 @@ class Admin extends AdminModule
         $this->assign['page_links'][] = ['label' => '›', 'url' => $page < $totalPages ? $pageUrl($page + 1) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
         $this->assign['page_links'][] = ['label' => '»', 'url' => $page < $totalPages ? $pageUrl($totalPages) : '#', 'disabled' => $page >= $totalPages, 'active' => false];
 
+        // Ringkasan billing per kunjungan untuk kolom cicilan dan metode bayar.
+        $billing_map = [];
+        $noRawats = [];
+        foreach ($rows as $r) {
+          if (isset($r['no_rawat']) && $r['no_rawat'] !== '') {
+            $noRawats[] = $r['no_rawat'];
+          }
+        }
+        if (!empty($noRawats)) {
+          try {
+            $inClause = implode(',', array_fill(0, count($noRawats), '?'));
+            $bStmt = $this->db()->pdo()->prepare("SELECT no_rawat, jumlah_bayar, keterangan FROM mlite_billing WHERE kd_billing LIKE 'RJ%' AND no_rawat IN ($inClause)");
+            $bStmt->execute(array_values($noRawats));
+            while ($b = $bStmt->fetch(\PDO::FETCH_ASSOC)) {
+              $billing_map[$b['no_rawat']][] = $b;
+            }
+          } catch (\Exception $e) {
+            $billing_map = [];
+          }
+        }
+
         // Hasil query billing tidak pernah dipakai: kondisi di bawah masih memakai
         // $get_faktur yang tak terdefinisi, jadi query per baris tidak dijalankan lagi.
         $this->assign['list'] = [];
         foreach ($rows as $row) {
+          $billings = isset($billing_map[$row['no_rawat']]) ? $billing_map[$row['no_rawat']] : [];
+          $total_bayar = 0;
+          $metode_list = [];
+          foreach ($billings as $b) {
+            $total_bayar += floatval($b['jumlah_bayar']);
+            $ket = trim((string) ($b['keterangan'] ?? ''));
+            if (preg_match('/non[\s_-]*tunai/i', $ket) || preg_match('/transfer|debit|kredit|edc|qris|bank/i', $ket)) {
+              $m = 'Non Tunai';
+            } elseif (preg_match('/tidak\s*di-?claim|coass/i', $ket)) {
+              $m = 'Tidak Di-claim';
+            } else {
+              $m = 'Tunai';
+            }
+            if (!in_array($m, $metode_list, true)) {
+              $metode_list[] = $m;
+            }
+          }
+          $row['total_bayar'] = $total_bayar;
+          $row['jml_faktur'] = count($billings);
+          if (count($metode_list) > 0) {
+            $row['metode_bayar'] = implode(' & ', $metode_list);
+          } elseif (($row['status_bayar'] ?? '') == 'Sudah Bayar') {
+            $row['metode_bayar'] = 'Tunai';
+          } else {
+            $row['metode_bayar'] = '-';
+          }
           if(empty($get_faktur)) {
             $row['kd_billing'] = 'RJ.'.date('d.m.Y.H.i.s');
             $row['tgl_billing'] = date('Y-m-d H:i');
@@ -1552,6 +1842,452 @@ class Admin extends AdminModule
         $splitHistory = $this->getSplitBillHistory($_POST['no_rawat']);
       }
 
+      // ---------------------------------------------------------------------
+      // Data tambahan untuk view tema. Tema berbayar dapat memakai rincian.html
+      // sendiri yang butuh pos tagihan per kategori, status bebas biaya, dan
+      // riwayat pembayaran. View bawaan plugin tidak memakai variabel di blok
+      // ini, jadi hasil view bawaan tidak berubah.
+      // ---------------------------------------------------------------------
+      $noRawatTema = isset($_POST['no_rawat']) ? (string) $_POST['no_rawat'] : '';
+
+      $pasien_tema = [];
+      if ($noRawatTema !== '') {
+        $pasien_tema = $this->db('reg_periksa')
+          ->join('pasien', 'pasien.no_rkm_medis=reg_periksa.no_rkm_medis')
+          ->join('poliklinik', 'poliklinik.kd_poli=reg_periksa.kd_poli')
+          ->join('dokter', 'dokter.kd_dokter=reg_periksa.kd_dokter')
+          ->join('penjab', 'penjab.kd_pj=reg_periksa.kd_pj')
+          ->where('reg_periksa.no_rawat', $noRawatTema)
+          ->select('pasien.*')
+          ->select('reg_periksa.*')
+          ->select(['nm_poli' => 'poliklinik.nm_poli'])
+          ->select(['nm_dokter' => 'dokter.nm_dokter'])
+          ->select(['png_jawab' => 'penjab.png_jawab'])
+          ->oneArray();
+        if (!$pasien_tema) {
+          $pasien_tema = [];
+        }
+      }
+
+      // Tandai tindakan yang tidak di-claim (stts_bayar = Suspen).
+      $jumlah_total_coass = 0;
+      foreach ($tindakan as $idxTindakan => $rowTindakan) {
+        $isCoassTindakan = (($rowTindakan['stts_bayar'] ?? '') == 'Suspen');
+        if (($rowTindakan['provider'] ?? '') == 'Dokter') {
+          $providerTable = 'rawat_jl_dr';
+        } elseif (($rowTindakan['provider'] ?? '') == 'Perawat') {
+          $providerTable = 'rawat_jl_pr';
+        } else {
+          $providerTable = 'rawat_jl_drpr';
+        }
+        $tindakan[$idxTindakan]['is_coass'] = $isCoassTindakan;
+        $tindakan[$idxTindakan]['provider_table'] = $providerTable;
+        if ($isCoassTindakan) {
+          $jumlah_total_coass += floatval($rowTindakan['biaya_rawat'] ?? 0);
+        }
+      }
+
+      // Harga obat murni (tanpa embalase dan tuslah) untuk kolom Total.
+      foreach ($detail_pemberian_obat as $idxObat => $rowObat) {
+        $totalObatMurni = floatval($rowObat['total'] ?? 0) - floatval($rowObat['embalase'] ?? 0) - floatval($rowObat['tuslah'] ?? 0);
+        $detail_pemberian_obat[$idxObat]['total_obat'] = max(0, $totalObatMurni);
+        if (empty($detail_pemberian_obat[$idxObat]['tgl_peresepan'])) {
+          $detail_pemberian_obat[$idxObat]['tgl_peresepan'] = $rowObat['tgl_perawatan'] ?? '';
+          $detail_pemberian_obat[$idxObat]['jam_peresepan'] = $rowObat['jam'] ?? '';
+        }
+      }
+
+      // Riwayat pembayaran memakai catatan split bill (mlite_billing_pembayaran),
+      // sumber data yang sama dengan panel split bill bawaan plugin.
+      $riwayat_billing = [];
+      $kd_billing_aktif = (string) ($billingTerakhir['kd_billing'] ?? '');
+      if ($noRawatTema !== '') {
+        try {
+          $stmtRiwayat = $this->db()->pdo()->prepare("SELECT h.id AS pembayaran_id, h.no_rawat, h.tgl_bayar, h.jam_bayar,
+            h.metode, h.jumlah_bayar, h.keterangan, COALESCE(p.nama, u.fullname) AS nama_petugas
+            FROM mlite_billing_pembayaran h
+            LEFT JOIN mlite_users u ON u.id = h.id_user
+            LEFT JOIN pegawai p ON p.nik = u.username
+            WHERE h.no_rawat = ?
+            ORDER BY h.tgl_bayar ASC, h.jam_bayar ASC, h.id ASC");
+          $stmtRiwayat->execute([$noRawatTema]);
+          $riwayat_billing = $stmtRiwayat->fetchAll(\PDO::FETCH_ASSOC);
+        } catch (\Exception $e) {
+          $riwayat_billing = [];
+        }
+      }
+
+      if (empty($riwayat_billing) && $noRawatTema !== '') {
+        // Data lama: faktur tersimpan sebelum ada catatan split bill. Tampilkan
+        // dari mlite_billing agar riwayat kunjungan lama tidak hilang.
+        try {
+          $rowsLama = $this->db('mlite_billing')
+            ->leftJoin('mlite_users', 'mlite_users.id=mlite_billing.id_user')
+            ->where('no_rawat', $noRawatTema)
+            ->like('kd_billing', 'RJ%')
+            ->asc('id_billing')
+            ->select('mlite_billing.*')
+            ->select(['nama_petugas' => 'mlite_users.fullname'])
+            ->toArray();
+        } catch (\Exception $e) {
+          $rowsLama = [];
+        }
+        foreach ($rowsLama as $rowLama) {
+          $riwayat_billing[] = [
+            'pembayaran_id' => 0,
+            'no_rawat' => $rowLama['no_rawat'] ?? $noRawatTema,
+            'tgl_bayar' => $rowLama['tgl_billing'] ?? '',
+            'jam_bayar' => $rowLama['jam_billing'] ?? '',
+            'metode' => '',
+            'jumlah_bayar' => (float) ($rowLama['jumlah_bayar'] ?? 0),
+            'keterangan' => $rowLama['keterangan'] ?? '',
+            'nama_petugas' => $rowLama['nama_petugas'] ?? '',
+            'kd_billing' => $rowLama['kd_billing'] ?? ''
+          ];
+        }
+      }
+
+      // Alokasi pembayaran per kelompok (split bill) untuk badge sub rincian.
+      $label_kelompok = [
+        'ADMIN' => 'Administrasi/Registrasi',
+        'TINDAKAN' => 'Tindakan',
+        'OBAT' => 'Obat & BHP',
+        'LAB' => 'Laboratorium',
+        'RAD' => 'Radiologi',
+        'OPERASI' => 'Operasi',
+        'TAMBAHAN' => 'Tambahan/Lain-lain'
+      ];
+      $alokasi_bayar = [];
+      if ($noRawatTema !== '') {
+        try {
+          $stmtAlokasi = $this->db()->pdo()->prepare("SELECT d.pembayaran_id, d.kelompok, d.jumlah_alokasi
+            FROM mlite_billing_pembayaran h
+            INNER JOIN mlite_billing_pembayaran_detail d ON d.pembayaran_id=h.id
+            WHERE h.no_rawat = ? AND (d.ref_modul IS NULL OR d.ref_modul <> 'nonklaim')
+            ORDER BY d.id ASC");
+          $stmtAlokasi->execute([$noRawatTema]);
+          while ($alokasi = $stmtAlokasi->fetch(\PDO::FETCH_ASSOC)) {
+            $kelompokAlokasi = strtoupper(trim((string) ($alokasi['kelompok'] ?? '')));
+            $kunciAlokasi = (int) ($alokasi['pembayaran_id'] ?? 0);
+            $alokasi_bayar[$kunciAlokasi][] = [
+              'nama' => $label_kelompok[$kelompokAlokasi] ?? $kelompokAlokasi,
+              'kategori' => strtolower($kelompokAlokasi),
+              'bayar' => floatval($alokasi['jumlah_alokasi'] ?? 0)
+            ];
+          }
+        } catch (\Exception $e) {
+          $alokasi_bayar = [];
+        }
+      }
+      $alokasi_tunggal = (count($alokasi_bayar) === 1) ? reset($alokasi_bayar) : [];
+
+      // Tagihan yang dibebaskan lewat tombol "Tidak Di-claim" (ref_modul nonklaim).
+      $nonklaim_pos = [];
+      if ($noRawatTema !== '') {
+        try {
+          $stmtNonklaim = $this->db()->pdo()->prepare("SELECT d.kelompok, SUM(d.jumlah_alokasi) AS total
+            FROM mlite_billing_pembayaran h
+            INNER JOIN mlite_billing_pembayaran_detail d ON d.pembayaran_id=h.id
+            WHERE h.no_rawat = ? AND d.ref_modul = 'nonklaim'
+            GROUP BY d.kelompok");
+          $stmtNonklaim->execute([$noRawatTema]);
+          while ($rowNonklaim = $stmtNonklaim->fetch(\PDO::FETCH_ASSOC)) {
+            $kelompokNonklaim = strtoupper(trim((string) ($rowNonklaim['kelompok'] ?? '')));
+            if ($kelompokNonklaim === '') {
+              continue;
+            }
+            $nonklaim_pos[$kelompokNonklaim] = floatval($rowNonklaim['total'] ?? 0);
+          }
+        } catch (\Exception $e) {
+          $nonklaim_pos = [];
+        }
+      }
+
+      $total_sudah_bayar_sebelumnya = 0;
+      foreach ($riwayat_billing as $idxRiwayat => $rowRiwayat) {
+        $nominalRiwayat = floatval($rowRiwayat['jumlah_bayar'] ?? 0);
+        $riwayat_billing[$idxRiwayat]['jumlah_bayar'] = $nominalRiwayat;
+        $total_sudah_bayar_sebelumnya += $nominalRiwayat;
+
+        // Kolom tampilan tetap memakai nama lama (tgl_billing/jam_billing/kd_billing).
+        $riwayat_billing[$idxRiwayat]['kd_billing'] = !empty($rowRiwayat['kd_billing']) ? $rowRiwayat['kd_billing'] : $kd_billing_aktif;
+        $riwayat_billing[$idxRiwayat]['tgl_billing'] = $rowRiwayat['tgl_bayar'] ?? '';
+        $riwayat_billing[$idxRiwayat]['jam_billing'] = $rowRiwayat['jam_bayar'] ?? '';
+        $riwayat_billing[$idxRiwayat]['no_rawat'] = $rowRiwayat['no_rawat'] ?? $noRawatTema;
+
+        $kunciRiwayat = (int) ($rowRiwayat['pembayaran_id'] ?? 0);
+        if (isset($alokasi_bayar[$kunciRiwayat])) {
+          $riwayat_billing[$idxRiwayat]['rincian_item'] = $alokasi_bayar[$kunciRiwayat];
+        } elseif (!empty($alokasi_tunggal)) {
+          $riwayat_billing[$idxRiwayat]['rincian_item'] = $alokasi_tunggal;
+        } else {
+          $riwayat_billing[$idxRiwayat]['rincian_item'] = [];
+        }
+
+        // Keterangan hanya menampilkan metode bayar, tanpa akhiran jenis layanan.
+        $ketRiwayat = trim((string) ($rowRiwayat['keterangan'] ?? ''));
+        if ($ketRiwayat === '') {
+          $ketRiwayat = 'Tunai';
+        }
+        $metodeRiwayat = trim((string) ($rowRiwayat['metode'] ?? ''));
+        if ($metodeRiwayat === '') {
+          $metodeRiwayat = 'Tunai';
+        }
+        if (stripos($ketRiwayat, 'Split bill') === 0) {
+          // Catatan split bill: tampilkan metode bayar + catatan kasir.
+          $sisaKet = trim(ltrim(trim(substr($ketRiwayat, strlen('Split bill'))), '-'));
+          if (stripos($sisaKet, 'tidak di-claim') !== false) {
+            $ketRiwayat = 'Tidak Di-claim';
+          } else {
+            $ketRiwayat = $metodeRiwayat;
+            if ($sisaKet !== '') {
+              $ketRiwayat .= ' - ' . $sisaKet;
+            }
+          }
+        } elseif (preg_match('/^(Tunai|Non Tunai)/i', $ketRiwayat, $mKet)) {
+          $prefixKet = (strtolower($mKet[1]) === 'non tunai') ? 'Non Tunai' : 'Tunai';
+          $suffixKet = trim(substr($ketRiwayat, strlen($mKet[0])));
+          if ($suffixKet === '' || preg_match('/^-\s*(Semua Layanan|Tindakan|Pendaftaran|Obat.*|Laboratorium|Radiologi|Operasi|Biaya Tambahan|Biaya Lainnya|Pembayaran)$/i', $suffixKet)) {
+            $ketRiwayat = $prefixKet;
+          }
+        }
+        $riwayat_billing[$idxRiwayat]['keterangan'] = $ketRiwayat;
+      }
+
+      // Tagihan per pos, memperhitungkan kategori bebas biaya (coass).
+      $coass_kategori = $this->getCoassKategori($noRawatTema);
+
+      $biaya_registrasi_asli = floatval($poliklinik['registrasi'] ?? 0);
+      $is_coass_reg = !empty($coass_kategori['pendaftaran']);
+      $tagihan_pendaftaran = $is_coass_reg ? 0 : $biaya_registrasi_asli;
+      $coass_registrasi = $is_coass_reg ? $biaya_registrasi_asli : 0;
+
+      $is_coass_tindakan = !empty($coass_kategori['tindakan']);
+      $biaya_tindakan_asli = floatval($jumlah_total);
+      if ($is_coass_tindakan) {
+        $tagihan_tindakan = 0;
+        $coass_tindakan = $biaya_tindakan_asli;
+      } else {
+        $tagihan_tindakan = max(0, $biaya_tindakan_asli - $jumlah_total_coass);
+        $coass_tindakan = $jumlah_total_coass;
+      }
+
+      $biaya_obat_asli = floatval($jumlah_total_obat);
+      $is_coass_obat = !empty($coass_kategori['obat']);
+      $tagihan_obat = $is_coass_obat ? 0 : $biaya_obat_asli;
+      $coass_obat = $is_coass_obat ? $biaya_obat_asli : 0;
+
+      $biaya_lab_asli = floatval($jumlah_total_lab);
+      $is_coass_lab = !empty($coass_kategori['laboratorium']);
+      $tagihan_lab = $is_coass_lab ? 0 : $biaya_lab_asli;
+      $coass_lab = $is_coass_lab ? $biaya_lab_asli : 0;
+
+      $biaya_rad_asli = floatval($jumlah_total_radiologi);
+      $is_coass_rad = !empty($coass_kategori['radiologi']);
+      $tagihan_rad = $is_coass_rad ? 0 : $biaya_rad_asli;
+      $coass_rad = $is_coass_rad ? $biaya_rad_asli : 0;
+
+      $biaya_operasi_asli = floatval($jumlah_total_operasi) + floatval($jumlah_total_obat_operasi);
+      $is_coass_operasi = !empty($coass_kategori['operasi']);
+      $tagihan_operasi = $is_coass_operasi ? 0 : $biaya_operasi_asli;
+      $coass_operasi = $is_coass_operasi ? $biaya_operasi_asli : 0;
+
+      $biaya_obat_pulang_asli = floatval($jumlah_total_obat_pulang);
+      $is_coass_obat_pulang = !empty($coass_kategori['obat_pulang']);
+      $tagihan_obat_pulang = $is_coass_obat_pulang ? 0 : $biaya_obat_pulang_asli;
+      $coass_obat_pulang = $is_coass_obat_pulang ? $biaya_obat_pulang_asli : 0;
+
+      $biaya_tambahan_asli = floatval($jumlah_total_tambahan);
+      $is_coass_tambahan = !empty($coass_kategori['tambahan']);
+      $tagihan_tambahan = $is_coass_tambahan ? 0 : $biaya_tambahan_asli;
+      $coass_tambahan = $is_coass_tambahan ? $biaya_tambahan_asli : 0;
+
+      // Pembayaran yang sudah masuk per pos (dari alokasi split bill).
+      $sudah_bayar_pos = [
+        'pendaftaran' => 0,
+        'tindakan' => 0,
+        'obat' => 0,
+        'laboratorium' => 0,
+        'radiologi' => 0,
+        'operasi' => 0,
+        'obat_pulang' => 0,
+        'tambahan' => 0
+      ];
+      $splitPaid = $this->getSplitBillPaidByKelompok($noRawatTema);
+      $sudah_bayar_pos['pendaftaran'] = floatval($splitPaid['ADMIN'] ?? 0);
+      $sudah_bayar_pos['tindakan'] = floatval($splitPaid['TINDAKAN'] ?? 0);
+      $sudah_bayar_pos['obat'] = floatval($splitPaid['OBAT'] ?? 0);
+      $sudah_bayar_pos['laboratorium'] = floatval($splitPaid['LAB'] ?? 0);
+      $sudah_bayar_pos['radiologi'] = floatval($splitPaid['RAD'] ?? 0);
+      $sudah_bayar_pos['operasi'] = floatval($splitPaid['OPERASI'] ?? 0);
+      $paidTambahan = floatval($splitPaid['TAMBAHAN'] ?? 0);
+      if ($paidTambahan > 0) {
+        $tagihanGabungan = $tagihan_obat_pulang + $tagihan_tambahan;
+        if ($tagihanGabungan > 0) {
+          $sudah_bayar_pos['obat_pulang'] = $paidTambahan * ($tagihan_obat_pulang / $tagihanGabungan);
+          $sudah_bayar_pos['tambahan'] = $paidTambahan - $sudah_bayar_pos['obat_pulang'];
+        } else {
+          $sudah_bayar_pos['tambahan'] = $paidTambahan;
+        }
+      }
+
+      // Data lama tanpa alokasi kelompok: isi berurutan sesuai urutan tagihan.
+      if (array_sum($sudah_bayar_pos) == 0 && $total_sudah_bayar_sebelumnya > 0) {
+        $sisa_alokasi = $total_sudah_bayar_sebelumnya;
+        $tagihan_sementara = [
+          'pendaftaran' => $tagihan_pendaftaran,
+          'radiologi' => $tagihan_rad,
+          'laboratorium' => $tagihan_lab,
+          'tindakan' => $tagihan_tindakan,
+          'obat' => $tagihan_obat,
+          'operasi' => $tagihan_operasi,
+          'obat_pulang' => $tagihan_obat_pulang,
+          'tambahan' => $tagihan_tambahan
+        ];
+        foreach ($tagihan_sementara as $katAlokasi => $tagAlokasi) {
+          if ($sisa_alokasi <= 0) {
+            break;
+          }
+          $bayarAlokasi = min($tagAlokasi, $sisa_alokasi);
+          $sudah_bayar_pos[$katAlokasi] = $bayarAlokasi;
+          $sisa_alokasi -= $bayarAlokasi;
+        }
+      }
+
+      // Pisahkan bebas biaya (tidak di-claim) dari pembayaran tunai.
+      $tidak_diklaim_pos = array_fill_keys(array_keys($sudah_bayar_pos), 0);
+      $tidak_diklaim_pos['pendaftaran'] = floatval($nonklaim_pos['ADMIN'] ?? 0);
+      $tidak_diklaim_pos['tindakan'] = floatval($nonklaim_pos['TINDAKAN'] ?? 0);
+      $tidak_diklaim_pos['obat'] = floatval($nonklaim_pos['OBAT'] ?? 0);
+      $tidak_diklaim_pos['laboratorium'] = floatval($nonklaim_pos['LAB'] ?? 0);
+      $tidak_diklaim_pos['radiologi'] = floatval($nonklaim_pos['RAD'] ?? 0);
+      $tidak_diklaim_pos['operasi'] = floatval($nonklaim_pos['OPERASI'] ?? 0);
+      $nonklaimTambahan = floatval($nonklaim_pos['TAMBAHAN'] ?? 0);
+      if ($nonklaimTambahan > 0) {
+        $tagihanGabunganNonklaim = $tagihan_obat_pulang + $tagihan_tambahan;
+        if ($tagihanGabunganNonklaim > 0) {
+          $tidak_diklaim_pos['obat_pulang'] = $nonklaimTambahan * ($tagihan_obat_pulang / $tagihanGabunganNonklaim);
+          $tidak_diklaim_pos['tambahan'] = $nonklaimTambahan - $tidak_diklaim_pos['obat_pulang'];
+        } else {
+          $tidak_diklaim_pos['tambahan'] = $nonklaimTambahan;
+        }
+      }
+      $terbayar_net = [];
+      foreach ($sudah_bayar_pos as $katNet => $nilaiNet) {
+        $terbayar_net[$katNet] = max(0, $nilaiNet - floatval($tidak_diklaim_pos[$katNet] ?? 0));
+      }
+      $total_tidak_diklaim = array_sum($tidak_diklaim_pos);
+
+      $pos_billing = [
+        'pendaftaran' => [
+          'nama' => 'Pendaftaran',
+          'ada' => ($biaya_registrasi_asli > 0),
+          'tagihan_asli' => $biaya_registrasi_asli,
+          'tagihan' => $tagihan_pendaftaran,
+          'tagihan_coass' => $coass_registrasi,
+          'is_coass' => $is_coass_reg,
+          'sudah_bayar' => $terbayar_net['pendaftaran'],
+          'tidak_diklaim' => $tidak_diklaim_pos['pendaftaran'],
+          'sisa' => max(0, $tagihan_pendaftaran - $sudah_bayar_pos['pendaftaran'])
+        ],
+        'tindakan' => [
+          'nama' => 'Tindakan',
+          'ada' => !empty($tindakan),
+          'tagihan_asli' => $biaya_tindakan_asli,
+          'tagihan' => $tagihan_tindakan,
+          'tagihan_coass' => $coass_tindakan,
+          'is_coass' => $is_coass_tindakan || ($coass_tindakan > 0 && $tagihan_tindakan == 0),
+          'sudah_bayar' => $terbayar_net['tindakan'],
+          'tidak_diklaim' => $tidak_diklaim_pos['tindakan'],
+          'sisa' => max(0, $tagihan_tindakan - $sudah_bayar_pos['tindakan'])
+        ],
+        'obat' => [
+          'nama' => 'Obat dan BHP',
+          'ada' => !empty($detail_pemberian_obat) || !empty($rows_obat_racikan),
+          'tagihan_asli' => $biaya_obat_asli,
+          'tagihan' => $tagihan_obat,
+          'tagihan_coass' => $coass_obat,
+          'is_coass' => $is_coass_obat,
+          'sudah_bayar' => $terbayar_net['obat'],
+          'tidak_diklaim' => $tidak_diklaim_pos['obat'],
+          'sisa' => max(0, $tagihan_obat - $sudah_bayar_pos['obat'])
+        ],
+        'laboratorium' => [
+          'nama' => 'Laboratorium',
+          'ada' => !empty($periksa_lab),
+          'tagihan_asli' => $biaya_lab_asli,
+          'tagihan' => $tagihan_lab,
+          'tagihan_coass' => $coass_lab,
+          'is_coass' => $is_coass_lab,
+          'sudah_bayar' => $terbayar_net['laboratorium'],
+          'tidak_diklaim' => $tidak_diklaim_pos['laboratorium'],
+          'sisa' => max(0, $tagihan_lab - $sudah_bayar_pos['laboratorium'])
+        ],
+        'radiologi' => [
+          'nama' => 'Radiologi',
+          'ada' => !empty($periksa_radiologi),
+          'tagihan_asli' => $biaya_rad_asli,
+          'tagihan' => $tagihan_rad,
+          'tagihan_coass' => $coass_rad,
+          'is_coass' => $is_coass_rad,
+          'sudah_bayar' => $terbayar_net['radiologi'],
+          'tidak_diklaim' => $tidak_diklaim_pos['radiologi'],
+          'sisa' => max(0, $tagihan_rad - $sudah_bayar_pos['radiologi'])
+        ],
+        'operasi' => [
+          'nama' => 'Operasi',
+          'ada' => !empty($jumlah_total_operasi) || ($biaya_operasi_asli > 0),
+          'tagihan_asli' => $biaya_operasi_asli,
+          'tagihan' => $tagihan_operasi,
+          'tagihan_coass' => $coass_operasi,
+          'is_coass' => $is_coass_operasi,
+          'sudah_bayar' => $terbayar_net['operasi'],
+          'tidak_diklaim' => $tidak_diklaim_pos['operasi'],
+          'sisa' => max(0, $tagihan_operasi - $sudah_bayar_pos['operasi'])
+        ],
+        'obat_pulang' => [
+          'nama' => 'Obat Pulang',
+          'ada' => !empty($resep_pulang),
+          'tagihan_asli' => $biaya_obat_pulang_asli,
+          'tagihan' => $tagihan_obat_pulang,
+          'tagihan_coass' => $coass_obat_pulang,
+          'is_coass' => $is_coass_obat_pulang,
+          'sudah_bayar' => $terbayar_net['obat_pulang'],
+          'tidak_diklaim' => $tidak_diklaim_pos['obat_pulang'],
+          'sisa' => max(0, $tagihan_obat_pulang - $sudah_bayar_pos['obat_pulang'])
+        ],
+        'tambahan' => [
+          'nama' => 'Biaya Tambahan',
+          'ada' => !empty($tambahan_biaya),
+          'tagihan_asli' => $biaya_tambahan_asli,
+          'tagihan' => $tagihan_tambahan,
+          'tagihan_coass' => $coass_tambahan,
+          'is_coass' => $is_coass_tambahan,
+          'sudah_bayar' => $terbayar_net['tambahan'],
+          'tidak_diklaim' => $tidak_diklaim_pos['tambahan'],
+          'sisa' => max(0, $tagihan_tambahan - $sudah_bayar_pos['tambahan'])
+        ]
+      ];
+
+      $grand_total_tagihan = $tagihan_pendaftaran + $tagihan_tindakan + $tagihan_obat + $tagihan_lab + $tagihan_rad + $tagihan_operasi + $tagihan_obat_pulang + $tagihan_tambahan;
+      $grand_total_coass = $coass_registrasi + $coass_tindakan + $coass_obat + $coass_lab + $coass_rad + $coass_operasi + $coass_obat_pulang + $coass_tambahan;
+      $grand_total_sisa = max(0, $grand_total_tagihan - $total_sudah_bayar_sebelumnya - $total_tidak_diklaim);
+
+      $has_layanan_poli = !empty($tindakan) || !empty($detail_pemberian_obat) || !empty($periksa_lab)
+        || !empty($periksa_radiologi) || ($biaya_operasi_asli > 0) || !empty($resep_pulang) || !empty($tambahan_biaya);
+
+      $has_pemeriksaan_ralan = [];
+      $has_diagnosa = [];
+      try {
+        $has_pemeriksaan_ralan = $this->db('pemeriksaan_ralan')->where('no_rawat', $noRawatTema)->oneArray();
+        $has_diagnosa = $this->db('diagnosa_pasien')->where('no_rawat', $noRawatTema)->oneArray();
+      } catch (\Exception $e) {
+        $has_pemeriksaan_ralan = [];
+        $has_diagnosa = [];
+      }
+      $stts_periksa = $pasien_tema['stts'] ?? '';
+      $has_perawatan_poli = $has_layanan_poli || !empty($has_pemeriksaan_ralan) || !empty($has_diagnosa) || ($stts_periksa == 'Sudah');
+
       echo $this->draw('rincian.html', [
         'rawat_jl_dr' => $rawat_jl_dr,
         'rawat_jl_pr' => $rawat_jl_pr,
@@ -1582,10 +2318,24 @@ class Admin extends AdminModule
         'jumlah_bayar_aktif' => htmlspecialchars_array($jumlahBayarAktif),
         'kembalian_aktif' => htmlspecialchars_array($kembalianAktif > 0 ? $kembalianAktif : 0),
         'no_rawat' => htmlspecialchars($_POST['no_rawat'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+        'kd_billing_aktif' => htmlspecialchars((string) ($billingTerakhir['kd_billing'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
         'billing_control' => htmlspecialchars_array($billingControl),
         'billing_parsial_enabled' => $billingParsialEnabled ? 'true' : 'false',
         'split_bill' => htmlspecialchars_array($splitBill),
-        'split_history' => htmlspecialchars_array($splitHistory)
+        'split_history' => htmlspecialchars_array($splitHistory),
+        'jumlah_total_coass' => $jumlah_total_coass,
+        'pasien' => htmlspecialchars_array($pasien_tema),
+        'stts_periksa' => $stts_periksa,
+        'pos_billing' => $pos_billing,
+        'coass_kategori' => $coass_kategori,
+        'grand_total_tagihan' => $grand_total_tagihan,
+        'grand_total_coass' => $grand_total_coass,
+        'grand_total_sisa' => $grand_total_sisa,
+        'total_tidak_diklaim' => $total_tidak_diklaim,
+        'riwayat_billing' => htmlspecialchars_array($riwayat_billing),
+        'total_sudah_bayar_sebelumnya' => $total_sudah_bayar_sebelumnya,
+        'has_layanan_poli' => $has_layanan_poli,
+        'has_perawatan_poli' => $has_perawatan_poli
       ]);
       exit();
     }
@@ -1794,6 +2544,52 @@ class Admin extends AdminModule
 
       header('Content-Type: application/json');
       echo json_encode(['status' => 'success', 'message' => 'Pembayaran split bill berhasil disimpan.']);
+      exit();
+    }
+
+    /**
+     * Hapus satu pembayaran split bill (tombol "Hapus" pada riwayat tema).
+     */
+    public function postHapusPembayaran()
+    {
+      $billingControl = $this->getBillingClosingState($_POST['no_rawat'] ?? '');
+      if ($billingControl['edit_locked']) {
+        $this->respondBillingLock($billingControl, true);
+      }
+
+      $pembayaranId = (int) ($_POST['pembayaran_id'] ?? 0);
+      header('Content-Type: application/json');
+      if ($pembayaranId <= 0) {
+        echo json_encode(['status' => 'error', 'message' => 'Data pembayaran tidak valid.']);
+        exit();
+      }
+
+      $noRawat = '';
+      try {
+        $pdo = $this->core->db()->pdo();
+        $stmt = $pdo->prepare("SELECT no_rawat FROM mlite_billing_pembayaran WHERE id = ?");
+        $stmt->execute([$pembayaranId]);
+        $noRawat = (string) $stmt->fetchColumn();
+        if ($noRawat === '') {
+          echo json_encode(['status' => 'error', 'message' => 'Pembayaran tidak ditemukan.']);
+          exit();
+        }
+
+        $pdo->beginTransaction();
+        $stmt = $pdo->prepare("DELETE FROM mlite_billing_pembayaran_detail WHERE pembayaran_id = ?");
+        $stmt->execute([$pembayaranId]);
+        $stmt = $pdo->prepare("DELETE FROM mlite_billing_pembayaran WHERE id = ?");
+        $stmt->execute([$pembayaranId]);
+        $pdo->commit();
+      } catch (\Exception $e) {
+        try { $this->core->db()->pdo()->rollBack(); } catch (\Exception $x) {}
+        echo json_encode(['status' => 'error', 'message' => 'Gagal menghapus pembayaran: ' . $e->getMessage()]);
+        exit();
+      }
+
+      $this->updateFakturSetelahPembayaran($noRawat);
+
+      echo json_encode(['status' => 'success', 'message' => 'Riwayat pembayaran berhasil dihapus.']);
       exit();
     }
 
@@ -2014,10 +2810,77 @@ class Admin extends AdminModule
       unset($_POST['jurnal_laboratorium']);
       unset($_POST['jurnal_radiologi']);
 
-      $query = $this->db('mlite_billing')->save($_POST);
-      if($query) {
-        $this->db('reg_periksa')->where('no_rawat', $_POST['no_rawat'])->update(['status_bayar' => 'Sudah Bayar']);
+      // Hanya kirim kolom yang ada di tabel mlite_billing.
+      $billingColumns = ['kd_billing', 'no_rawat', 'jumlah_total', 'potongan', 'jumlah_harus_bayar', 'jumlah_bayar', 'tgl_billing', 'jam_billing', 'id_user', 'keterangan'];
+      $billingData = array_intersect_key($_POST, array_flip($billingColumns));
+
+      $alokasiData = $this->parseAlokasiPembayaran($_POST['alokasi'] ?? '');
+      $nilaiTidakDiklaim = strtolower(trim((string) ($_POST['tidak_diklaim'] ?? '')));
+      $tidakDiklaim = !in_array($nilaiTidakDiklaim, ['', '0', 'false', 'off', 'no'], true);
+
+      try {
+        $pdo = $this->core->db()->pdo();
+        $pdo->beginTransaction();
+
+        // Satu faktur (mlite_billing) per kunjungan. Pembayaran dicatat terpisah
+        // sebagai split bill (mlite_billing_pembayaran), seperti plugin bawaan.
+        $billingLama = [];
+        if (!empty($billingData['no_rawat'])) {
+          $billingLama = $this->db('mlite_billing')
+            ->where('no_rawat', $billingData['no_rawat'])
+            ->like('kd_billing', 'RJ%')
+            ->desc('id_billing')
+            ->oneArray();
+          if (empty($billingLama['id_billing'])) {
+            // Faktur lama tanpa kode RJ (mis. tersimpan sebelum kode dibuat).
+            $billingLama = $this->db('mlite_billing')
+              ->where('no_rawat', $billingData['no_rawat'])
+              ->desc('id_billing')
+              ->oneArray();
+          }
+        }
+
+        $totalKunjungan = $this->getTotalTagihanKunjungan($billingData['no_rawat'] ?? '');
+        $potonganKunjungan = (float) ($billingData['potongan'] ?? 0);
+        if (!empty($billingLama['kd_billing'])) {
+          $billingData['kd_billing'] = $billingLama['kd_billing'];
+        }
+        if (empty($billingData['kd_billing'])) {
+          $billingData['kd_billing'] = 'RJ.' . date('d.m.Y.H.i.s');
+        }
+        // Nilai total hanya ditimpa dari pembayaran kasir tema. Simpan faktur
+        // bawaan plugin tetap memakai angka yang dikirim form plugin.
+        if ($totalKunjungan > 0 && !empty($alokasiData)) {
+          $billingData['jumlah_total'] = $totalKunjungan;
+          $billingData['jumlah_harus_bayar'] = max(0, $totalKunjungan - $potonganKunjungan);
+        }
+
+        if (!empty($billingLama['id_billing'])) {
+          $query = $this->db('mlite_billing')->where('id_billing', $billingLama['id_billing'])->update($billingData);
+        } else {
+          $query = $this->db('mlite_billing')->save($billingData);
+        }
+
+        if ($query) {
+          $this->simpanAlokasiPembayaran($pdo, $billingData, $alokasiData, $tidakDiklaim);
+          if (!empty($alokasiData)) {
+            $this->updateFakturSetelahPembayaran($billingData['no_rawat'] ?? '');
+          } else {
+            $this->db('reg_periksa')->where('no_rawat', $billingData['no_rawat'] ?? '')->update(['status_bayar' => 'Sudah Bayar']);
+          }
+        }
+
+        $pdo->commit();
+      } catch (\Exception $e) {
+        try { $this->core->db()->pdo()->rollBack(); } catch (\Exception $x) {}
+        header('Content-Type: application/json');
+        echo json_encode([
+          'status' => 'error',
+          'message' => 'Billing gagal disimpan: ' . $e->getMessage()
+        ]);
+        exit();
       }
+
       header('Content-Type: application/json');
       echo json_encode([
         'status' => $query ? 'success' : 'error',
@@ -3075,6 +3938,13 @@ class Admin extends AdminModule
         }
 
         /* ===============================
+        * TOTAL SEMUA TAGIHAN KUNJUNGAN
+        * Invoice lengkap mencetak total seluruh tagihan kunjungan,
+        * bukan hanya nilai baris faktur terakhir.
+        * =============================== */
+        $result = $this->terapkanTotalKunjunganKeBilling($result, $noRawat);
+
+        /* ===============================
         * PREPARE TEMPLATE DATA
         * =============================== */
         $this->tpl->set('billing_obat', $this->settings->get('settings.billing_obat'));
@@ -3239,6 +4109,8 @@ class Admin extends AdminModule
           exit();
         }
         $result = $this->db('mlite_billing')->where('no_rawat', $_GET['no_rawat'])->like('kd_billing', 'RJ%')->desc('id_billing')->oneArray();
+        // Nota (struk) mencetak total semua tagihan kunjungan, bukan baris faktur terakhir.
+        $result = $this->terapkanTotalKunjunganKeBilling($result, $_GET['no_rawat']);
         $reg_periksa = $this->db('reg_periksa')->where('no_rawat', $_GET['no_rawat'])->oneArray();
         $pasien = $this->db('pasien')->where('no_rkm_medis', $reg_periksa['no_rkm_medis'])->oneArray();
         echo $this->draw('billing.kecil.html', ['billing' => htmlspecialchars_array($result), 'pasien' => htmlspecialchars_array($pasien), 'fullname' => htmlspecialchars_array($this->core->getUserInfo('fullname', null, true))]);
@@ -3660,11 +4532,189 @@ class Admin extends AdminModule
         $stmt->execute([$awal, $akhir]);
         $rows = $stmt->fetchAll();
 
-        $detailStmt = $pdo->prepare("SELECT b.id_user, COALESCE(p.nama, u.fullname) AS nama_kasir, b.kd_billing, b.no_rawat, b.jumlah_harus_bayar, CONCAT(b.tgl_billing,' ',b.jam_billing) AS waktu, b.keterangan FROM mlite_billing b INNER JOIN ( SELECT no_rawat, MAX(CONCAT(tgl_billing,' ',jam_billing)) AS max_waktu FROM mlite_billing WHERE kd_billing LIKE 'RJ%' AND CONCAT(tgl_billing,' ',jam_billing) BETWEEN ? AND ? GROUP BY no_rawat ) latest ON latest.no_rawat=b.no_rawat AND CONCAT(b.tgl_billing,' ',b.jam_billing)=latest.max_waktu LEFT JOIN mlite_users u ON u.id=b.id_user LEFT JOIN pegawai p ON p.nik=u.username WHERE b.kd_billing LIKE 'RJ%' ORDER BY waktu ASC");
+        $detailStmt = $pdo->prepare("SELECT b.id_user, COALESCE(p.nama, u.fullname) AS nama_kasir, b.kd_billing, b.no_rawat, rp.no_rkm_medis, pas.nm_pasien, pol.nm_poli, dok.nm_dokter, pj.png_jawab, b.jumlah_bayar, b.jumlah_harus_bayar, CONCAT(b.tgl_billing,' ',b.jam_billing) AS waktu, b.keterangan FROM mlite_billing b INNER JOIN ( SELECT no_rawat, MAX(CONCAT(tgl_billing,' ',jam_billing)) AS max_waktu FROM mlite_billing WHERE kd_billing LIKE 'RJ%' AND CONCAT(tgl_billing,' ',jam_billing) BETWEEN ? AND ? GROUP BY no_rawat ) latest ON latest.no_rawat=b.no_rawat AND CONCAT(b.tgl_billing,' ',b.jam_billing)=latest.max_waktu LEFT JOIN reg_periksa rp ON rp.no_rawat=b.no_rawat LEFT JOIN pasien pas ON pas.no_rkm_medis=rp.no_rkm_medis LEFT JOIN poliklinik pol ON pol.kd_poli=rp.kd_poli LEFT JOIN dokter dok ON dok.kd_dokter=rp.kd_dokter LEFT JOIN penjab pj ON pj.kd_pj=rp.kd_pj LEFT JOIN mlite_users u ON u.id=b.id_user LEFT JOIN pegawai p ON p.nik=u.username WHERE b.kd_billing LIKE 'RJ%' ORDER BY waktu ASC");
         $detailStmt->execute([$awal, $akhir]);
         $details = $detailStmt->fetchAll();
 
-        return $this->draw('report.html', ['awal' => htmlspecialchars_array($awal), 'akhir' => htmlspecialchars_array($akhir), 'rows' => $rows, 'details' => $details, 'settings' => htmlspecialchars_array($this->settings('settings'))]);
+        // Data tambahan untuk view laporan tema: penjamin, metode bayar, dan
+        // alokasi layanan per faktur. View bawaan plugin tidak memakainya.
+        $label_kelompok = [
+            'ADMIN' => 'Administrasi/Registrasi',
+            'TINDAKAN' => 'Tindakan',
+            'OBAT' => 'Obat & BHP',
+            'LAB' => 'Laboratorium',
+            'RAD' => 'Radiologi',
+            'OPERASI' => 'Operasi',
+            'TAMBAHAN' => 'Tambahan/Lain-lain'
+        ];
+
+        $alokasi_map = [];
+        try {
+            $alokasiStmt = $pdo->prepare("SELECT h.no_rawat, h.tgl_bayar, h.jam_bayar, d.kelompok, d.jumlah_alokasi
+                FROM mlite_billing_pembayaran h
+                INNER JOIN mlite_billing_pembayaran_detail d ON d.pembayaran_id=h.id
+                ORDER BY d.id ASC");
+            $alokasiStmt->execute();
+            while ($alokasi = $alokasiStmt->fetch(\PDO::FETCH_ASSOC)) {
+                $kelompokAlokasi = strtoupper(trim((string) ($alokasi['kelompok'] ?? '')));
+                $kunciAlokasi = ($alokasi['no_rawat'] ?? '') . '|' . ($alokasi['tgl_bayar'] ?? '') . ' ' . ($alokasi['jam_bayar'] ?? '');
+                $alokasi_map[$kunciAlokasi][] = [
+                    'kategori' => strtolower($kelompokAlokasi),
+                    'nama' => $label_kelompok[$kelompokAlokasi] ?? $kelompokAlokasi,
+                    'bayar' => floatval($alokasi['jumlah_alokasi'] ?? 0)
+                ];
+            }
+        } catch (\Exception $e) {
+            $alokasi_map = [];
+        }
+
+        foreach ($details as &$detailRow) {
+            $ketDetail = trim((string) ($detailRow['keterangan'] ?? ''));
+            if (preg_match('/non[\s_-]*tunai/i', $ketDetail) || preg_match('/transfer|debit|kredit|edc|qris|bank/i', $ketDetail)) {
+                $detailRow['metode_bayar'] = 'Non Tunai';
+            } elseif (preg_match('/tidak\s*di-?claim|coass/i', $ketDetail)) {
+                $detailRow['metode_bayar'] = 'Tidak Di-claim';
+            } else {
+                $detailRow['metode_bayar'] = 'Tunai';
+            }
+
+            $kunciDetail = ($detailRow['no_rawat'] ?? '') . '|' . ($detailRow['waktu'] ?? '');
+            $subRincian = isset($alokasi_map[$kunciDetail]) ? $alokasi_map[$kunciDetail] : [];
+            if (!empty($subRincian)) {
+                $bagianSub = [];
+                foreach ($subRincian as $sr) {
+                    $bagianSub[] = $sr['nama'] . ': Rp ' . number_format($sr['bayar'], 0, ',', '.');
+                }
+                $detailRow['sub_rincian_text'] = implode(', ', $bagianSub);
+            } else {
+                $ketBersih = ($ketDetail !== '') ? $ketDetail : 'Tunai';
+                if (strpos($ketBersih, ' - ') !== false) {
+                    $ketBersih = trim(explode(' - ', $ketBersih, 2)[1]);
+                }
+                $detailRow['sub_rincian_text'] = $ketBersih;
+            }
+            $detailRow['sub_rincian'] = $subRincian;
+        }
+        unset($detailRow);
+
+        $penjamin = isset($_GET['penjamin']) ? $_GET['penjamin'] : '';
+
+        return $this->draw('report.html', ['awal' => htmlspecialchars_array($awal), 'akhir' => htmlspecialchars_array($akhir), 'penjamin' => htmlspecialchars_array($penjamin), 'rows' => $rows, 'details' => $details, 'settings' => htmlspecialchars_array($this->settings('settings'))]);
+    }
+
+    public function anyCetakReport()
+    {
+        // View cetak hanya ada pada tema. Tanpa view tersebut, tampilkan pesan.
+        $viewCetak = THEMES.'/'.admin_theme_dir().'/plugins/kasir_rawat_jalan/view/admin/cetak_report.html';
+        if (!is_file($viewCetak)) {
+            echo 'Tampilan cetak laporan belum tersedia pada tema yang aktif.';
+            exit();
+        }
+
+        $awal = isset($_GET['awal']) ? $_GET['awal'] : date('Y-m-d').' 00:00:00';
+        $akhir = isset($_GET['akhir']) ? $_GET['akhir'] : date('Y-m-d').' 23:59:59';
+        $penjamin = isset($_GET['penjamin']) ? $_GET['penjamin'] : '';
+
+        $where_penjamin = '';
+        if ($penjamin == 'UMU') {
+            $where_penjamin = " AND rp.kd_pj IN ('UMU', '-')";
+        } elseif ($penjamin == 'BPJ') {
+            $where_penjamin = " AND rp.kd_pj = 'BPJ'";
+        }
+
+        $pdo = $this->db()->pdo();
+
+        $sql = "SELECT
+            b.kd_billing,
+            b.no_rawat,
+            rp.no_rkm_medis,
+            pas.nm_pasien,
+            pol.nm_poli,
+            dok.nm_dokter,
+            CASE
+              WHEN LOWER(b.keterangan) LIKE '%non%tunai%' OR LOWER(b.keterangan) LIKE '%transfer%' OR LOWER(b.keterangan) LIKE '%edc%' OR LOWER(b.keterangan) LIKE '%debit%' OR LOWER(b.keterangan) LIKE '%qris%' THEN 'Non Tunai'
+              WHEN LOWER(b.keterangan) LIKE '%tidak%di-claim%' OR LOWER(b.keterangan) LIKE '%coass%' THEN 'Tidak Di-claim'
+              ELSE 'Tunai'
+            END AS pembayaran,
+            MIN(CONCAT(b.tgl_billing,' ',b.jam_billing)) AS tgl_kunjungan,
+            MAX(CONCAT(b.tgl_billing,' ',b.jam_billing)) AS tgl_tagihan,
+            b.jumlah_bayar AS tagihan,
+            (
+                (SELECT IFNULL(SUM(besar_biaya),0) FROM tambahan_biaya WHERE no_rawat=b.no_rawat AND (nama_biaya LIKE '%CSU%' OR nama_biaya LIKE '%CSSD%')) +
+                (SELECT IFNULL(SUM(biaya_rawat),0) FROM rawat_jl_pr WHERE no_rawat=b.no_rawat AND stts_bayar != 'Suspen' AND (kd_jenis_prw LIKE 'SDD%' OR kd_jenis_prw LIKE 'SL%' OR kd_jenis_prw LIKE 'STD%' OR kd_jenis_prw LIKE 'STDU%' OR kd_jenis_prw LIKE 'STP%' OR kd_jenis_prw LIKE 'SB%')) +
+                (SELECT IFNULL(SUM(biaya_rawat),0) FROM rawat_jl_dr WHERE no_rawat=b.no_rawat AND stts_bayar != 'Suspen' AND (kd_jenis_prw LIKE 'SDD%' OR kd_jenis_prw LIKE 'SL%' OR kd_jenis_prw LIKE 'STD%' OR kd_jenis_prw LIKE 'STDU%' OR kd_jenis_prw LIKE 'STP%' OR kd_jenis_prw LIKE 'SB%')) +
+                (SELECT IFNULL(SUM(biaya_rawat),0) FROM rawat_jl_drpr WHERE no_rawat=b.no_rawat AND stts_bayar != 'Suspen' AND (kd_jenis_prw LIKE 'SDD%' OR kd_jenis_prw LIKE 'SL%' OR kd_jenis_prw LIKE 'STD%' OR kd_jenis_prw LIKE 'STDU%' OR kd_jenis_prw LIKE 'STP%' OR kd_jenis_prw LIKE 'SB%'))
+            ) AS csu,
+            (
+                (SELECT IFNULL(SUM(besar_biaya),0) FROM tambahan_biaya WHERE no_rawat=b.no_rawat AND LOWER(nama_biaya) LIKE '%laundry%') +
+                (SELECT IFNULL(SUM(biaya_rawat),0) FROM rawat_jl_pr WHERE no_rawat=b.no_rawat AND stts_bayar != 'Suspen' AND kd_jenis_prw LIKE 'ULA%') +
+                (SELECT IFNULL(SUM(biaya_rawat),0) FROM rawat_jl_dr WHERE no_rawat=b.no_rawat AND stts_bayar != 'Suspen' AND kd_jenis_prw LIKE 'ULA%') +
+                (SELECT IFNULL(SUM(biaya_rawat),0) FROM rawat_jl_drpr WHERE no_rawat=b.no_rawat AND stts_bayar != 'Suspen' AND kd_jenis_prw LIKE 'ULA%')
+            ) AS laundry,
+            (SELECT IFNULL(SUM(biaya),0) FROM periksa_radiologi WHERE no_rawat=b.no_rawat AND status='Ralan') AS radiologi,
+            (
+                (SELECT IFNULL(SUM(total),0) FROM detail_pemberian_obat WHERE no_rawat=b.no_rawat AND status='Ralan') +
+                (SELECT IFNULL(SUM(total),0) FROM resep_pulang WHERE no_rawat=b.no_rawat) +
+                (SELECT IFNULL(SUM(biaya_rawat),0) FROM rawat_jl_pr WHERE no_rawat=b.no_rawat AND stts_bayar != 'Suspen' AND kd_jenis_prw LIKE 'FART%') +
+                (SELECT IFNULL(SUM(biaya_rawat),0) FROM rawat_jl_dr WHERE no_rawat=b.no_rawat AND stts_bayar != 'Suspen' AND kd_jenis_prw LIKE 'FART%') +
+                (SELECT IFNULL(SUM(biaya_rawat),0) FROM rawat_jl_drpr WHERE no_rawat=b.no_rawat AND stts_bayar != 'Suspen' AND kd_jenis_prw LIKE 'FART%')
+            ) AS apotek,
+            (SELECT IFNULL(SUM(pl.biaya),0) FROM periksa_lab pl WHERE pl.no_rawat=b.no_rawat AND pl.status='Ralan' AND pl.kd_jenis_prw LIKE 'LABK%') AS lab_klinik,
+            (SELECT IFNULL(SUM(pl.biaya),0) FROM periksa_lab pl WHERE pl.no_rawat=b.no_rawat AND pl.status='Ralan' AND pl.kd_jenis_prw LIKE 'LABG%') AS lab_gigi
+        FROM mlite_billing b
+        LEFT JOIN reg_periksa rp ON rp.no_rawat = b.no_rawat
+        LEFT JOIN pasien pas ON pas.no_rkm_medis = rp.no_rkm_medis
+        LEFT JOIN poliklinik pol ON pol.kd_poli = rp.kd_poli
+        LEFT JOIN dokter dok ON dok.kd_dokter = rp.kd_dokter
+        WHERE b.kd_billing LIKE 'RJ%'
+        AND CONCAT(b.tgl_billing,' ',b.jam_billing) BETWEEN ? AND ?
+        $where_penjamin
+        GROUP BY b.no_rawat, b.kd_billing, rp.no_rkm_medis, pas.nm_pasien, pol.nm_poli, dok.nm_dokter, b.keterangan
+        ORDER BY tgl_tagihan ASC";
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([$awal, $akhir]);
+        $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+        $tot_tagihan = 0;
+        $tot_csu = 0;
+        $tot_laundry = 0;
+        $tot_rad = 0;
+        $tot_apt = 0;
+        $tot_lab_klinik = 0;
+        $tot_lab_gigi = 0;
+        $tot_bersih = 0;
+
+        foreach ($rows as &$row) {
+            $bersih = floatval($row['tagihan']) - floatval($row['csu']) - floatval($row['laundry']) - floatval($row['radiologi']) - floatval($row['apotek']) - floatval($row['lab_klinik']) - floatval($row['lab_gigi']);
+            $row['nilai_bersih'] = $bersih;
+
+            $tot_tagihan += floatval($row['tagihan']);
+            $tot_csu += floatval($row['csu']);
+            $tot_laundry += floatval($row['laundry']);
+            $tot_rad += floatval($row['radiologi']);
+            $tot_apt += floatval($row['apotek']);
+            $tot_lab_klinik += floatval($row['lab_klinik']);
+            $tot_lab_gigi += floatval($row['lab_gigi']);
+            $tot_bersih += $bersih;
+        }
+        unset($row);
+
+        echo $this->draw('cetak_report.html', [
+            'awal' => htmlspecialchars_array($awal),
+            'akhir' => htmlspecialchars_array($akhir),
+            'penjamin' => htmlspecialchars_array($penjamin),
+            'rows' => $rows,
+            'tot_tagihan' => $tot_tagihan,
+            'tot_csu' => $tot_csu,
+            'tot_laundry' => $tot_laundry,
+            'tot_rad' => $tot_rad,
+            'tot_apt' => $tot_apt,
+            'tot_lab_klinik' => $tot_lab_klinik,
+            'tot_lab_gigi' => $tot_lab_gigi,
+            'tot_bersih' => $tot_bersih
+        ]);
+        exit();
     }
 
     public function anyReportExport()
