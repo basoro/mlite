@@ -1217,6 +1217,17 @@ class Admin extends AdminModule
         $this->tpl->set('no_rawat', revertNoRawat($no_rawat));
         $this->tpl->set('settings', $this->tpl->noParse_array(htmlspecialchars_array($this->settings('settings'))));
         $this->tpl->set('surat', $this->db('mlite_surat_rujukan')->where('no_rawat', revertNoRawat($no_rawat))->oneArray());
+        $esignature = [];
+        try {
+            $esignature = $this->db('mlite_esignatures')
+              ->where('ref_type', 'surat.rujukan')
+              ->where('ref_id', $no_rawat)
+              ->desc('id')
+              ->oneArray();
+        } catch (\Throwable $e) {
+            $esignature = [];
+        }
+        $this->tpl->set('esignature', htmlspecialchars_array($esignature));
         echo $this->tpl->draw(MODULES.'/oral_diagnostic/view/admin/surat.rujukan.html', true);
         exit();
     }
@@ -1240,6 +1251,17 @@ class Admin extends AdminModule
         $this->tpl->set('no_rawat', revertNoRawat($no_rawat));
         $this->tpl->set('settings', $this->tpl->noParse_array(htmlspecialchars_array($this->settings('settings'))));
         $this->tpl->set('surat', $this->db('mlite_surat_sehat')->where('no_rawat', revertNoRawat($no_rawat))->oneArray());
+        $esignature = [];
+        try {
+            $esignature = $this->db('mlite_esignatures')
+              ->where('ref_type', 'surat.sehat')
+              ->where('ref_id', $no_rawat)
+              ->desc('id')
+              ->oneArray();
+        } catch (\Throwable $e) {
+            $esignature = [];
+        }
+        $this->tpl->set('esignature', htmlspecialchars_array($esignature));
         echo $this->tpl->draw(MODULES.'/oral_diagnostic/view/admin/surat.sehat.html', true);
         exit();
     }
@@ -1263,6 +1285,17 @@ class Admin extends AdminModule
         $this->tpl->set('no_rawat', revertNoRawat($no_rawat));
         $this->tpl->set('settings', $this->tpl->noParse_array(htmlspecialchars_array($this->settings('settings'))));
         $this->tpl->set('surat', $this->db('mlite_surat_sakit')->where('no_rawat', revertNoRawat($no_rawat))->oneArray());
+        $esignature = [];
+        try {
+            $esignature = $this->db('mlite_esignatures')
+              ->where('ref_type', 'surat.sakit')
+              ->where('ref_id', $no_rawat)
+              ->desc('id')
+              ->oneArray();
+        } catch (\Throwable $e) {
+            $esignature = [];
+        }
+        $this->tpl->set('esignature', htmlspecialchars_array($esignature));
         echo $this->tpl->draw(MODULES.'/oral_diagnostic/view/admin/surat.sakit.html', true);
         exit();
     }

@@ -166,15 +166,24 @@
         <td width="180"><br><br>
           {?=isset_or($settings.kota)?}, {?=date('Y-m-d')?}<br><br>
           <div id="qrcode_dokter" style="margin-top:10px;width:80px;"></div><br>
+          {if: !empty($esignature.signature_hash)}
+          <div style="font-size:11px;color:#374151;margin-bottom:4px;">TTE Terverifikasi</div>
+          {/if}
           {?=isset_or($nm_dokter)?}
         </td>
       </tr>
   </table>
 </div>
 <script>
+{if: !empty($esignature.signature_hash)}
+  	jQuery('#qrcode_dokter').qrcode({
+  		text	: "{?=url(['esignature', 'verify', $esignature.signature_hash])?}"
+  	});
+{else}
   	jQuery('#qrcode_dokter').qrcode({
   		text	: "Dokter: {?=isset_or($nm_dokter)?}, SIP: {?=isset_or($sip_dokter)?}"
   	});
+{/if}
 </script>
 <br><br>
 <button id="saveButton" onclick="Simpan()">&#9635; Simpan</button> <button id="printPageButton" onclick="Cetak()">&#128424; Cetak</button>
