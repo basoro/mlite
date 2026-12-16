@@ -68,14 +68,27 @@
         <td rowspan="7" style="vertical-align:top;">
           Instruksi: {?=isset_or($value.instruksi)?}<br><br>
           Evaluasi: {?=isset_or($value.evaluasi)?}<br><br>
+          {if: !empty($value.signature_hash)}
           <div class="qrcodePetugas{?=isset_or($value.nomor)?}" style="margin-top:10px;width:40px;margin-right: 120px;"></div>
+          <div style="font-size:10px;color:#15803d;margin-right:120px;">TTE Terverifikasi</div>
+          {else}
+          <div class="qrcodePetugas{?=isset_or($value.nomor)?}" style="margin-top:10px;width:40px;margin-right: 120px;"></div>
+          {/if}
           {?=isset_or($value.nama_petugas)?}
           <script>
+{if: !empty($value.signature_hash)}
+            jQuery('.qrcodePetugas{?=isset_or($value.nomor)?}').qrcode({
+              width: 64,
+              height: 64,
+                text	: "{?=url(['esignature', 'verify', $value.signature_hash])?}"
+            });
+          {else}
           	jQuery('.qrcodePetugas{?=isset_or($value.nomor)?}').qrcode({
               width: 64,
               height: 64,
           		text	: "Petugas: {?=isset_or($value.nama_petugas)?}"
           	});
+          {/if}
           </script>
         </td>
       </tr>
@@ -176,14 +189,27 @@
         <td rowspan="6" style="vertical-align:top;">
           Instruksi: {?=isset_or($data.instruksi)?}<br><br>
           Evaluasi: {?=isset_or($data.evaluasi)?}<br><br>
+          {if: !empty($data.signature_hash)}
           <div class="qrcodePetugas{?=isset_or($data.nomor)?}" style="margin-top:10px;width:40px;margin-right: 120px;"></div>
+          <div style="font-size:10px;color:#15803d;margin-right:120px;">TTE Terverifikasi</div>
+          {else}
+          <div class="qrcodePetugas{?=isset_or($data.nomor)?}" style="margin-top:10px;width:40px;margin-right: 120px;"></div>
+          {/if}
           {?=isset_or($data.nama_petugas)?}
           <script>
+{if: !empty($data.signature_hash)}
+            jQuery('.qrcodePetugas{?=isset_or($data.nomor)?}').qrcode({
+              width: 64,
+              height: 64,
+                text	: "{?=url(['esignature', 'verify', $data.signature_hash])?}"
+            });
+          {else}
           	jQuery('.qrcodePetugas{?=isset_or($data.nomor)?}').qrcode({
               width: 64,
               height: 64,
           		text	: "Petugas: {?=isset_or($data.nama_petugas)?}"
           	});
+          {/if}
           </script>
         </td>
       </tr>

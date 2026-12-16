@@ -328,7 +328,7 @@ class Admin extends AdminModule
                 $berkasDigitalError = isset($berkasDigitalError) ? $berkasDigitalError . ' | ' . $e->getMessage() : $e->getMessage();
             }
 
-            $resp = ['status' => 'success', 'hash' => $hash];
+            $resp = ['status' => 'success', 'hash' => $hash, 'verify_url' => url(['esignature', 'verify', $hash])];
             if (isset($auto_gen_ok) && $auto_gen_ok) $resp['berkas_digital'] = 'auto_saved';
             if (!empty($berkasDigitalError)) $resp['berkas_digital_warning'] = $berkasDigitalError;
             echo json_encode($resp);

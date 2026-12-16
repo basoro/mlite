@@ -829,6 +829,17 @@ class Admin extends AdminModule
         $row['nomor'] = $i++;
         $row['nama_petugas'] = $this->core->getPegawaiInfo('nama',$row['nip']);
         $row['departemen_petugas'] = $this->core->getDepartemenInfo($this->core->getPegawaiInfo('departemen',$row['nip']));
+        $row['sign_ref_id'] = \Systems\Lib\SoapRevision::buildTteRefId($row['no_rawat'], $row['tgl_perawatan'], $row['jam_rawat']);
+        $row['is_signed'] = false;
+        try {
+          $sig = $this->db('mlite_esignatures')->where('ref_type', 'soap_ralan')->where('ref_id', $row['sign_ref_id'])->desc('id')->oneArray();
+          if ($sig) {
+            $row['is_signed'] = true;
+            $row['signature_hash'] = $sig['signature_hash'];
+          }
+        } catch (\Throwable $e) {
+          // Modul esignature belum terpasang.
+        }
         $result[] = $row;
       }
 
@@ -840,6 +851,17 @@ class Admin extends AdminModule
         $row['nomor'] = $i++;
         $row['nama_petugas'] = $this->core->getPegawaiInfo('nama',$row['nip']);
         $row['departemen_petugas'] = $this->core->getDepartemenInfo($this->core->getPegawaiInfo('departemen',$row['nip']));
+        $row['sign_ref_id'] = \Systems\Lib\SoapRevision::buildTteRefId($row['no_rawat'], $row['tgl_perawatan'], $row['jam_rawat']);
+        $row['is_signed'] = false;
+        try {
+          $sig = $this->db('mlite_esignatures')->where('ref_type', 'soap_ranap')->where('ref_id', $row['sign_ref_id'])->desc('id')->oneArray();
+          if ($sig) {
+            $row['is_signed'] = true;
+            $row['signature_hash'] = $sig['signature_hash'];
+          }
+        } catch (\Throwable $e) {
+          // Modul esignature belum terpasang.
+        }
         $result_ranap[] = $row;
       }
 

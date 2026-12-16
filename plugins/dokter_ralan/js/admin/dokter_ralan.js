@@ -1901,7 +1901,7 @@ $(document).on('click', '.btn-tte', function(e) {
                 $('.' + qrClass).qrcode({
                   width: 76,
                   height: 76,
-                  text: res.hash
+                  text: verifyUrl
                 });
               } else {
                 $('<div>').addClass('hidden').text('');
