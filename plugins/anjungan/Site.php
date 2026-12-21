@@ -298,7 +298,7 @@ class Site extends SiteModule
           'powered' => 'Powered by <a href="https://mlite.id/">mLITE</a>',
           'username' => $username,
           'tanggal' => $tanggal,
-          'running_text' => $this->settings->get('anjungan.text_anjungan') ?: 'Selamat Datang di Anjungan Pasien Mandiri ' . ($this->settings->get('settings.nama_instansi') ?: 'RSGM') . '. Silakan pilih menu layanan yang Anda butuhkan.',
+          'running_text' => $this->settings->get('anjungan.text_anjungan') ?: 'Selamat Datang di Anjungan Pasien Mandiri ' . ($this->settings->get('settings.nama_instansi') ?: 'Rumah Sakit') . '. Silakan pilih menu layanan yang Anda butuhkan.',
           'display_card2' => $this->settings->get('anjungan.display_card2') ?: 'loket2',
           'nama_loket_1' => $this->settings->get('anjungan.nama_loket_1') ?: 'Loket Pendaftaran 1',
           'nama_loket_2' => $this->settings->get('anjungan.nama_loket_2') ?: 'Loket Pendaftaran 2',
@@ -623,18 +623,11 @@ class Site extends SiteModule
         // Fallback 1: Jika tabel jadwal kosong hari ini, ambil dari registrasi aktif hari ini
         if (empty($rows)) {
             $filter_reg_poli = !empty($poliklinik_setting) ? " AND reg_periksa.kd_poli IN ('$poliklinik')" : "";
-            $query2 = $this->db()->pdo()->prepare("SELECT DISTINCT reg_periksa.kd_dokter, reg_periksa.kd_poli, poliklinik.nm_poli, dokter.nm_dokter, '08:00:00' as jam_mulai, '14:00:00' as jam_selesai FROM reg_periksa JOIN poliklinik ON poliklinik.kd_poli = reg_periksa.kd_poli JOIN dokter ON dokter.kd_dokter = reg_periksa.kd_dokter WHERE reg_periksa.tgl_registrasi = '$date' $filter_reg_poli");
+            $query2 = $this->db()->pdo()->prepare("SELECT DISTINCT reg_periksa.kd_dokter, reg_periksa.kd_poli, poliklinik.nm_poli, dokter.nm_dokter, (SELECT j.jam_mulai FROM jadwal j WHERE j.kd_dokter = reg_periksa.kd_dokter AND j.kd_poli = reg_periksa.kd_poli ORDER BY CASE WHEN j.hari_kerja = '$hari' THEN 0 ELSE 1 END, j.jam_mulai ASC LIMIT 1) as jam_mulai, (SELECT j.jam_selesai FROM jadwal j WHERE j.kd_dokter = reg_periksa.kd_dokter AND j.kd_poli = reg_periksa.kd_poli ORDER BY CASE WHEN j.hari_kerja = '$hari' THEN 0 ELSE 1 END, j.jam_mulai ASC LIMIT 1) as jam_selesai FROM reg_periksa JOIN poliklinik ON poliklinik.kd_poli = reg_periksa.kd_poli JOIN dokter ON dokter.kd_dokter = reg_periksa.kd_dokter WHERE reg_periksa.tgl_registrasi = '$date' $filter_reg_poli");
             $query2->execute();
             $rows = $query2->fetchAll(\PDO::FETCH_ASSOC);
         }
 
-        // Fallback 2: Jika belum ada pasien terdaftar hari ini, tampilkan poliklinik aktif agar TV tidak blank
-        if (empty($rows)) {
-            $filter_active = !empty($poliklinik_setting) ? " WHERE poliklinik.kd_poli IN ('$poliklinik')" : " WHERE poliklinik.status = '1'";
-            $query3 = $this->db()->pdo()->prepare("SELECT '-' as kd_dokter, poliklinik.kd_poli, poliklinik.nm_poli, 'Dokter Jaga' as nm_dokter, '08:00:00' as jam_mulai, '14:00:00' as jam_selesai FROM poliklinik $filter_active LIMIT 6");
-            $query3->execute();
-            $rows = $query3->fetchAll(\PDO::FETCH_ASSOC);
-        }
 
         $result = [];
         if (count($rows)) {
@@ -684,10 +677,13 @@ class Site extends SiteModule
                     ->where('kd_dokter', $row['kd_dokter'])
                     ->nextRightNumber('no_reg', 3);
 
-                $row['diff'] = (strtotime($row['jam_selesai'])-strtotime($row['jam_mulai']))/60;
+                $row['jam_mulai'] = !empty($row['jam_mulai']) ? $row['jam_mulai'] : '';
+                $row['jam_selesai'] = !empty($row['jam_selesai']) ? $row['jam_selesai'] : '';
+                $row['diff'] = ($row['jam_mulai'] !== '' && $row['jam_selesai'] !== '') ? (strtotime($row['jam_selesai'])-strtotime($row['jam_mulai']))/60 : 0;
                 $row['interval'] = 0;
                 if($row['diff'] == 0) {
-                  $row['interval'] = round($row['diff']/$row['get_no_reg']['max']);
+                  $maxReg = !empty($row['get_no_reg']['max']) ? (int) $row['get_no_reg']['max'] : 0;
+                  $row['interval'] = $maxReg > 0 ? round($row['diff'] / $maxReg) : 0;
                 }
                 if($row['interval'] > 10){
                   $interval = 10;
@@ -985,17 +981,11 @@ class Site extends SiteModule
 
         // Fallback 1: Jika tabel jadwal kosong hari ini, ambil dari registrasi aktif hari ini
         if (empty($rows)) {
-            $query2 = $this->db()->pdo()->prepare("SELECT DISTINCT reg_periksa.kd_dokter, reg_periksa.kd_poli, poliklinik.nm_poli, dokter.nm_dokter, '08:00:00' as jam_mulai, '16:00:00' as jam_selesai FROM reg_periksa JOIN poliklinik ON poliklinik.kd_poli = reg_periksa.kd_poli JOIN dokter ON dokter.kd_dokter = reg_periksa.kd_dokter WHERE reg_periksa.tgl_registrasi = '$date' AND reg_periksa.kd_poli = '$poliklinik'");
+            $query2 = $this->db()->pdo()->prepare("SELECT DISTINCT reg_periksa.kd_dokter, reg_periksa.kd_poli, poliklinik.nm_poli, dokter.nm_dokter, (SELECT j.jam_mulai FROM jadwal j WHERE j.kd_dokter = reg_periksa.kd_dokter AND j.kd_poli = reg_periksa.kd_poli ORDER BY CASE WHEN j.hari_kerja = '$hari' THEN 0 ELSE 1 END, j.jam_mulai ASC LIMIT 1) as jam_mulai, (SELECT j.jam_selesai FROM jadwal j WHERE j.kd_dokter = reg_periksa.kd_dokter AND j.kd_poli = reg_periksa.kd_poli ORDER BY CASE WHEN j.hari_kerja = '$hari' THEN 0 ELSE 1 END, j.jam_mulai ASC LIMIT 1) as jam_selesai FROM reg_periksa JOIN poliklinik ON poliklinik.kd_poli = reg_periksa.kd_poli JOIN dokter ON dokter.kd_dokter = reg_periksa.kd_dokter WHERE reg_periksa.tgl_registrasi = '$date' AND reg_periksa.kd_poli = '$poliklinik'");
             $query2->execute();
             $rows = $query2->fetchAll(\PDO::FETCH_ASSOC);
         }
 
-        // Fallback 2: Jika belum ada pasien terdaftar hari ini, tampilkan poliklinik aktif agar TV tidak blank
-        if (empty($rows)) {
-            $query3 = $this->db()->pdo()->prepare("SELECT '-' as kd_dokter, poliklinik.kd_poli, poliklinik.nm_poli, 'Dokter Poliklinik' as nm_dokter, '08:00:00' as jam_mulai, '16:00:00' as jam_selesai FROM poliklinik WHERE poliklinik.kd_poli = '$poliklinik'");
-            $query3->execute();
-            $rows = $query3->fetchAll(\PDO::FETCH_ASSOC);
-        }
 
         $result = [];
         if (count($rows)) {
@@ -1046,10 +1036,13 @@ class Site extends SiteModule
                   ->where('kd_dokter', $row['kd_dokter'])
                   ->nextRightNumber('no_reg', 3);
 
-                $row['diff'] = (strtotime($row['jam_selesai'])-strtotime($row['jam_mulai']))/60;
+                $row['jam_mulai'] = !empty($row['jam_mulai']) ? $row['jam_mulai'] : '';
+                $row['jam_selesai'] = !empty($row['jam_selesai']) ? $row['jam_selesai'] : '';
+                $row['diff'] = ($row['jam_mulai'] !== '' && $row['jam_selesai'] !== '') ? (strtotime($row['jam_selesai'])-strtotime($row['jam_mulai']))/60 : 0;
                 $row['interval'] = 0;
                 if($row['diff'] == 0) {
-                  $row['interval'] = round($row['diff']/$row['get_no_reg']['max']);
+                  $maxReg = !empty($row['get_no_reg']['max']) ? (int) $row['get_no_reg']['max'] : 0;
+                  $row['interval'] = $maxReg > 0 ? round($row['diff'] / $maxReg) : 0;
                 }
                 if($row['interval'] > 10){
                   $interval = 10;
@@ -1135,18 +1128,11 @@ class Site extends SiteModule
         if (empty($rows)) {
             $filterDokter = (isset($slug[4]) && $slug[4] != '') ? " AND reg_periksa.kd_dokter = '" . addslashes($slug[4]) . "'" : "";
             $filterPoli = ($slug[3] != 'all') ? " AND reg_periksa.kd_poli = '" . addslashes($poliklinik) . "'" : "";
-            $query2 = $this->db()->pdo()->prepare("SELECT DISTINCT reg_periksa.kd_dokter, reg_periksa.kd_poli, poliklinik.nm_poli, dokter.nm_dokter, '08:00:00' as jam_mulai, '16:00:00' as jam_selesai FROM reg_periksa JOIN poliklinik ON poliklinik.kd_poli = reg_periksa.kd_poli JOIN dokter ON dokter.kd_dokter = reg_periksa.kd_dokter WHERE reg_periksa.tgl_registrasi = '$date' $filterPoli $filterDokter");
+            $query2 = $this->db()->pdo()->prepare("SELECT DISTINCT reg_periksa.kd_dokter, reg_periksa.kd_poli, poliklinik.nm_poli, dokter.nm_dokter, (SELECT j.jam_mulai FROM jadwal j WHERE j.kd_dokter = reg_periksa.kd_dokter AND j.kd_poli = reg_periksa.kd_poli ORDER BY CASE WHEN j.hari_kerja = '$hari' THEN 0 ELSE 1 END, j.jam_mulai ASC LIMIT 1) as jam_mulai, (SELECT j.jam_selesai FROM jadwal j WHERE j.kd_dokter = reg_periksa.kd_dokter AND j.kd_poli = reg_periksa.kd_poli ORDER BY CASE WHEN j.hari_kerja = '$hari' THEN 0 ELSE 1 END, j.jam_mulai ASC LIMIT 1) as jam_selesai FROM reg_periksa JOIN poliklinik ON poliklinik.kd_poli = reg_periksa.kd_poli JOIN dokter ON dokter.kd_dokter = reg_periksa.kd_dokter WHERE reg_periksa.tgl_registrasi = '$date' $filterPoli $filterDokter");
             $query2->execute();
             $rows = $query2->fetchAll(\PDO::FETCH_ASSOC);
         }
 
-        // Fallback 2: Jika belum ada pasien terdaftar hari ini, tampilkan poliklinik aktif agar TV tidak blank
-        if (empty($rows)) {
-            $filterActive = ($slug[3] != 'all') ? " WHERE poliklinik.kd_poli = '" . addslashes($poliklinik) . "'" : " WHERE poliklinik.status = '1'";
-            $query3 = $this->db()->pdo()->prepare("SELECT '-' as kd_dokter, poliklinik.kd_poli, poliklinik.nm_poli, 'Dokter Poliklinik' as nm_dokter, '08:00:00' as jam_mulai, '16:00:00' as jam_selesai FROM poliklinik $filterActive");
-            $query3->execute();
-            $rows = $query3->fetchAll(\PDO::FETCH_ASSOC);
-        }
 
         $result = [];
         if (count($rows)) {
@@ -1195,10 +1181,13 @@ class Site extends SiteModule
                   ->where('kd_poli', $row['kd_poli'])
                   ->where('kd_dokter', $row['kd_dokter'])
                   ->nextRightNumber('no_reg', 3);
-                $row['diff'] = (strtotime($row['jam_selesai'])-strtotime($row['jam_mulai']))/60;
+                $row['jam_mulai'] = !empty($row['jam_mulai']) ? $row['jam_mulai'] : '';
+                $row['jam_selesai'] = !empty($row['jam_selesai']) ? $row['jam_selesai'] : '';
+                $row['diff'] = ($row['jam_mulai'] !== '' && $row['jam_selesai'] !== '') ? (strtotime($row['jam_selesai'])-strtotime($row['jam_mulai']))/60 : 0;
                 $row['interval'] = 0;
                 if($row['diff'] == 0) {
-                  $row['interval'] = round($row['diff']/$row['get_no_reg']['max']);
+                  $maxReg = !empty($row['get_no_reg']['max']) ? (int) $row['get_no_reg']['max'] : 0;
+                  $row['interval'] = $maxReg > 0 ? round($row['diff'] / $maxReg) : 0;
                 }
                 if($row['interval'] > 10){
                   $interval = 10;
@@ -1284,18 +1273,11 @@ class Site extends SiteModule
         if (empty($rows)) {
             $filterDokter = (isset($slug[4]) && $slug[4] != '') ? " AND reg_periksa.kd_dokter = '" . addslashes($slug[4]) . "'" : "";
             $filterPoli = ($slug[3] != 'all') ? " AND reg_periksa.kd_poli = '" . addslashes($poliklinik) . "'" : "";
-            $query2 = $this->db()->pdo()->prepare("SELECT DISTINCT reg_periksa.kd_dokter, reg_periksa.kd_poli, poliklinik.nm_poli, dokter.nm_dokter, '08:00:00' as jam_mulai, '16:00:00' as jam_selesai FROM reg_periksa JOIN poliklinik ON poliklinik.kd_poli = reg_periksa.kd_poli JOIN dokter ON dokter.kd_dokter = reg_periksa.kd_dokter WHERE reg_periksa.tgl_registrasi = '$date' $filterPoli $filterDokter");
+            $query2 = $this->db()->pdo()->prepare("SELECT DISTINCT reg_periksa.kd_dokter, reg_periksa.kd_poli, poliklinik.nm_poli, dokter.nm_dokter, (SELECT j.jam_mulai FROM jadwal j WHERE j.kd_dokter = reg_periksa.kd_dokter AND j.kd_poli = reg_periksa.kd_poli ORDER BY CASE WHEN j.hari_kerja = '$hari' THEN 0 ELSE 1 END, j.jam_mulai ASC LIMIT 1) as jam_mulai, (SELECT j.jam_selesai FROM jadwal j WHERE j.kd_dokter = reg_periksa.kd_dokter AND j.kd_poli = reg_periksa.kd_poli ORDER BY CASE WHEN j.hari_kerja = '$hari' THEN 0 ELSE 1 END, j.jam_mulai ASC LIMIT 1) as jam_selesai FROM reg_periksa JOIN poliklinik ON poliklinik.kd_poli = reg_periksa.kd_poli JOIN dokter ON dokter.kd_dokter = reg_periksa.kd_dokter WHERE reg_periksa.tgl_registrasi = '$date' $filterPoli $filterDokter");
             $query2->execute();
             $rows = $query2->fetchAll(\PDO::FETCH_ASSOC);
         }
 
-        // Fallback 2: Jika belum ada pasien terdaftar hari ini, tampilkan poliklinik aktif agar TV tidak blank
-        if (empty($rows)) {
-            $filterActive = ($slug[3] != 'all') ? " WHERE poliklinik.kd_poli = '" . addslashes($poliklinik) . "'" : " WHERE poliklinik.status = '1'";
-            $query3 = $this->db()->pdo()->prepare("SELECT '-' as kd_dokter, poliklinik.kd_poli, poliklinik.nm_poli, 'Dokter Poliklinik' as nm_dokter, '08:00:00' as jam_mulai, '16:00:00' as jam_selesai FROM poliklinik $filterActive");
-            $query3->execute();
-            $rows = $query3->fetchAll(\PDO::FETCH_ASSOC);
-        }
 
         $result = [];
         if (count($rows)) {
@@ -1344,10 +1326,13 @@ class Site extends SiteModule
                   ->where('kd_poli', $row['kd_poli'])
                   ->where('kd_dokter', $row['kd_dokter'])
                   ->nextRightNumber('no_reg', 3);
-                $row['diff'] = (strtotime($row['jam_selesai'])-strtotime($row['jam_mulai']))/60;
+                $row['jam_mulai'] = !empty($row['jam_mulai']) ? $row['jam_mulai'] : '';
+                $row['jam_selesai'] = !empty($row['jam_selesai']) ? $row['jam_selesai'] : '';
+                $row['diff'] = ($row['jam_mulai'] !== '' && $row['jam_selesai'] !== '') ? (strtotime($row['jam_selesai'])-strtotime($row['jam_mulai']))/60 : 0;
                 $row['interval'] = 0;
                 if($row['diff'] == 0) {
-                  $row['interval'] = round($row['diff']/$row['get_no_reg']['max']);
+                  $maxReg = !empty($row['get_no_reg']['max']) ? (int) $row['get_no_reg']['max'] : 0;
+                  $row['interval'] = $maxReg > 0 ? round($row['diff'] / $maxReg) : 0;
                 }
                 if($row['interval'] > 10){
                   $interval = 10;
@@ -1441,18 +1426,11 @@ class Site extends SiteModule
         if (empty($rows)) {
             $filterDokter = (isset($slug[4]) && $slug[4] != '') ? " AND reg_periksa.kd_dokter = '" . addslashes($slug[4]) . "'" : "";
             $filterPoli = ($slug[3] != 'all') ? " AND reg_periksa.kd_poli = '" . addslashes($poliklinik) . "'" : "";
-            $query2 = $this->db()->pdo()->prepare("SELECT DISTINCT reg_periksa.kd_dokter, reg_periksa.kd_poli, poliklinik.nm_poli, dokter.nm_dokter, '08:00:00' as jam_mulai, '16:00:00' as jam_selesai FROM reg_periksa JOIN poliklinik ON poliklinik.kd_poli = reg_periksa.kd_poli JOIN dokter ON dokter.kd_dokter = reg_periksa.kd_dokter WHERE reg_periksa.tgl_registrasi = '$date' $filterPoli $filterDokter");
+            $query2 = $this->db()->pdo()->prepare("SELECT DISTINCT reg_periksa.kd_dokter, reg_periksa.kd_poli, poliklinik.nm_poli, dokter.nm_dokter, (SELECT j.jam_mulai FROM jadwal j WHERE j.kd_dokter = reg_periksa.kd_dokter AND j.kd_poli = reg_periksa.kd_poli ORDER BY CASE WHEN j.hari_kerja = '$hari' THEN 0 ELSE 1 END, j.jam_mulai ASC LIMIT 1) as jam_mulai, (SELECT j.jam_selesai FROM jadwal j WHERE j.kd_dokter = reg_periksa.kd_dokter AND j.kd_poli = reg_periksa.kd_poli ORDER BY CASE WHEN j.hari_kerja = '$hari' THEN 0 ELSE 1 END, j.jam_mulai ASC LIMIT 1) as jam_selesai FROM reg_periksa JOIN poliklinik ON poliklinik.kd_poli = reg_periksa.kd_poli JOIN dokter ON dokter.kd_dokter = reg_periksa.kd_dokter WHERE reg_periksa.tgl_registrasi = '$date' $filterPoli $filterDokter");
             $query2->execute();
             $rows = $query2->fetchAll(\PDO::FETCH_ASSOC);
         }
 
-        // Fallback 2: Jika belum ada pasien terdaftar hari ini, tampilkan poliklinik aktif agar TV tidak blank
-        if (empty($rows)) {
-            $filterActive = ($slug[3] != 'all') ? " WHERE poliklinik.kd_poli = '" . addslashes($poliklinik) . "'" : " WHERE poliklinik.status = '1'";
-            $query3 = $this->db()->pdo()->prepare("SELECT '-' as kd_dokter, poliklinik.kd_poli, poliklinik.nm_poli, 'Dokter Poliklinik' as nm_dokter, '08:00:00' as jam_mulai, '16:00:00' as jam_selesai FROM poliklinik $filterActive");
-            $query3->execute();
-            $rows = $query3->fetchAll(\PDO::FETCH_ASSOC);
-        }
 
         $result = [];
         if (count($rows)) {
@@ -1501,10 +1479,13 @@ class Site extends SiteModule
                   ->where('kd_poli', $row['kd_poli'])
                   ->where('kd_dokter', $row['kd_dokter'])
                   ->nextRightNumber('no_reg', 3);
-                $row['diff'] = (strtotime($row['jam_selesai'])-strtotime($row['jam_mulai']))/60;
+                $row['jam_mulai'] = !empty($row['jam_mulai']) ? $row['jam_mulai'] : '';
+                $row['jam_selesai'] = !empty($row['jam_selesai']) ? $row['jam_selesai'] : '';
+                $row['diff'] = ($row['jam_mulai'] !== '' && $row['jam_selesai'] !== '') ? (strtotime($row['jam_selesai'])-strtotime($row['jam_mulai']))/60 : 0;
                 $row['interval'] = 0;
                 if($row['diff'] == 0) {
-                  $row['interval'] = round($row['diff']/$row['get_no_reg']['max']);
+                  $maxReg = !empty($row['get_no_reg']['max']) ? (int) $row['get_no_reg']['max'] : 0;
+                  $row['interval'] = $maxReg > 0 ? round($row['diff'] / $maxReg) : 0;
                 }
                 if($row['interval'] > 10){
                   $interval = 10;
@@ -3106,6 +3087,20 @@ class Site extends SiteModule
                   return $cnt1 + $cnt2 + $cnt3;
               };
 
+              $getJamJadwal = function($kd_dok) use ($kd_poli, $hari) {
+                  $rowJam = [];
+                  try {
+                      $stmtJam = $this->db()->pdo()->prepare("SELECT jam_mulai, jam_selesai FROM jadwal WHERE kd_dokter = ? AND kd_poli = ? ORDER BY CASE WHEN hari_kerja = ? THEN 0 ELSE 1 END, jam_mulai ASC LIMIT 1");
+                      $stmtJam->execute([$kd_dok, $kd_poli, $hari]);
+                      $rowJam = $stmtJam->fetch(\PDO::FETCH_ASSOC) ?: [];
+                  } catch (\Throwable $e) {
+                      $rowJam = [];
+                  }
+                  $jm = !empty($rowJam['jam_mulai']) ? substr($rowJam['jam_mulai'], 0, 5) : '';
+                  $js = !empty($rowJam['jam_selesai']) ? substr($rowJam['jam_selesai'], 0, 5) : '';
+                  return [$jm, $js, ($jm !== '' && $js !== '') ? $jm . ' - ' . $js : '-'];
+              };
+
               // 1. Coba ambil dari tabel jadwal jika ada
               $queryJadwal = $this->db('jadwal')
                 ->select(['kd_dokter' => 'jadwal.kd_dokter'])
@@ -3136,15 +3131,15 @@ class Site extends SiteModule
                           }
                       }
 
-                      $jam_mulai = !empty($j['jam_mulai']) ? substr($j['jam_mulai'], 0, 5) : '08:00';
-                      $jam_selesai = !empty($j['jam_selesai']) ? substr($j['jam_selesai'], 0, 5) : '14:00';
+                      $jam_mulai = !empty($j['jam_mulai']) ? substr($j['jam_mulai'], 0, 5) : '';
+                      $jam_selesai = !empty($j['jam_selesai']) ? substr($j['jam_selesai'], 0, 5) : '';
 
                       $dokters[] = [
                           'kd_dokter' => $j['kd_dokter'],
                           'nm_dokter' => $j['nm_dokter'],
                           'jam_mulai' => $jam_mulai,
                           'jam_selesai' => $jam_selesai,
-                          'jam_praktek' => $jam_mulai . ' - ' . $jam_selesai,
+                          'jam_praktek' => ($jam_mulai !== '' && $jam_selesai !== '') ? $jam_mulai . ' - ' . $jam_selesai : '-',
                           'kuota' => $kuota,
                           'terdaftar' => $terdaftar,
                           'sisa_kuota' => $sisa_kuota,
@@ -3166,12 +3161,13 @@ class Site extends SiteModule
 
                   foreach ($rawDokters as $d) {
                       $terdaftar = $hitungTerdaftar($d['kd_dokter'], $kd_poli, $tanggal);
+                      list($jm, $js, $jp) = $getJamJadwal($d['kd_dokter']);
                       $dokters[] = [
                           'kd_dokter' => $d['kd_dokter'],
                           'nm_dokter' => $d['nm_dokter'],
-                          'jam_mulai' => '08:00',
-                          'jam_selesai' => '14:00',
-                          'jam_praktek' => '08:00 - 14:00',
+                          'jam_mulai' => $jm,
+                          'jam_selesai' => $js,
+                          'jam_praktek' => $jp,
                           'kuota' => 0,
                           'terdaftar' => $terdaftar,
                           'sisa_kuota' => null,
@@ -3194,12 +3190,13 @@ class Site extends SiteModule
 
                   foreach ($rawDokters as $d) {
                       $terdaftar = $hitungTerdaftar($d['kd_dokter'], $kd_poli, $tanggal);
+                      list($jm, $js, $jp) = $getJamJadwal($d['kd_dokter']);
                       $dokters[] = [
                           'kd_dokter' => $d['kd_dokter'],
                           'nm_dokter' => $d['nm_dokter'],
-                          'jam_mulai' => '08:00',
-                          'jam_selesai' => '14:00',
-                          'jam_praktek' => '08:00 - 14:00',
+                          'jam_mulai' => $jm,
+                          'jam_selesai' => $js,
+                          'jam_praktek' => $jp,
                           'kuota' => 0,
                           'terdaftar' => $terdaftar,
                           'sisa_kuota' => null,
@@ -3220,12 +3217,13 @@ class Site extends SiteModule
 
                   foreach ($rawDokters as $d) {
                       $terdaftar = $hitungTerdaftar($d['kd_dokter'], $kd_poli, $tanggal);
+                      list($jm, $js, $jp) = $getJamJadwal($d['kd_dokter']);
                       $dokters[] = [
                           'kd_dokter' => $d['kd_dokter'],
                           'nm_dokter' => $d['nm_dokter'],
-                          'jam_mulai' => '08:00',
-                          'jam_selesai' => '14:00',
-                          'jam_praktek' => '08:00 - 14:00',
+                          'jam_mulai' => $jm,
+                          'jam_selesai' => $js,
+                          'jam_praktek' => $jp,
                           'kuota' => 0,
                           'terdaftar' => $terdaftar,
                           'sisa_kuota' => null,
@@ -4131,64 +4129,35 @@ class Site extends SiteModule
 
     public function _resultDisplayBed()
     {
-        $master_rooms = [
-            '3.K.VIP'  => ['nm_bangsal' => 'Premolar', 'kelas' => 'VIP', 'kapasitas' => 1],
-            '3.K1'     => ['nm_bangsal' => 'Canines', 'kelas' => 'Kelas 1', 'kapasitas' => 1],
-            '3.K2'     => ['nm_bangsal' => 'Incisors', 'kelas' => 'Kelas 2', 'kapasitas' => 2],
-            '3.K3'     => ['nm_bangsal' => 'Molars', 'kelas' => 'Kelas 3', 'kapasitas' => 4],
-            '6.K.KRIS' => ['nm_bangsal' => 'KRIS', 'kelas' => 'Kelas 3', 'kapasitas' => 4],
-            '3.K.ICU'  => ['nm_bangsal' => 'RUANG ICU', 'kelas' => 'ICU', 'kapasitas' => 1],
-            '6.K.ISO'  => ['nm_bangsal' => 'RUANG ISOLASI', 'kelas' => 'Ruang Isolasi', 'kapasitas' => 1],
-        ];
-
-        $simrs_data = [];
+        $rows = [];
         try {
-            $sql = "SELECT a.nm_bangsal, b.kelas, a.kd_bangsal,
+            $sql = "SELECT a.kd_bangsal, a.nm_bangsal, b.kelas,
                            COUNT(b.kd_kamar) AS kapasitas,
-                           SUM(IF(b.status='ISI',1,0)) AS terisi,
-                           SUM(IF(b.status='KOSONG',1,0)) AS tersedia
+                           SUM(CASE WHEN b.status = 'ISI' THEN 1 ELSE 0 END) AS terisi,
+                           SUM(CASE WHEN b.status = 'KOSONG' THEN 1 ELSE 0 END) AS tersedia
                     FROM bangsal a
                     JOIN kamar b ON a.kd_bangsal = b.kd_bangsal
                     WHERE b.statusdata = '1'
-                    GROUP BY b.kd_bangsal, b.kelas";
+                    GROUP BY a.kd_bangsal, a.nm_bangsal, b.kelas
+                    ORDER BY a.nm_bangsal ASC, b.kelas ASC";
             $query = $this->db()->pdo()->prepare($sql);
             $query->execute();
-            $simrs_data = $query->fetchAll(\PDO::FETCH_ASSOC);
+            $rows = $query->fetchAll(\PDO::FETCH_ASSOC);
         } catch (\Throwable $e) {
             error_log('[anjungan] _resultDisplayBed DB error: ' . $e->getMessage());
         }
 
         $result = [];
-        foreach ($master_rooms as $kode => $m) {
-            $terisi = 0;
-            $namaLower = strtolower($m['nm_bangsal']);
-
-            foreach ($simrs_data as $s) {
-                $sNm = strtolower($s['nm_bangsal'] ?? '');
-                $sKd = strtolower($s['kd_bangsal'] ?? '');
-
-                if ($sKd === strtolower($kode) || $sNm === $namaLower
-                    || (stripos($sNm, 'canine') !== false && stripos($namaLower, 'canine') !== false)
-                    || (stripos($sNm, 'incisor') !== false && stripos($namaLower, 'incisor') !== false)
-                    || (stripos($sNm, 'molar') !== false && stripos($namaLower, 'molar') !== false && stripos($sNm, 'premolar') === false && stripos($namaLower, 'premolar') === false)
-                    || (stripos($sNm, 'premolar') !== false && stripos($namaLower, 'premolar') !== false)
-                    || (stripos($sNm, 'kris') !== false && stripos($namaLower, 'kris') !== false)
-                    || ((stripos($sNm, 'isolasi') !== false || stripos($sNm, 'iso') !== false) && (stripos($namaLower, 'isolasi') !== false || stripos($namaLower, 'iso') !== false))
-                    || (stripos($sNm, 'icu') !== false && stripos($namaLower, 'icu') !== false)
-                ) {
-                    $terisi = (int) $s['terisi'];
-                    break;
-                }
-            }
-
-            $kap = (int) $m['kapasitas'];
+        foreach ($rows as $row) {
+            $kap = (int) $row['kapasitas'];
+            $terisi = (int) $row['terisi'];
             $kosong = max(0, $kap - $terisi);
             $pct = $kap > 0 ? round(($terisi / $kap) * 100) : 0;
 
             $result[] = [
-                'nm_bangsal' => $m['nm_bangsal'],
-                'kd_bangsal' => $kode,
-                'kelas'      => $m['kelas'],
+                'nm_bangsal' => $row['nm_bangsal'],
+                'kd_bangsal' => $row['kd_bangsal'],
+                'kelas'      => $row['kelas'],
                 'kapasitas'  => $kap,
                 'terisi'     => $terisi,
                 'tersedia'   => $kosong,
@@ -5256,6 +5225,9 @@ class Site extends SiteModule
         $noKartu = trim((string)($peserta['noKartu'] ?? ''));
         $sex = trim((string)($peserta['sex'] ?? ''));
         $tglLahir = trim((string)($peserta['tglLahir'] ?? ''));
+        $alamatPeserta = trim((string)($peserta['alamat'] ?? '')) ?: '-';
+        $telpPeserta = trim((string)($peserta['noTelepon'] ?? '')) ?: '-';
+        $golDarahPeserta = trim((string)($peserta['golDarah'] ?? '')) ?: '-';
 
         if ($nm_pasien !== '' && $nikPeserta !== '' && $noKartu !== '' && $tglLahir !== '') {
           // Cek ulang berdasarkan no_peserta untuk menghindari RM ganda
@@ -5275,13 +5247,13 @@ class Site extends SiteModule
               'tmp_lahir' => '-',
               'tgl_lahir' => $tglLahir,
               'nm_ibu' => '-',
-              'alamat' => '-',
-              'gol_darah' => '-',
+              'alamat' => $alamatPeserta,
+              'gol_darah' => $golDarahPeserta,
               'pekerjaan' => '-',
-              'stts_nikah' => 'BELUM MENIKAH',
-              'agama' => 'ISLAM',
+              'stts_nikah' => '-',
+              'agama' => '-',
               'tgl_daftar' => date('Y-m-d'),
-              'no_tlp' => '000000000000',
+              'no_tlp' => $telpPeserta,
               'umur' => $umurPasien,
               'pnd' => '-',
               'keluarga' => 'SAUDARA',
@@ -5292,10 +5264,10 @@ class Site extends SiteModule
               'kd_kec' => '1',
               'kd_kab' => '1',
               'pekerjaanpj' => '',
-              'alamatpj' => 'ALAMAT',
-              'kelurahanpj' => 'KELURAHAN',
-              'kecamatanpj' => 'KECAMATAN',
-              'kabupatenpj' => 'KABUPATEN',
+              'alamatpj' => $alamatPeserta,
+              'kelurahanpj' => '-',
+              'kecamatanpj' => '-',
+              'kabupatenpj' => '-',
               'perusahaan_pasien' => '-',
               'suku_bangsa' => '1',
               'bahasa_pasien' => '1',
@@ -5303,7 +5275,7 @@ class Site extends SiteModule
               'email' => '',
               'nip' => '',
               'kd_prop' => '1',
-              'propinsipj' => 'PROPINSI'
+              'propinsipj' => '-'
             ]);
             if ($simpanPasien) {
               $stmtSetRm = $this->db()->pdo()->prepare("UPDATE set_no_rkm_medis SET no_rkm_medis = ?");
