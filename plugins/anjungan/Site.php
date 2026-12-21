@@ -4,6 +4,7 @@ namespace Plugins\Anjungan;
 
 use Systems\SiteModule;
 use Systems\Lib\BpjsService;
+use Systems\Lib\KuotaDokterService;
 use Systems\Lib\QRCode;
 use LZCompressor\LZString;
 
@@ -23,6 +24,40 @@ class Site extends SiteModule
       $this->user_key = $this->settings->get('settings.BpjsUserKey');
       $this->api_url = $this->settings->get('settings.BpjsApiUrl');
       $this->bpjsurl = $this->settings->get('jkn_mobile.BpjsAntrianUrl');
+    }
+
+    private function _maskNama($nama)
+    {
+        $nama = trim((string) $nama);
+        if ($nama === '') {
+            return $nama;
+        }
+        return preg_replace_callback('/\S+/u', function ($match) {
+            $word = $match[0];
+            $len = mb_strlen($word, 'UTF-8');
+            if ($len <= 1) {
+                return $word;
+            }
+            return mb_substr($word, 0, 1, 'UTF-8') . str_repeat('*', $len - 1);
+        }, $nama);
+    }
+
+    private function _maskRowPatientNames(&$row)
+    {
+        if (isset($row['nm_pasien']) && $row['nm_pasien'] !== '') {
+            $row['nm_pasien'] = $this->_maskNama($row['nm_pasien']);
+        }
+        if (isset($row['dalam_pemeriksaan']['nm_pasien']) && $row['dalam_pemeriksaan']['nm_pasien'] !== '') {
+            $row['dalam_pemeriksaan']['nm_pasien'] = $this->_maskNama($row['dalam_pemeriksaan']['nm_pasien']);
+        }
+        if (!empty($row['selanjutnya']) && is_array($row['selanjutnya'])) {
+            foreach ($row['selanjutnya'] as $i => $item) {
+                if (isset($item['nm_pasien']) && $item['nm_pasien'] !== '') {
+                    $row['selanjutnya'][$i]['nm_pasien'] = $this->_maskNama($item['nm_pasien']);
+                }
+            }
+        }
+        return $row;
     }
 
     public function routes()
@@ -58,12 +93,16 @@ class Site extends SiteModule
         $this->route('anjungan/apotek/ambilantrian', 'getDisplayAntrianApotekAmbil');
         $this->route('anjungan/ajax', 'getAjax');
         $this->route('anjungan/panggilantrian', 'getPanggilAntrian');
+        $this->route('anjungan/panggilpolistatus', 'getAntrianPoliStatus');
         $this->route('anjungan/panggilselesai', 'getPanggilSelesai');
         $this->route('anjungan/simpannorm', 'getSimpanNoRM');
         $this->route('anjungan/setpanggil', 'getSetPanggil');
+        $this->route('anjungan/setpanggilnext', 'getSetPanggilNext');
+        $this->route('anjungan/setskip', 'getSetSkip');
         $this->route('anjungan/presensi', 'getPresensi');
         $this->route('anjungan/presensi/upload', 'getUpload');
         $this->route('anjungan/bed', 'getDisplayBed');
+        $this->route('anjungan/bedm', 'getDisplayBed');
         $this->route('anjungan/sep', 'getSepMandiri');
         $this->route('anjungan/sep/cek', 'getSepMandiriCek');
         $this->route('anjungan/sep/(:int)/(:int)', 'getSepMandiriNokaNorm');
@@ -229,13 +268,20 @@ class Site extends SiteModule
 
     public function getDisplayAPM()
     {
-        $title = 'Display Antrian Poliklinik';
+        $title = 'Anjungan Pasien Mandiri (APM)';
         $logo  = $this->settings->get('settings.logo');
         $poliklinik = $this->db('poliklinik')->where('status', '1')->toArray();
-        $carabayar = str_replace(",","','", $this->settings->get('anjungan.carabayar'));
-        $penjab = $this->db()->pdo()->prepare("SELECT * FROM penjab WHERE kd_pj IN ('$carabayar')");
-        $penjab->execute();
-        $penjab = $penjab->fetchAll(\PDO::FETCH_ASSOC);;
+        $carabayar_setting = $this->settings->get('anjungan.carabayar');
+        $penjab = [];
+        if (!empty($carabayar_setting)) {
+            $carabayar = str_replace(",","','", $carabayar_setting);
+            $stmt = $this->db()->pdo()->prepare("SELECT * FROM penjab WHERE kd_pj IN ('$carabayar')");
+            $stmt->execute();
+            $penjab = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+        }
+        if (empty($penjab)) {
+            $penjab = $this->db('penjab')->where('status', '1')->toArray();
+        }
 
         $_username = '';
         $__username = 'Tamu';
@@ -250,9 +296,12 @@ class Site extends SiteModule
           'title' => $title,
           'logo' => $logo,
           'powered' => 'Powered by <a href="https://mlite.id/">mLITE</a>',
-          'username' => htmlspecialchars_array($username),
+          'username' => $username,
           'tanggal' => $tanggal,
-          'running_text' => $this->settings->get('anjungan.text_anjungan'),
+          'running_text' => $this->settings->get('anjungan.text_anjungan') ?: 'Selamat Datang di Anjungan Pasien Mandiri ' . ($this->settings->get('settings.nama_instansi') ?: 'RSGM') . '. Silakan pilih menu layanan yang Anda butuhkan.',
+          'display_card2' => $this->settings->get('anjungan.display_card2') ?: 'loket2',
+          'nama_loket_1' => $this->settings->get('anjungan.nama_loket_1') ?: 'Loket Pendaftaran 1',
+          'nama_loket_2' => $this->settings->get('anjungan.nama_loket_2') ?: 'Loket Pendaftaran 2',
           'poliklinik' => $poliklinik,
           'penjab' => $penjab
         ]);
@@ -429,36 +478,36 @@ class Site extends SiteModule
               break;
 
             case 'getallantriana' :
-              $max = $this->core->db('mlite_antrian_loket')->where('type','Loket')->where('postdate', date('Y-m-d'))->desc('noantrian')->oneArray();
+              $max = $this->core->db('mlite_antrian_loket')->select('MAX(CAST(noantrian AS UNSIGNED)) as max_no')->where('type','Loket')->where('postdate', date('Y-m-d'))->oneArray();
 
               $allantrian = 0;
 
-              if(!empty($max)){
-                $allantrian = $max['noantrian'];
+              if(!empty($max['max_no'])){
+                $allantrian = intval($max['max_no']);
               }
 
               echo $allantrian;
               break;
 
             case 'getallantrianb' :
-              $max = $this->core->db('mlite_antrian_loket')->where('type','CS')->where('postdate', date('Y-m-d'))->desc('noantrian')->oneArray();
+              $max = $this->core->db('mlite_antrian_loket')->select('MAX(CAST(noantrian AS UNSIGNED)) as max_no')->where('type','CS')->where('postdate', date('Y-m-d'))->oneArray();
 
               $allantrian = 0;
 
-              if(!empty($max)){
-                $allantrian = $max['noantrian'];
+              if(!empty($max['max_no'])){
+                $allantrian = intval($max['max_no']);
               }
 
               echo $allantrian;
               break;
 
             case 'getallantrianc' :
-              $max = $this->core->db('mlite_antrian_loket')->where('type','IGD')->where('postdate', date('Y-m-d'))->desc('noantrian')->oneArray();
+              $max = $this->core->db('mlite_antrian_loket')->select('MAX(CAST(noantrian AS UNSIGNED)) as max_no')->where('type','IGD')->where('postdate', date('Y-m-d'))->oneArray();
 
               $allantrian = 0;
 
-              if(!empty($max)){
-                $allantrian = $max['noantrian'];
+              if(!empty($max['max_no'])){
+                $allantrian = intval($max['max_no']);
               }
 
               echo $allantrian;
@@ -504,6 +553,17 @@ class Site extends SiteModule
         $logo  = $this->settings->get('settings.logo');
         $display = $this->_resultDisplayAntrianPoli();
 
+        if(isset($_GET['ajax'])) {
+          $this->setTemplate(false);
+          header('Content-Type: application/json');
+          echo json_encode([
+            'status' => true,
+            'display' => $display,
+            'time' => date('H:i:s')
+          ]);
+          exit();
+        }
+
         $_username = '';
         $__username = 'Tamu';
         if(isset($_SESSION['mlite_user'])) {
@@ -514,13 +574,13 @@ class Site extends SiteModule
         $username      = !empty($_username) ? $_username : $__username;
 
         $content = $this->draw('display.antrian.poli.html', [
-          'title' => htmlspecialchars_array($title),
-          'logo' => htmlspecialchars_array($logo),
+          'title' => $title,
+          'logo' => $logo,
           'powered' => 'Powered by <a href="https://mlite.id/">mLITE</a>',
-          'username' => htmlspecialchars_array($username),
-          'tanggal' => htmlspecialchars_array($tanggal),
-          'running_text' => htmlspecialchars_array($this->settings->get('anjungan.text_poli')),
-          'display' => htmlspecialchars_array($display)
+          'username' => $username,
+          'tanggal' => $tanggal,
+          'running_text' => $this->settings->get('anjungan.text_poli'),
+          'display' => $display
         ]);
 
         $assign = [
@@ -550,10 +610,31 @@ class Site extends SiteModule
         );
         $hari=$day[$tentukan_hari];
 
-        $poliklinik = str_replace(",","','", $this->settings->get('anjungan.display_poli'));
-        $query = $this->db()->pdo()->prepare("SELECT a.kd_dokter, a.kd_poli, b.nm_poli, c.nm_dokter, a.jam_mulai, a.jam_selesai FROM jadwal a, poliklinik b, dokter c WHERE a.kd_poli = b.kd_poli AND a.kd_dokter = c.kd_dokter AND a.hari_kerja = '$hari'  AND a.kd_poli IN ('$poliklinik')");
+        $poliklinik_setting = $this->settings->get('anjungan.display_poli');
+        $filter_poli = "";
+        if (!empty($poliklinik_setting)) {
+            $poliklinik = str_replace(",","','", $poliklinik_setting);
+            $filter_poli = " AND a.kd_poli IN ('$poliklinik')";
+        }
+        $query = $this->db()->pdo()->prepare("SELECT a.kd_dokter, a.kd_poli, b.nm_poli, c.nm_dokter, a.jam_mulai, a.jam_selesai FROM jadwal a, poliklinik b, dokter c WHERE a.kd_poli = b.kd_poli AND a.kd_dokter = c.kd_dokter AND a.hari_kerja = '$hari' $filter_poli");
         $query->execute();
-        $rows = $query->fetchAll(\PDO::FETCH_ASSOC);;
+        $rows = $query->fetchAll(\PDO::FETCH_ASSOC);
+
+        // Fallback 1: Jika tabel jadwal kosong hari ini, ambil dari registrasi aktif hari ini
+        if (empty($rows)) {
+            $filter_reg_poli = !empty($poliklinik_setting) ? " AND reg_periksa.kd_poli IN ('$poliklinik')" : "";
+            $query2 = $this->db()->pdo()->prepare("SELECT DISTINCT reg_periksa.kd_dokter, reg_periksa.kd_poli, poliklinik.nm_poli, dokter.nm_dokter, '08:00:00' as jam_mulai, '14:00:00' as jam_selesai FROM reg_periksa JOIN poliklinik ON poliklinik.kd_poli = reg_periksa.kd_poli JOIN dokter ON dokter.kd_dokter = reg_periksa.kd_dokter WHERE reg_periksa.tgl_registrasi = '$date' $filter_reg_poli");
+            $query2->execute();
+            $rows = $query2->fetchAll(\PDO::FETCH_ASSOC);
+        }
+
+        // Fallback 2: Jika belum ada pasien terdaftar hari ini, tampilkan poliklinik aktif agar TV tidak blank
+        if (empty($rows)) {
+            $filter_active = !empty($poliklinik_setting) ? " WHERE poliklinik.kd_poli IN ('$poliklinik')" : " WHERE poliklinik.status = '1'";
+            $query3 = $this->db()->pdo()->prepare("SELECT '-' as kd_dokter, poliklinik.kd_poli, poliklinik.nm_poli, 'Dokter Jaga' as nm_dokter, '08:00:00' as jam_mulai, '14:00:00' as jam_selesai FROM poliklinik $filter_active LIMIT 6");
+            $query3->execute();
+            $rows = $query3->fetchAll(\PDO::FETCH_ASSOC);
+        }
 
         $result = [];
         if (count($rows)) {
@@ -618,6 +699,7 @@ class Site extends SiteModule
                   //$row['jam_mulai'] = date('H:i',strtotime('+10 minutes',strtotime($row['jam_mulai'])));
                 }
 
+                $this->_maskRowPatientNames($row);
                 $result[] = $row;
             }
         }
@@ -637,6 +719,99 @@ class Site extends SiteModule
         }
 
         $date = date('Y-m-d');
+        $kd_poli = isset($slug[2]) ? $slug[2] : '';
+        $kd_dokter = isset($slug[3]) ? $slug[3] : '';
+
+        // AJAX polling endpoint untuk TV Display Poli Spesifik
+        if(isset($_GET['ajax'])) {
+          $this->setTemplate(false);
+          header('Content-Type: application/json');
+
+          $qPoli = $this->db('reg_periksa')
+            ->select('reg_periksa.no_reg')
+            ->select('reg_periksa.no_rawat')
+            ->select('reg_periksa.no_rkm_medis')
+            ->select('reg_periksa.kd_poli')
+            ->select('reg_periksa.kd_dokter')
+            ->select('reg_periksa.stts')
+            ->select('pasien.nm_pasien')
+            ->select('dokter.nm_dokter')
+            ->join('pasien', 'pasien.no_rkm_medis = reg_periksa.no_rkm_medis')
+            ->join('dokter', 'dokter.kd_dokter = reg_periksa.kd_dokter')
+            ->where('reg_periksa.tgl_registrasi', $date)
+            ->where('reg_periksa.kd_poli', $kd_poli);
+
+          if(!empty($kd_dokter)) {
+            $qPoli->where('reg_periksa.kd_dokter', $kd_dokter);
+          }
+          $patients = $qPoli->asc('reg_periksa.no_reg')->toArray();
+
+          $sedang_periksa = null;
+          $selanjutnya = [];
+          $total = count($patients);
+          $menunggu = 0;
+          $selesai = 0;
+
+          foreach($patients as $pt) {
+            if($pt['stts'] == 'Berkas Diterima' && $sedang_periksa === null) {
+              $sedang_periksa = $pt;
+            } elseif($pt['stts'] == 'Belum') {
+              $menunggu++;
+              if(count($selanjutnya) < 6) {
+                $selanjutnya[] = [
+                  'no_reg' => sprintf("%03d", intval($pt['no_reg'])),
+                  'nm_pasien' => $this->_maskNama($pt['nm_pasien']),
+                  'nm_dokter' => $pt['nm_dokter']
+                ];
+              }
+            } elseif($pt['stts'] == 'Sudah') {
+              $selesai++;
+            }
+          }
+
+          // Panggilan aktif dari setting
+          $set_nomor = $this->settings->get('anjungan.panggil_poli_nomor');
+          $set_nama = $this->settings->get('anjungan.panggil_poli_nama');
+          $set_dokter = $this->settings->get('anjungan.panggil_poli_dokter');
+          $set_kd_poli = $this->settings->get('anjungan.panggil_poli_kd_poli');
+          $set_tgl = $this->settings->get('anjungan.panggil_poli_tanggal');
+          $set_time = intval($this->settings->get('anjungan.panggil_poli_time') ?: 0);
+
+          $active_call = null;
+          if($set_tgl == $date && $set_kd_poli == $kd_poli && !empty($set_nomor)) {
+            $active_call = [
+              'nomor' => sprintf("%03d", intval($set_nomor)),
+              'nama' => $this->_maskNama($set_nama),
+              'nama_asli' => $set_nama,
+              'dokter' => $set_dokter,
+              'time' => $set_time
+            ];
+          } elseif($sedang_periksa !== null) {
+            $active_call = [
+              'nomor' => sprintf("%03d", intval($sedang_periksa['no_reg'])),
+              'nama' => $this->_maskNama($sedang_periksa['nm_pasien']),
+              'nama_asli' => $sedang_periksa['nm_pasien'],
+              'dokter' => $sedang_periksa['nm_dokter'],
+              'time' => 0
+            ];
+          }
+
+          echo json_encode([
+            'status' => true,
+            'kd_poli' => $kd_poli,
+            'active_call' => $active_call,
+            'selanjutnya' => $selanjutnya,
+            'total' => $total,
+            'menunggu' => $menunggu,
+            'selesai' => $selesai,
+            'time' => date('H:i:s')
+          ]);
+          exit();
+        }
+
+        $detail_poli = $this->db('poliklinik')->where('kd_poli', $kd_poli)->oneArray();
+        $nm_poli = $detail_poli ? $detail_poli['nm_poli'] : 'Poliklinik';
+
         $tentukan_hari=date('D',strtotime(date('Y-m-d')));
         $day = array(
           'Sun' => 'AKHAD',
@@ -661,14 +836,16 @@ class Site extends SiteModule
         $username      = !empty($_username) ? $_username : $__username;
 
         $content = $this->draw('display.antrian.poli.kode.html', [
-          'title' => htmlspecialchars_array($title),
-          'logo' => htmlspecialchars_array($logo),
+          'title' => $title,
+          'logo' => $logo,
           'powered' => 'Powered by <a href="https://mlite.id/">mLITE</a>',
-          'username' => htmlspecialchars_array($username),
-          'tanggal' => htmlspecialchars_array($tanggal),
-          'vidio' => htmlspecialchars_array($vidio),
-          'running_text' => htmlspecialchars_array($running_text),
-          'jadwal' => htmlspecialchars_array($jadwal),
+          'username' => $username,
+          'tanggal' => $tanggal,
+          'vidio' => $vidio,
+          'running_text' => $running_text,
+          'jadwal' => $jadwal,
+          'kd_poli' => $kd_poli,
+          'nm_poli' => $nm_poli,
           'slug' => $slug
         ]);
 
@@ -721,14 +898,14 @@ class Site extends SiteModule
         $username      = !empty($_username) ? $_username : $__username;
 
         $content = $this->draw('display.antrian.poli.tvb.html', [
-          'title' => htmlspecialchars_array($title),
-          'logo' => htmlspecialchars_array($logo),
+          'title' => $title,
+          'logo' => $logo,
           'powered' => 'Powered by <a href="https://mlite.id/">mLITE</a>',
-          'username' => htmlspecialchars_array($username),
-          'tanggal' => htmlspecialchars_array($tanggal),
+          'username' => $username,
+          'tanggal' => $tanggal,
           'vidio' => $vidio,
-          'running_text' => htmlspecialchars_array($running_text),
-          'jadwal' => htmlspecialchars_array($jadwal),
+          'running_text' => $running_text,
+          'jadwal' => $jadwal,
           'slug' => $slug
         ]);
 
@@ -769,7 +946,7 @@ class Site extends SiteModule
           'vidio' => $this->settings->get('anjungan.vidio'),
           'running_text' => $this->settings->get('anjungan.text_poli'),
           'slug' => $slug,
-          'display' => htmlspecialchars_array($display)
+          'display' => $display
         ]);
 
         $assign = [
@@ -804,7 +981,21 @@ class Site extends SiteModule
         $poliklinik = $slug[3];
         $query = $this->db()->pdo()->prepare("SELECT a.kd_dokter, a.kd_poli, b.nm_poli, c.nm_dokter, a.jam_mulai, a.jam_selesai FROM jadwal a, poliklinik b, dokter c WHERE a.kd_poli = b.kd_poli AND a.kd_dokter = c.kd_dokter AND a.hari_kerja = '$hari' AND a.kd_poli = '$poliklinik'");
         $query->execute();
-        $rows = $query->fetchAll(\PDO::FETCH_ASSOC);;
+        $rows = $query->fetchAll(\PDO::FETCH_ASSOC);
+
+        // Fallback 1: Jika tabel jadwal kosong hari ini, ambil dari registrasi aktif hari ini
+        if (empty($rows)) {
+            $query2 = $this->db()->pdo()->prepare("SELECT DISTINCT reg_periksa.kd_dokter, reg_periksa.kd_poli, poliklinik.nm_poli, dokter.nm_dokter, '08:00:00' as jam_mulai, '16:00:00' as jam_selesai FROM reg_periksa JOIN poliklinik ON poliklinik.kd_poli = reg_periksa.kd_poli JOIN dokter ON dokter.kd_dokter = reg_periksa.kd_dokter WHERE reg_periksa.tgl_registrasi = '$date' AND reg_periksa.kd_poli = '$poliklinik'");
+            $query2->execute();
+            $rows = $query2->fetchAll(\PDO::FETCH_ASSOC);
+        }
+
+        // Fallback 2: Jika belum ada pasien terdaftar hari ini, tampilkan poliklinik aktif agar TV tidak blank
+        if (empty($rows)) {
+            $query3 = $this->db()->pdo()->prepare("SELECT '-' as kd_dokter, poliklinik.kd_poli, poliklinik.nm_poli, 'Dokter Poliklinik' as nm_dokter, '08:00:00' as jam_mulai, '16:00:00' as jam_selesai FROM poliklinik WHERE poliklinik.kd_poli = '$poliklinik'");
+            $query3->execute();
+            $rows = $query3->fetchAll(\PDO::FETCH_ASSOC);
+        }
 
         $result = [];
         if (count($rows)) {
@@ -870,6 +1061,7 @@ class Site extends SiteModule
                   //$row['jam_mulai'] = date('H:i',strtotime('+10 minutes',strtotime($row['jam_mulai'])));
                 }
 
+                $this->_maskRowPatientNames($row);
                 $result[] = $row;
             }
         }
@@ -902,7 +1094,7 @@ class Site extends SiteModule
           'vidio' => $this->settings->get('anjungan.vidio'),
           'running_text' => $this->settings->get('anjungan.text_poli'),
           'slug' => $slug,
-          'display' => htmlspecialchars_array($display)
+          'display' => $display
         ]);
 
         $assign = [
@@ -937,7 +1129,24 @@ class Site extends SiteModule
         $poliklinik = $slug[4];
         $query = $this->db()->pdo()->prepare("SELECT a.kd_dokter, a.kd_poli, b.nm_poli, c.nm_dokter, a.jam_mulai, a.jam_selesai FROM jadwal a, poliklinik b, dokter c WHERE a.kd_poli = b.kd_poli AND a.kd_dokter = c.kd_dokter AND a.hari_kerja = '$hari' AND a.kd_poli = '$poliklinik'");
         $query->execute();
-        $rows = $query->fetchAll(\PDO::FETCH_ASSOC);;
+        $rows = $query->fetchAll(\PDO::FETCH_ASSOC);
+
+        // Fallback 1: Jika tabel jadwal kosong hari ini, ambil dari registrasi aktif hari ini
+        if (empty($rows)) {
+            $filterDokter = (isset($slug[4]) && $slug[4] != '') ? " AND reg_periksa.kd_dokter = '" . addslashes($slug[4]) . "'" : "";
+            $filterPoli = ($slug[3] != 'all') ? " AND reg_periksa.kd_poli = '" . addslashes($poliklinik) . "'" : "";
+            $query2 = $this->db()->pdo()->prepare("SELECT DISTINCT reg_periksa.kd_dokter, reg_periksa.kd_poli, poliklinik.nm_poli, dokter.nm_dokter, '08:00:00' as jam_mulai, '16:00:00' as jam_selesai FROM reg_periksa JOIN poliklinik ON poliklinik.kd_poli = reg_periksa.kd_poli JOIN dokter ON dokter.kd_dokter = reg_periksa.kd_dokter WHERE reg_periksa.tgl_registrasi = '$date' $filterPoli $filterDokter");
+            $query2->execute();
+            $rows = $query2->fetchAll(\PDO::FETCH_ASSOC);
+        }
+
+        // Fallback 2: Jika belum ada pasien terdaftar hari ini, tampilkan poliklinik aktif agar TV tidak blank
+        if (empty($rows)) {
+            $filterActive = ($slug[3] != 'all') ? " WHERE poliklinik.kd_poli = '" . addslashes($poliklinik) . "'" : " WHERE poliklinik.status = '1'";
+            $query3 = $this->db()->pdo()->prepare("SELECT '-' as kd_dokter, poliklinik.kd_poli, poliklinik.nm_poli, 'Dokter Poliklinik' as nm_dokter, '08:00:00' as jam_mulai, '16:00:00' as jam_selesai FROM poliklinik $filterActive");
+            $query3->execute();
+            $rows = $query3->fetchAll(\PDO::FETCH_ASSOC);
+        }
 
         $result = [];
         if (count($rows)) {
@@ -1001,6 +1210,7 @@ class Site extends SiteModule
                   //$row['jam_mulai'] = date('H:i',strtotime('+10 minutes',strtotime($row['jam_mulai'])));
                 }
 
+                $this->_maskRowPatientNames($row);
                 $result[] = $row;
             }
         }
@@ -1033,7 +1243,7 @@ class Site extends SiteModule
           'vidio' => $this->settings->get('anjungan.vidio'),
           'running_text' => $this->settings->get('anjungan.text_poli'),
           'slug' => $slug,
-          'display' => htmlspecialchars_array($display)
+          'display' => $display
         ]);
 
         $assign = [
@@ -1068,7 +1278,24 @@ class Site extends SiteModule
         $poliklinik = $slug[5];
         $query = $this->db()->pdo()->prepare("SELECT a.kd_dokter, a.kd_poli, b.nm_poli, c.nm_dokter, a.jam_mulai, a.jam_selesai FROM jadwal a, poliklinik b, dokter c WHERE a.kd_poli = b.kd_poli AND a.kd_dokter = c.kd_dokter AND a.hari_kerja = '$hari' AND a.kd_poli = '$poliklinik'");
         $query->execute();
-        $rows = $query->fetchAll(\PDO::FETCH_ASSOC);;
+        $rows = $query->fetchAll(\PDO::FETCH_ASSOC);
+
+        // Fallback 1: Jika tabel jadwal kosong hari ini, ambil dari registrasi aktif hari ini
+        if (empty($rows)) {
+            $filterDokter = (isset($slug[4]) && $slug[4] != '') ? " AND reg_periksa.kd_dokter = '" . addslashes($slug[4]) . "'" : "";
+            $filterPoli = ($slug[3] != 'all') ? " AND reg_periksa.kd_poli = '" . addslashes($poliklinik) . "'" : "";
+            $query2 = $this->db()->pdo()->prepare("SELECT DISTINCT reg_periksa.kd_dokter, reg_periksa.kd_poli, poliklinik.nm_poli, dokter.nm_dokter, '08:00:00' as jam_mulai, '16:00:00' as jam_selesai FROM reg_periksa JOIN poliklinik ON poliklinik.kd_poli = reg_periksa.kd_poli JOIN dokter ON dokter.kd_dokter = reg_periksa.kd_dokter WHERE reg_periksa.tgl_registrasi = '$date' $filterPoli $filterDokter");
+            $query2->execute();
+            $rows = $query2->fetchAll(\PDO::FETCH_ASSOC);
+        }
+
+        // Fallback 2: Jika belum ada pasien terdaftar hari ini, tampilkan poliklinik aktif agar TV tidak blank
+        if (empty($rows)) {
+            $filterActive = ($slug[3] != 'all') ? " WHERE poliklinik.kd_poli = '" . addslashes($poliklinik) . "'" : " WHERE poliklinik.status = '1'";
+            $query3 = $this->db()->pdo()->prepare("SELECT '-' as kd_dokter, poliklinik.kd_poli, poliklinik.nm_poli, 'Dokter Poliklinik' as nm_dokter, '08:00:00' as jam_mulai, '16:00:00' as jam_selesai FROM poliklinik $filterActive");
+            $query3->execute();
+            $rows = $query3->fetchAll(\PDO::FETCH_ASSOC);
+        }
 
         $result = [];
         if (count($rows)) {
@@ -1132,6 +1359,7 @@ class Site extends SiteModule
                   //$row['jam_mulai'] = date('H:i',strtotime('+10 minutes',strtotime($row['jam_mulai'])));
                 }
 
+                $this->_maskRowPatientNames($row);
                 $result[] = $row;
             }
         }
@@ -1165,7 +1393,7 @@ class Site extends SiteModule
           'vidio' => $this->settings->get('anjungan.vidio'),
           'running_text' => $this->settings->get('anjungan.text_poli'),
           'slug' => $slug,
-          'display' => htmlspecialchars_array($display)
+          'display' => $display
         ]);
 
         $assign = [
@@ -1207,7 +1435,24 @@ class Site extends SiteModule
           $query = $this->db()->pdo()->prepare("SELECT a.kd_dokter, a.kd_poli, b.nm_poli, c.nm_dokter, a.jam_mulai, a.jam_selesai FROM jadwal a, poliklinik b, dokter c WHERE a.kd_poli = b.kd_poli AND a.kd_dokter = c.kd_dokter AND a.hari_kerja = '$hari' AND a.kd_poli = '$poliklinik' AND a.kd_dokter = '$dokter'");
         }
         $query->execute();
-        $rows = $query->fetchAll(\PDO::FETCH_ASSOC);;
+        $rows = $query->fetchAll(\PDO::FETCH_ASSOC);
+
+        // Fallback 1: Jika tabel jadwal kosong hari ini, ambil dari registrasi aktif hari ini
+        if (empty($rows)) {
+            $filterDokter = (isset($slug[4]) && $slug[4] != '') ? " AND reg_periksa.kd_dokter = '" . addslashes($slug[4]) . "'" : "";
+            $filterPoli = ($slug[3] != 'all') ? " AND reg_periksa.kd_poli = '" . addslashes($poliklinik) . "'" : "";
+            $query2 = $this->db()->pdo()->prepare("SELECT DISTINCT reg_periksa.kd_dokter, reg_periksa.kd_poli, poliklinik.nm_poli, dokter.nm_dokter, '08:00:00' as jam_mulai, '16:00:00' as jam_selesai FROM reg_periksa JOIN poliklinik ON poliklinik.kd_poli = reg_periksa.kd_poli JOIN dokter ON dokter.kd_dokter = reg_periksa.kd_dokter WHERE reg_periksa.tgl_registrasi = '$date' $filterPoli $filterDokter");
+            $query2->execute();
+            $rows = $query2->fetchAll(\PDO::FETCH_ASSOC);
+        }
+
+        // Fallback 2: Jika belum ada pasien terdaftar hari ini, tampilkan poliklinik aktif agar TV tidak blank
+        if (empty($rows)) {
+            $filterActive = ($slug[3] != 'all') ? " WHERE poliklinik.kd_poli = '" . addslashes($poliklinik) . "'" : " WHERE poliklinik.status = '1'";
+            $query3 = $this->db()->pdo()->prepare("SELECT '-' as kd_dokter, poliklinik.kd_poli, poliklinik.nm_poli, 'Dokter Poliklinik' as nm_dokter, '08:00:00' as jam_mulai, '16:00:00' as jam_selesai FROM poliklinik $filterActive");
+            $query3->execute();
+            $rows = $query3->fetchAll(\PDO::FETCH_ASSOC);
+        }
 
         $result = [];
         if (count($rows)) {
@@ -1271,6 +1516,7 @@ class Site extends SiteModule
                   //$row['jam_mulai'] = date('H:i',strtotime('+10 minutes',strtotime($row['jam_mulai'])));
                 }
 
+                $this->_maskRowPatientNames($row);
                 $result[] = $row;
             }
         }
@@ -1293,17 +1539,118 @@ class Site extends SiteModule
         $tanggal       = getDayIndonesia(date('Y-m-d')).', '.dateIndonesia(date('Y-m-d'));
         $username      = !empty($_username) ? $_username : $__username;
 
+        // Video URL parser
+        $vidio_raw = trim($this->settings->get('anjungan.vidio') ?: '');
+        $vidio_url = '';
+        if(!empty($vidio_raw)) {
+            if(strpos($vidio_raw, 'PL') === 0 || strpos($vidio_raw, 'list=') !== false) {
+                $playlist_id = str_replace(['https://www.youtube.com/playlist?list=', 'list='], '', $vidio_raw);
+                $vidio_url = "https://www.youtube.com/embed/videoseries?list=" . htmlspecialchars($playlist_id) . "&autoplay=1&mute=1&loop=1";
+            } else {
+                $vid_id = $vidio_raw;
+                if(preg_match('/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/', $vidio_raw, $matches)) {
+                    $vid_id = $matches[1];
+                }
+                $vidio_url = "https://www.youtube.com/embed/" . htmlspecialchars($vid_id) . "?autoplay=1&mute=1&loop=1&playlist=" . htmlspecialchars($vid_id) . "&enablejsapi=1";
+            }
+        }
+
+        // Get settings and initial values for Loket 1, Loket 2 / CS, Apotek
+        $dateToday = date('Y-m-d');
+        $display_card2 = $this->settings->get('anjungan.display_card2') ?: 'loket2';
+        $nama_loket_1 = $this->settings->get('anjungan.nama_loket_1') ?: 'Loket Pendaftaran 1';
+        $nama_loket_2 = $this->settings->get('anjungan.nama_loket_2') ?: 'Loket Pendaftaran 2';
+        $sebutan_loket = $this->settings->get('anjungan.sebutan_loket') ?: 'Loket';
+
+        $loketList = array_values(array_filter(array_map('trim', explode(',', $this->settings->get('anjungan.antrian_loket') ?: '1,2'))));
+        if (empty($loketList)) {
+          $loketList = ['1', '2'];
+        }
+        $loketFirst = isset($loketList[0]) ? intval($loketList[0]) : 1;
+        $loketSecond = isset($loketList[1]) ? intval($loketList[1]) : ($loketFirst + 1);
+
+        // Loket 1 (Card 1: loket pertama yang aktif)
+        $loket1DB = $this->db('mlite_antrian_loket')->select('noantrian')->select('loket')
+          ->where('type', 'Loket')->where('loket', $loketFirst)->where('postdate', $dateToday)->where('status', '>=', 1)
+          ->desc('kd')->oneArray();
+        $init_loket1_no = !empty($loket1DB['noantrian']) ? $loket1DB['noantrian'] : 0;
+        $init_loket1_counter = $loketFirst;
+
+        // Card 2: Loket 2 atau CS
+        if ($display_card2 == 'loket2') {
+          $loket2DB = $this->db('mlite_antrian_loket')->select('noantrian')->select('loket')
+            ->where('type', 'Loket')->where('loket', $loketSecond)->where('postdate', $dateToday)->where('status', '>=', 1)
+            ->desc('kd')->oneArray();
+          if (empty($loket2DB)) {
+            $loketOtherDB = $this->db('mlite_antrian_loket')->select('noantrian')->select('loket')
+              ->where('type', 'Loket')->where('loket', '!=', $loketFirst)->where('postdate', $dateToday)->where('status', '>=', 1)
+              ->desc('kd')->oneArray();
+            if ($loketOtherDB) $loket2DB = $loketOtherDB;
+          }
+          $init_card2_no = !empty($loket2DB['noantrian']) ? $loket2DB['noantrian'] : 0;
+          $init_card2_counter = !empty($loket2DB['loket']) ? intval($loket2DB['loket']) : $loketSecond;
+          $card2_prefix = 'A';
+          $card2_title = ($init_card2_counter == $loketSecond) ? $nama_loket_2 : ($sebutan_loket . ' Pendaftaran ' . $init_card2_counter);
+        } else {
+          $csDB = $this->db('mlite_antrian_loket')->select('noantrian')->select('loket')
+            ->where('type', 'CS')->where('postdate', $dateToday)->where('status', '>=', 1)
+            ->desc('kd')->oneArray();
+          $init_card2_no = !empty($csDB['noantrian']) ? $csDB['noantrian'] : 0;
+          $init_card2_counter = !empty($csDB['loket']) ? $csDB['loket'] : 1;
+          $card2_prefix = 'B';
+          $card2_title = 'Customer Service / CS';
+        }
+
+        // Apotek (backend tetap, tidak dihapus)
+        $apotekDB = $this->db('mlite_antrian_loket')->select('noantrian')->select('loket')
+          ->where('type', 'Apotek')->where('postdate', $dateToday)->where('status', '>=', 1)
+          ->desc('kd')->oneArray();
+        $init_apotek_no = !empty($apotekDB['noantrian']) ? $apotekDB['noantrian'] : 0;
+        $init_apotek_counter = !empty($apotekDB['loket']) ? $apotekDB['loket'] : 1;
+
+        // Geriatri (menggantikan Apotek di Card ke-3 display loket)
+        $geriatriDB = $this->db('mlite_antrian_loket')->select('noantrian')->select('loket')
+          ->where('type', 'Geriatri')->where('postdate', $dateToday)->where('status', '>=', 1)
+          ->desc('kd')->oneArray();
+        $init_geriatri_no = !empty($geriatriDB['noantrian']) ? $geriatriDB['noantrian'] : 0;
+        $init_geriatri_counter = !empty($geriatriDB['loket']) ? $geriatriDB['loket'] : 1;
+
         $content = $this->draw('display.antrian.loket.html', [
           'title' => $title,
           'logo' => $logo,
           'powered' => 'Powered by <a href="https://mlite.id/">mLITE</a>',
-          'username' => htmlspecialchars_array($username),
+          'username' => $username,
           'tanggal' => $tanggal,
-          'vidio' => htmlspecialchars_array($this->settings->get('anjungan.vidio')),
-          'running_text' => $this->settings->get('anjungan.text_loket'),
+          'vidio' => $vidio_raw,
+          'vidio_url' => $vidio_url,
+          'display_card2' => $display_card2,
+          'nama_loket_1' => $nama_loket_1,
+          'nama_loket_2' => $nama_loket_2,
+          'loket_first' => $loketFirst,
+          'loket_second' => $loketSecond,
+          'sebutan_loket' => $sebutan_loket,
+          'sebutan_loket_upper' => strtoupper($sebutan_loket),
+          'card2_prefix' => $card2_prefix,
+          'card2_title' => $card2_title,
+          'init_loket1_no' => sprintf("%03d", intval($init_loket1_no)),
+          'init_loket1_counter' => $init_loket1_counter,
+          'init_card2_no' => sprintf("%03d", intval($init_card2_no)),
+          'init_card2_counter' => $init_card2_counter,
+          'init_apotek_no' => sprintf("%03d", intval($init_apotek_no)),
+          'init_apotek_counter' => $init_apotek_counter,
+          'init_geriatri_no' => sprintf("%03d", intval($init_geriatri_no)),
+          'init_geriatri_counter' => $init_geriatri_counter,
+          // Legacy aliases
+          'init_loket_no' => sprintf("%03d", intval($init_loket1_no)),
+          'init_loket_counter' => $init_loket1_counter,
+          'init_cs_no' => sprintf("%03d", intval($init_card2_no)),
+          'init_cs_counter' => $init_card2_counter,
+          'running_text' => $this->settings->get('anjungan.text_loket') ?: 'Selamat Datang di Rumah Sakit Gigi dan Mulut Gusti Hasan Aman. Silakan menunggu nomor antrian Anda dipanggil.',
+          'suara_panggilan_mode' => $this->settings->get('anjungan.suara_panggilan_mode') ?: 'tts',
+          'suara_panggilan_format' => $this->settings->get('anjungan.suara_panggilan_format') ?: 'di',
+          'suara_panggilan_penyebutan' => $this->settings->get('anjungan.suara_panggilan_penyebutan') ?: 'kode',
           'display' => $display
         ]);
-
 
         $assign = [
             'title' => $this->settings->get('settings.nama_instansi'),
@@ -1312,9 +1659,7 @@ class Site extends SiteModule
         ];
 
         $this->setTemplate("canvas.html");
-
         $this->tpl->set('page', ['title' => $assign['title'], 'desc' => $assign['desc'], 'content' => $assign['content']]);
-
     }
 
     public function getDisplayAntrianLoket2()
@@ -1338,10 +1683,10 @@ class Site extends SiteModule
           $display = 'Depan';
           $content = $this->draw('display.antrian.loket2.html', [
             'title' => $title,
-            'logo' => htmlspecialchars_array($logo),
+            'logo' => $logo,
             'powered' => 'Powered by <a href="https://mlite.id/">mLITE</a>',
-            'username' => htmlspecialchars_array($username),
-            'tanggal' => htmlspecialchars_array($tanggal),
+            'username' => $username,
+            'tanggal' => $tanggal,
             'show' => $show,
             'vidio' => $this->settings->get('anjungan.vidio'),
             'running_text' => $this->settings->get('anjungan.text_loket'),
@@ -1377,7 +1722,7 @@ class Site extends SiteModule
           'logo' => $logo,
           'title' => $title,
           'powered' => 'Powered by <a href="https://mlite.id/">mLITE</a>',
-          'username' => htmlspecialchars_array($username),
+          'username' => $username,
           'tanggal' => $tanggal,
           'running_text' => $this->settings->get('anjungan.text_laboratorium'),
           'display' => $display
@@ -1419,7 +1764,7 @@ class Site extends SiteModule
           'logo' => $logo,
           'title' => $title,
           'powered' => 'Powered by <a href="https://mlite.id/">mLITE</a>',
-          'username' => htmlspecialchars_array($username),
+          'username' => $username,
           'tanggal' => $tanggal,
           'running_text' => $running_text,
           'display' => $display
@@ -1441,17 +1786,28 @@ class Site extends SiteModule
     $date = date('Y-m-d');
 
     $rows = $this->db('permintaan_lab')
-      ->join('dokter', 'dokter.kd_dokter=permintaan_lab.dokter_perujuk')
+      ->select('permintaan_lab.noorder')
+      ->select('permintaan_lab.no_rawat')
+      ->select('permintaan_lab.tgl_permintaan')
+      ->select('permintaan_lab.jam_permintaan')
+      ->select('permintaan_lab.tgl_sampel')
+      ->select('permintaan_lab.jam_sampel')
+      ->select('permintaan_lab.tgl_hasil')
+      ->select('permintaan_lab.jam_hasil')
+      ->select('reg_periksa.no_reg')
+      ->select('pasien.no_rkm_medis')
+      ->select('pasien.nm_pasien')
+      ->select('poliklinik.nm_poli')
+      ->select('dokter.nm_dokter')
       ->join('reg_periksa', 'reg_periksa.no_rawat=permintaan_lab.no_rawat')
-      ->join('poliklinik', 'poliklinik.kd_poli=reg_periksa.kd_poli')
       ->join('pasien', 'pasien.no_rkm_medis=reg_periksa.no_rkm_medis')
-      ->join('permintaan_pemeriksaan_lab', 'permintaan_pemeriksaan_lab.noorder=permintaan_lab.noorder')
-      ->join('jns_perawatan_lab', 'jns_perawatan_lab.kd_jenis_prw=permintaan_pemeriksaan_lab.kd_jenis_prw')
+      ->leftJoin('dokter', 'dokter.kd_dokter=permintaan_lab.dokter_perujuk')
+      ->leftJoin('poliklinik', 'poliklinik.kd_poli=reg_periksa.kd_poli')
       ->where('permintaan_lab.tgl_hasil', '0000-00-00')
       ->where('permintaan_lab.tgl_permintaan', '>=', $date_start)
       ->where('permintaan_lab.tgl_permintaan', '<=', $date)
-      ->group('permintaan_lab.noorder')
       ->desc('permintaan_lab.tgl_permintaan')
+      ->desc('permintaan_lab.jam_permintaan')
       ->toArray();
     
     $filteredRows = [];
@@ -1469,12 +1825,11 @@ class Site extends SiteModule
         $row['status_class'] = 'label-warning';
       }
       
+      $this->_maskRowPatientNames($row);
       $filteredRows[] = $row;
     }
     
-    $rows = $filteredRows;
-    
-    return $rows;
+    return $filteredRows;
   }
 
   public function _resultDisplayAntrianRadiologi()
@@ -1483,17 +1838,28 @@ class Site extends SiteModule
     $date = date('Y-m-d');
 
     $rows = $this->db('permintaan_radiologi')
-      ->join('dokter', 'dokter.kd_dokter=permintaan_radiologi.dokter_perujuk')
+      ->select('permintaan_radiologi.noorder')
+      ->select('permintaan_radiologi.no_rawat')
+      ->select('permintaan_radiologi.tgl_permintaan')
+      ->select('permintaan_radiologi.jam_permintaan')
+      ->select('permintaan_radiologi.tgl_sampel')
+      ->select('permintaan_radiologi.jam_sampel')
+      ->select('permintaan_radiologi.tgl_hasil')
+      ->select('permintaan_radiologi.jam_hasil')
+      ->select('reg_periksa.no_reg')
+      ->select('pasien.no_rkm_medis')
+      ->select('pasien.nm_pasien')
+      ->select('poliklinik.nm_poli')
+      ->select('dokter.nm_dokter')
       ->join('reg_periksa', 'reg_periksa.no_rawat=permintaan_radiologi.no_rawat')
-      ->join('poliklinik', 'poliklinik.kd_poli=reg_periksa.kd_poli')
       ->join('pasien', 'pasien.no_rkm_medis=reg_periksa.no_rkm_medis')
-      ->join('permintaan_pemeriksaan_radiologi', 'permintaan_pemeriksaan_radiologi.noorder=permintaan_radiologi.noorder')
-      ->join('jns_perawatan_radiologi', 'jns_perawatan_radiologi.kd_jenis_prw=permintaan_pemeriksaan_radiologi.kd_jenis_prw')
+      ->leftJoin('dokter', 'dokter.kd_dokter=permintaan_radiologi.dokter_perujuk')
+      ->leftJoin('poliklinik', 'poliklinik.kd_poli=reg_periksa.kd_poli')
       ->where('permintaan_radiologi.tgl_hasil', '0000-00-00')
       ->where('permintaan_radiologi.tgl_permintaan', '>=', $date_start)
       ->where('permintaan_radiologi.tgl_permintaan', '<=', $date)
-      ->group('permintaan_radiologi.noorder')
       ->desc('permintaan_radiologi.tgl_permintaan')
+      ->desc('permintaan_radiologi.jam_permintaan')
       ->toArray();
 
     $filteredRows = [];
@@ -1509,6 +1875,7 @@ class Site extends SiteModule
         $row['status_class'] = 'label-warning';
       }
 
+      $this->_maskRowPatientNames($row);
       $filteredRows[] = $row;
     }
 
@@ -1546,13 +1913,13 @@ class Site extends SiteModule
         $username      = !empty($_username) ? $_username : $__username;
 
         $content = $this->draw('display.antrian.apotek.html', [
-          'logo' => htmlspecialchars_array($logo),
-          'title' => htmlspecialchars_array($title),
+          'logo' => $logo,
+          'title' => $title,
           'powered' => 'Powered by <a href="https://mlite.id/">mLITE</a>',
-          'username' => htmlspecialchars_array($username),
-          'tanggal' => htmlspecialchars_array($tanggal),
-          'running_text' => htmlspecialchars_array($this->settings->get('anjungan.text_apotek')),
-          'jadwal' => htmlspecialchars_array($jadwal),
+          'username' => $username,
+          'tanggal' => $tanggal,
+          'running_text' => $this->settings->get('anjungan.text_apotek'),
+          'jadwal' => $jadwal,
           'display' => $display
         ]);
 
@@ -1570,44 +1937,169 @@ class Site extends SiteModule
 
     public function _resultDisplayAntrianApotek()
     {
-        $query = $this->db('mlite_antrian_loket')
-          ->join('pasien', 'pasien.no_rkm_medis=mlite_antrian_loket.no_rkm_medis')
-          ->where('type', 'Apotek')
-          ->where('postdate', date('Y-m-d'))
-          ->where('status', '<>', '3')
-          ->toArray();
+        $today = date('Y-m-d');
+        $rows = [];
 
-        $rows=[];
-        foreach ($query as $row) {
-          $row['status_resep'] = 'Belum';
-          $row['jenis_resep'] = 'Non Racikan';
+        // 1. Ambil order resep obat hari ini (ralan & ranap)
+        try {
+            $reseps = $this->db('resep_obat')
+                ->join('reg_periksa', 'reg_periksa.no_rawat=resep_obat.no_rawat')
+                ->join('pasien', 'pasien.no_rkm_medis=reg_periksa.no_rkm_medis')
+                ->leftJoin('poliklinik', 'poliklinik.kd_poli=reg_periksa.kd_poli')
+                ->leftJoin('dokter', 'dokter.kd_dokter=resep_obat.kd_dokter')
+                ->where(function($q) use ($today) {
+                    $q->where('resep_obat.tgl_peresepan', $today)
+                      ->orWhere('resep_obat.tgl_perawatan', $today)
+                      ->orWhere('resep_obat.tgl_penyerahan', $today);
+                })
+                ->select([
+                    'no_resep'        => 'resep_obat.no_resep',
+                    'no_rawat'        => 'resep_obat.no_rawat',
+                    'tgl_peresepan'   => 'resep_obat.tgl_peresepan',
+                    'jam_peresepan'   => 'resep_obat.jam_peresepan',
+                    'tgl_perawatan'   => 'resep_obat.tgl_perawatan',
+                    'jam'             => 'resep_obat.jam',
+                    'tgl_penyerahan'  => 'resep_obat.tgl_penyerahan',
+                    'jam_penyerahan'  => 'resep_obat.jam_penyerahan',
+                    'status_layanan'  => 'resep_obat.status',
+                    'no_reg'          => 'reg_periksa.no_reg',
+                    'kd_poli'         => 'reg_periksa.kd_poli',
+                    'nm_poli'         => 'poliklinik.nm_poli',
+                    'no_rkm_medis'    => 'pasien.no_rkm_medis',
+                    'nm_pasien'       => 'pasien.nm_pasien',
+                    'nm_dokter'       => 'dokter.nm_dokter'
+                ])
+                ->desc('resep_obat.tgl_peresepan')
+                ->desc('resep_obat.jam_peresepan')
+                ->desc('resep_obat.no_resep')
+                ->limit(100)
+                ->toArray();
+        } catch (\Throwable $e) {
+            $reseps = [];
+        }
 
-          $reg_periksa = $this->db('reg_periksa')
-            ->where('tgl_registrasi', date('Y-m-d'))
-            ->where('kd_poli', '<>', 'IGDK')
-            ->where('no_rkm_medis', $row['no_rkm_medis'])
-            ->oneArray();
+        // Ambil data racikan hari ini
+        $racik_resep = [];
+        if (!empty($reseps)) {
+            $resep_ids = array_column($reseps, 'no_resep');
+            if (!empty($resep_ids)) {
+                try {
+                    $racik_rows = $this->db('resep_dokter_racikan')
+                        ->whereIn('no_resep', $resep_ids)
+                        ->select('no_resep')
+                        ->toArray();
+                    foreach ($racik_rows as $rr) {
+                        $racik_resep[$rr['no_resep']] = true;
+                    }
+                } catch (\Throwable $e) {}
+            }
+        }
 
-          $resep_obat = $this->db('resep_obat')
-            ->where('tgl_peresepan', date('Y-m-d'))
-            ->where('no_rawat', $reg_periksa['no_rawat'])
-            ->where('status', 'ralan')
-            ->oneArray();
+        // Ambil nomor antrean apotek di loket (jika ada)
+        $antrian_loket_map = [];
+        try {
+            $loket_rows = $this->db('mlite_antrian_loket')
+                ->where('type', 'Apotek')
+                ->where('postdate', $today)
+                ->toArray();
+            foreach ($loket_rows as $lr) {
+                if (!empty($lr['no_rkm_medis'])) {
+                    $antrian_loket_map[$lr['no_rkm_medis']] = $lr['noantrian'];
+                }
+            }
+        } catch (\Throwable $e) {}
 
-          $resep_dokter_racikan = $this->db('resep_dokter_racikan')->where('no_resep', $resep_obat['no_resep'])->oneArray();
+        foreach ($reseps as $r) {
+            $status_resep = 'Menunggu';
+            if (!empty($r['tgl_penyerahan']) && $r['tgl_penyerahan'] != '0000-00-00' && $r['jam_penyerahan'] != '00:00:00') {
+                $status_resep = 'Diserahkan';
+            } elseif (!empty($r['tgl_perawatan']) && $r['tgl_perawatan'] != '0000-00-00' && $r['jam'] != '00:00:00') {
+                $status_resep = 'Disiapkan';
+            }
 
-          if($resep_obat['tgl_perawatan'] != '0000-00-00' && $resep_obat['jam'] != '00:00:00') {
-            $row['status_resep'] = 'Disiapkan';
-          }
-          if($resep_obat['tgl_penyerahan'] != '0000-00-00' && $resep_obat['jam_penyerahan'] != '00:00:00') {
-            $row['status_resep'] = 'Diserahkan';
-          }
+            // Ekstrak nomor antrean lokal dari no_resep (mulai dari 1: 001, 002, 003, ...)
+            // Menghindari duplikat atau loncatan nomor antrean poliklinik / JKN Mobile
+            $noantrian_lokal = '';
+            if (!empty($r['no_resep']) && $r['no_resep'] != '-') {
+                // Standar SIMRS Khanza/mLITE: YYYYMMDDXXXX (misal: 202611270001 -> 1 -> '001')
+                if (strlen($r['no_resep']) >= 9 && is_numeric($r['no_resep'])) {
+                    $seq = (int)substr($r['no_resep'], 8);
+                    if ($seq > 0) {
+                        $noantrian_lokal = sprintf('%03d', $seq);
+                    }
+                }
+                if (empty($noantrian_lokal) && preg_match('/(\d{1,4})$/', $r['no_resep'], $m)) {
+                    $seq = (int)$m[1];
+                    if ($seq > 0) {
+                        $noantrian_lokal = sprintf('%03d', $seq);
+                    }
+                }
+            }
 
-          if(!empty($resep_dokter_racikan)) {
-            $row['jenis_resep'] = 'Racikan';
-          }
+            // Prioritas penomoran antrean di display apotek:
+            // 1. Nomor urut resep lokal farmasi (001, 002, 003, ...)
+            // 2. Karcis loket mandiri jika ada tiket antrian apotek (F-001, ...)
+            // 3. Fallback no_reg jika tidak ada nomor resep
+            if (!empty($noantrian_lokal)) {
+                $noantrian = $noantrian_lokal;
+            } elseif (!empty($antrian_loket_map[$r['no_rkm_medis']])) {
+                $noantrian = 'F-' . $antrian_loket_map[$r['no_rkm_medis']];
+            } else {
+                $noantrian = !empty($r['no_reg']) ? $r['no_reg'] : '-';
+            }
 
-          $rows[] = $row;
+            $rows[] = [
+                'no_resep'       => $r['no_resep'],
+                'no_rawat'       => $r['no_rawat'],
+                'no_rkm_medis'   => $r['no_rkm_medis'],
+                'nm_pasien'      => $r['nm_pasien'],
+                'noantrian'      => $noantrian,
+                'jenis_resep'    => isset($racik_resep[$r['no_resep']]) ? 'Racikan' : 'Non Racikan',
+                'status_resep'   => $status_resep,
+                'status_layanan' => $r['status_layanan'],
+                'nm_poli'        => $r['nm_poli'],
+                'nm_dokter'      => $r['nm_dokter'],
+                'tgl_peresepan'  => $r['tgl_peresepan'],
+                'jam_peresepan'  => $r['jam_peresepan']
+            ];
+        }
+
+        // 2. Tambahkan juga pasien yang mengambil karcis antrian apotek mandiri namun belum ada resep_obat
+        try {
+            $query_loket = $this->db('mlite_antrian_loket')
+              ->join('pasien', 'pasien.no_rkm_medis=mlite_antrian_loket.no_rkm_medis')
+              ->where('type', 'Apotek')
+              ->where('postdate', $today)
+              ->where('status', '<>', '3')
+              ->toArray();
+            foreach ($query_loket as $ql) {
+                $found = false;
+                foreach ($rows as $rw) {
+                    if ($rw['no_rkm_medis'] == $ql['no_rkm_medis']) {
+                        $found = true;
+                        break;
+                    }
+                }
+                if (!$found) {
+                    $rows[] = [
+                        'no_resep'       => '-',
+                        'no_rawat'       => '-',
+                        'no_rkm_medis'   => $ql['no_rkm_medis'],
+                        'nm_pasien'      => $ql['nm_pasien'],
+                        'noantrian'      => 'F-' . $ql['noantrian'],
+                        'jenis_resep'    => 'Non Racikan',
+                        'status_resep'   => 'Menunggu',
+                        'status_layanan' => 'ralan',
+                        'nm_poli'        => 'Loket Apotek',
+                        'nm_dokter'      => '-',
+                        'jam_peresepan'  => $ql['start_time'] ?? ''
+                    ];
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        foreach ($rows as $idx => $rowItem) {
+            $rows[$idx] = $this->_maskRowPatientNames($rowItem);
         }
 
         return $rows;
@@ -1630,7 +2122,7 @@ class Site extends SiteModule
             'logo' => $logo,
             'title' => $title,
             'powered' => 'Powered by <a href="https://mlite.id/">mLITE</a>',
-            'username' => htmlspecialchars_array($username),
+            'username' => $username,
             'vidio' => $this->settings->get('anjungan.vidio'),
             'tanggal' => $tanggal,
             'running_text' => $this->settings->get('anjungan.text_farmasi'),
@@ -1661,11 +2153,11 @@ class Site extends SiteModule
       $username      = !empty($_username) ? $_username : $this->core->getUserInfo('username');
 
       $content = $this->draw('display.jadwal.operasi.html', [
-        'logo' => htmlspecialchars_array($logo),
-        'title' => htmlspecialchars_array($title),
+        'logo' => $logo,
+        'title' => $title,
         'powered' => 'Powered by <a href="https://mlite.id/">mLITE</a>',
-        'username' => htmlspecialchars_array($username),
-        'tanggal' => htmlspecialchars_array($tanggal),
+        'username' => $username,
+        'tanggal' => $tanggal,
         'running_text' => $this->settings->get('anjungan.text_laboratorium'),
         'display' => $display
       ]);
@@ -1734,6 +2226,7 @@ class Site extends SiteModule
             ->select('bangsal.nm_bangsal')
             ->oneArray();
 
+          $this->_maskRowPatientNames($row);
           $result[] = $row;
         }
       }
@@ -1742,18 +2235,25 @@ class Site extends SiteModule
 
     public function getPanggilAntrian()
     {
+      $this->setTemplate(false);
       $res = [];
-
       $date = date('Y-m-d');
-      $sql = $this->db()->pdo()->prepare("SELECT * FROM mlite_antrian_loket WHERE status = 1 AND postdate = '$date' ORDER BY noantrian ASC");
+
+      // Ambil panggilan antrian TERAKHIR (kd DESC) yang berstatus 1 hari ini
+      $sql = $this->db()->pdo()->prepare("SELECT * FROM mlite_antrian_loket WHERE status = 1 AND postdate = '$date' ORDER BY kd DESC LIMIT 1");
 
       if($sql) {
-          //$data  = $query->fetch_object();
           $sql->execute();
-          $data = $sql->fetchAll(\PDO::FETCH_OBJ);;
-          //print_r($data);
-          // code...
-          switch (strtolower($data[0]->type)) {
+          $data = $sql->fetchAll(\PDO::FETCH_OBJ);
+          if (empty($data)) {
+              header('Content-Type: application/json');
+              echo json_encode(['status' => false]);
+              exit();
+          }
+
+          $item = $data[0];
+          $type = strtolower($item->type);
+          switch ($type) {
               case 'loket':
                   $kode = 'a';
                   break;
@@ -1763,24 +2263,45 @@ class Site extends SiteModule
               case 'apotek':
                   $kode = 'f';
                   break;
+              case 'geriatri':
+                  $kode = 'g';
+                  break;
               default:
-                  $kode = 'ahhay';
+                  $kode = 'a';
                   break;
           }
 
-          //$terbilang = Terbilang::convert($data->noantrian);
-          $terbilang = strtolower(terbilang($data[0]->noantrian));
-          $loket = strtolower(terbilang($data[0]->loket));
-          $text = "antrian $kode $terbilang counter $loket";
+          $numAntrian = intval($item->noantrian);
+          if ($numAntrian <= 0) $numAntrian = 1;
+          $numLoket = intval($item->loket);
+          if ($numLoket <= 0) $numLoket = 1;
+
+          $terbilang = strtolower(terbilang($numAntrian));
+          $loketTerbilang = strtolower(terbilang($numLoket));
+          
+          $sebutan = strtolower($this->settings->get('anjungan.sebutan_loket') ?: 'loket');
+          $sebutanAudio = ($sebutan == 'konter' || $sebutan == 'counter') ? 'counter' : 'loket';
+
+          // Audio sequence: Chime notification -> antrian -> huruf -> nomor -> loket/counter -> nomor loket
+          $text = "notification antrian $kode $terbilang $sebutanAudio $loketTerbilang";
+
+          // Selesaikan status antrian ini dan antrian lama yang tertinggal agar tidak berulang/stuck
+          $this->db('mlite_antrian_loket')->where('kd', $item->kd)->save(['status' => 2, 'end_time' => date('H:i:s')]);
+          $this->db('mlite_antrian_loket')->where('postdate', $date)->where('kd', '<=', $item->kd)->where('status', 1)->save(['status' => 2, 'end_time' => date('H:i:s')]);
 
           $res = [
-              'id' => $data[0]->kd,
+              'id' => $item->kd,
               'status' => true,
-              'type' => $data[0]->type,
+              'type' => $item->type,
               'kode' => $kode,
-              'noantrian' => $data[0]->noantrian,
-              'loket' => $data[0]->loket,
-              'panggil' => explode(" ", $text)
+              'noantrian' => sprintf("%03d", $numAntrian),
+              'raw_noantrian' => $numAntrian,
+              'loket' => (string) $numLoket,
+              'sebutan' => ($sebutanAudio == 'counter') ? 'Konter' : 'Loket',
+              'suara_mode' => $this->settings->get('anjungan.suara_panggilan_mode') ?: 'tts',
+              'suara_format' => $this->settings->get('anjungan.suara_panggilan_format') ?: 'di',
+              'suara_penyebutan' => $this->settings->get('anjungan.suara_panggilan_penyebutan') ?: 'kode',
+              'panggil' => array_values(array_filter(explode(" ", $text)))
           ];
 
       } else {
@@ -1789,59 +2310,267 @@ class Site extends SiteModule
           ];
       }
 
-      die(json_encode($res));
-
+      header('Content-Type: application/json');
+      echo json_encode($res);
       exit();
     }
 
     public function getPanggilSelesai()
     {
-      if(!isset($_GET['id']) || $_GET['id'] == '') die(json_encode(array('status' => false)));
+      $this->setTemplate(false);
+      header('Content-Type: application/json');
+      if(!isset($_GET['id']) || $_GET['id'] == '') {
+        echo json_encode(['status' => false]);
+        exit();
+      }
       $kode  = $_GET['id'];
-      $query = $this->db('mlite_antrian_loket')->where('kd', $kode)->update('status', 2);
-      if($query) {
-          $res = [
-              'status' => true,
-              'message' => 'Berhasil update',
-          ];
-      } else {
-          $res = [
-              'status' => false,
-              'message' => 'Gagal update',
-          ];
+      $query = $this->db('mlite_antrian_loket')->where('kd', $kode)->save(['status' => 2, 'end_time' => date('H:i:s')]);
+      echo json_encode([
+          'status' => true,
+          'message' => 'Berhasil update status panggilan'
+      ]);
+      exit();
+    }
+
+    public function getAntrianPoliStatus()
+    {
+      $this->setTemplate(false);
+      header('Content-Type: application/json');
+
+      $date = date('Y-m-d');
+      $kd_poli = $_GET['kd_poli'] ?? '';
+      $set_nomor = $this->settings->get('anjungan.panggil_poli_nomor') ?: '';
+      $set_nama = $this->settings->get('anjungan.panggil_poli_nama') ?: '';
+      $set_dokter = $this->settings->get('anjungan.panggil_poli_dokter') ?: '';
+      $set_kd_poli = $this->settings->get('anjungan.panggil_poli_kd_poli') ?: '';
+      $set_tujuan = $this->settings->get('anjungan.panggil_poli_tujuan') ?: '';
+      $set_tanggal = $this->settings->get('anjungan.panggil_poli_tanggal') ?: '';
+      $set_time = intval($this->settings->get('anjungan.panggil_poli_time') ?: 0);
+
+      $is_active = ($set_tanggal == $date && !empty($set_nomor));
+      if(!empty($kd_poli) && $kd_poli != $set_kd_poli) {
+        $is_active = false;
       }
 
-      die(json_encode($res));
+      echo json_encode([
+        'status' => $is_active,
+        'nomor' => sprintf("%03d", intval($set_nomor)),
+        'nama' => $set_nama,
+        'dokter' => $set_dokter,
+        'kd_poli' => $set_kd_poli,
+        'poli' => $set_tujuan,
+        'time' => $set_time,
+        'date' => $set_tanggal
+      ]);
       exit();
     }
 
     public function getSetPanggil()
     {
-      if(!isset($_GET['type']) || $_GET['type'] == '') die(json_encode(array('status' => false,'message' => 'Gagal Type')));
-      $type = 'CS';
-      if($_GET['type'] == 'loket') {
-        $type = 'Loket';
+      $this->setTemplate(false);
+      header('Content-Type: application/json');
+      $typeParam = strtolower($_GET['type'] ?? 'loket');
+      $type = 'Loket';
+      if($typeParam == 'cs') {
+        $type = 'CS';
       }
-      if($_GET['type'] == 'apotek') {
+      if($typeParam == 'apotek') {
         $type = 'Apotek';
       }
-      $noantrian  = $_GET['noantrian'];
-      $loket  = $_GET['loket'];
+      if($typeParam == 'geriatri') {
+        $type = 'Geriatri';
+      }
+      $noantrian  = intval($_GET['noantrian'] ?? 1);
+      if ($noantrian <= 0) $noantrian = 1;
+      $loket  = intval($_GET['loket'] ?? 1);
+      if ($loket <= 0) $loket = 1;
       $date = date('Y-m-d');
-      $query = $this->db('mlite_antrian_loket')->where('type', $type)->where('noantrian', $noantrian)->where('postdate', $date)->update(['status' => 1, 'loket' => $loket]);
-      if($query) {
-          $res = [
-              'status' => true,
-              'message' => 'Berhasil update' .$date,
-          ];
+      $silent = isset($_GET['silent']) && ($_GET['silent'] == '1' || $_GET['silent'] == 'true');
+      $targetStatus = $silent ? 2 : 1;
+
+      // Selesaikan panggilan aktif sebelumnya hari ini
+      $this->db('mlite_antrian_loket')
+        ->where('postdate', $date)
+        ->where('type', $type)
+        ->where('status', 1)
+        ->save(['status' => 2, 'end_time' => date('H:i:s')]);
+
+      $cek = $this->db('mlite_antrian_loket')->where('type', $type)->where('noantrian', $noantrian)->where('postdate', $date)->oneArray();
+      if ($cek) {
+          $this->db('mlite_antrian_loket')->where('kd', $cek['kd'])->save([
+              'status' => $targetStatus,
+              'loket' => $loket,
+              'start_time' => date('H:i:s')
+          ]);
       } else {
-          $res = [
-              'status' => false,
-              'message' => 'Gagal update',
-          ];
+          $this->db('mlite_antrian_loket')->save([
+              'type' => $type,
+              'noantrian' => $noantrian,
+              'loket' => $loket,
+              'postdate' => $date,
+              'start_time' => date('H:i:s'),
+              'end_time' => '00:00:00',
+              'status' => $targetStatus
+          ]);
       }
 
-      die(json_encode($res));
+      // Update settings agar tampilan layar display sinkron seketika
+      $settingFieldNum = 'panggil_' . strtolower($type) . '_nomor';
+      $settingFieldLoket = 'panggil_' . strtolower($type);
+      $settingFieldDate = 'panggil_' . strtolower($type) . '_tanggal';
+      $this->settings->set('anjungan.' . $settingFieldNum, $noantrian);
+      $this->settings->set('anjungan.' . $settingFieldLoket, $loket);
+      $this->settings->set('anjungan.' . $settingFieldDate, $date);
+
+      echo json_encode([
+          'status' => true,
+          'noantrian' => sprintf("%03d", $noantrian),
+          'raw_noantrian' => $noantrian,
+          'loket' => (string) $loket,
+          'type' => $type,
+          'silent' => $silent,
+          'message' => $silent ? ('Nomor antrian ' . $type . ' nomor ' . $noantrian . ' disinkronkan ke loket ' . $loket . ' (tanpa suara)') : ('Berhasil memanggil antrian ' . $type . ' nomor ' . $noantrian . ' di loket ' . $loket)
+      ]);
+      exit();
+    }
+
+    public function getSetPanggilNext()
+    {
+      $this->setTemplate(false);
+      header('Content-Type: application/json');
+      $typeParam = strtolower($_GET['type'] ?? 'loket');
+      $type = 'Loket';
+      if($typeParam == 'cs') $type = 'CS';
+      if($typeParam == 'apotek') $type = 'Apotek';
+      if($typeParam == 'geriatri') $type = 'Geriatri';
+
+      $loket = intval($_GET['loket'] ?? 1);
+      if ($loket <= 0) $loket = 1;
+      $date = date('Y-m-d');
+
+      // NEXT/SKIP HARUS SELALU SENYAP (STATUS = 2), TIDAK BOLEH MEMICU SUARA PANGGILAN
+      $targetStatus = 2;
+
+      $settingFieldNum = 'panggil_' . strtolower($type) . '_nomor';
+      $settingFieldLoket = 'panggil_' . strtolower($type);
+      $settingFieldDate = 'panggil_' . strtolower($type) . '_tanggal';
+
+      // 1. Cek antrian yang berstatus 0 (menunggu tiket diambil dari anjungan) hari ini
+      $waiting = $this->db('mlite_antrian_loket')
+        ->where('type', $type)
+        ->where('postdate', $date)
+        ->where('status', 0)
+        ->asc('CAST(noantrian AS UNSIGNED)')
+        ->oneArray();
+
+      if (!empty($waiting)) {
+        $nextNo = intval($waiting['noantrian']);
+        $targetKd = $waiting['kd'];
+      } else {
+        // 2. Jika tidak ada yang berstatus 0, ambil nomor antrian tertinggi hari ini
+        $latest = $this->db('mlite_antrian_loket')
+          ->select('MAX(CAST(noantrian AS UNSIGNED)) as max_no')
+          ->where('type', $type)
+          ->where('postdate', $date)
+          ->oneArray();
+
+        if (!empty($latest['max_no'])) {
+          $nextNo = intval($latest['max_no']) + 1;
+        } else {
+          // Awal hari: jika belum ada antrian sama sekali hari ini, mulai dari 1
+          $nextNo = 1;
+        }
+        $targetKd = null;
+      }
+
+      if ($nextNo <= 0) $nextNo = 1;
+
+      // Bersihkan SEMUA status 1 hari ini agar tidak ada suara tertinggal yang berbunyi
+      $this->db('mlite_antrian_loket')
+        ->where('postdate', $date)
+        ->where('status', 1)
+        ->save(['status' => 2, 'end_time' => date('H:i:s')]);
+
+      if ($targetKd) {
+        $this->db('mlite_antrian_loket')->where('kd', $targetKd)->save([
+          'status' => $targetStatus,
+          'loket' => $loket,
+          'start_time' => date('H:i:s')
+        ]);
+      } else {
+        $cek = $this->db('mlite_antrian_loket')->where('type', $type)->where('noantrian', $nextNo)->where('postdate', $date)->oneArray();
+        if ($cek) {
+          $this->db('mlite_antrian_loket')->where('kd', $cek['kd'])->save([
+            'status' => $targetStatus,
+            'loket' => $loket,
+            'start_time' => date('H:i:s')
+          ]);
+        } else {
+          $this->db('mlite_antrian_loket')->save([
+            'type' => $type,
+            'noantrian' => $nextNo,
+            'loket' => $loket,
+            'postdate' => $date,
+            'start_time' => date('H:i:s'),
+            'end_time' => '00:00:00',
+            'status' => $targetStatus
+          ]);
+        }
+      }
+
+      $this->settings->set('anjungan.' . $settingFieldNum, $nextNo);
+      $this->settings->set('anjungan.' . $settingFieldLoket, $loket);
+      $this->settings->set('anjungan.' . $settingFieldDate, $date);
+
+      echo json_encode([
+          'status' => true,
+          'noantrian' => sprintf("%03d", $nextNo),
+          'raw_noantrian' => $nextNo,
+          'loket' => (string) $loket,
+          'type' => $type,
+          'silent' => true,
+          'message' => 'Nomor antrian ' . $type . ' nomor ' . $nextNo . ' disiapkan di loket ' . $loket . ' (tanpa suara)'
+      ]);
+      exit();
+    }
+
+    public function getSetSkip()
+    {
+      $this->setTemplate(false);
+      header('Content-Type: application/json');
+      $typeParam = strtolower($_GET['type'] ?? 'loket');
+      $type = 'Loket';
+      if($typeParam == 'cs') $type = 'CS';
+      if($typeParam == 'apotek') $type = 'Apotek';
+      if($typeParam == 'geriatri') $type = 'Geriatri';
+
+      $noantrian = intval($_GET['noantrian'] ?? 0);
+      $kd = intval($_GET['kd'] ?? 0);
+      $date = date('Y-m-d');
+
+      if ($kd > 0) {
+        $this->db('mlite_antrian_loket')->where('kd', $kd)->save([
+          'status' => 4,
+          'end_time' => date('H:i:s')
+        ]);
+      } elseif ($noantrian > 0) {
+        $this->db('mlite_antrian_loket')
+          ->where('type', $type)
+          ->where('noantrian', $noantrian)
+          ->where('postdate', $date)
+          ->save([
+            'status' => 4,
+            'end_time' => date('H:i:s')
+          ]);
+      } else {
+        echo json_encode(['status' => false, 'message' => 'Parameter nomor antrian tidak valid']);
+        exit();
+      }
+
+      echo json_encode([
+        'status' => true,
+        'message' => 'Antrian ' . $noantrian . ' berhasil ditandai sebagai dilewati (skip).'
+      ]);
       exit();
     }
 
@@ -1860,6 +2589,9 @@ class Site extends SiteModule
       }
       if($_GET['type'] == 'apotek') {
         $type = 'Apotek';
+      }
+      if($_GET['type'] == 'geriatri') {
+        $type = 'Geriatri';
       }
 
       if(strlen($_GET['no_rkm_medis']) != 6) die(json_encode(array('status' => false,'message' => 'Gagal! Nomor Rekam Medis Tidak Valid')));
@@ -1899,152 +2631,124 @@ class Site extends SiteModule
 
     public function getAjax()
     {
+      $this->setTemplate(false);
       $show = isset($_GET['show']) ? $_GET['show'] : "";
       switch($show){
        default:
+        exit();
         break;
         case "tampilloket":
-          $result = $this->db('mlite_antrian_loket')->select('noantrian')->where('type', 'Loket')->where('postdate', date('Y-m-d'))->desc('start_time')->oneArray();
-          $noantrian = '';
-          if($result) {
-            $noantrian = $result['noantrian'];
-          }
-        	if($noantrian > 0) {
-        		$next_antrian = $noantrian + 1;
-        	} else {
-        		$next_antrian = 1;
-        	}
-        	echo '<div id="nomernya" align="center">';
-          echo '<h1 class="display-1">';
-          echo 'A'.$next_antrian;
+          $result = $this->db('mlite_antrian_loket')->select('MAX(CAST(noantrian AS UNSIGNED)) as max_no')->where('type', 'Loket')->where('postdate', date('Y-m-d'))->oneArray();
+          $noantrian = !empty($result['max_no']) ? intval($result['max_no']) : 0;
+          $next_antrian = $noantrian + 1;
+          echo '<div id="nomernya" align="center">';
+          echo '<h1 class="display-1" style="font-weight:bold;color:#28a745;">';
+          echo 'A-'.sprintf("%03d", $next_antrian);
           echo '</h1>';
-          echo '['.date('Y-m-d').']';
+          echo '<span class="badge badge-light" style="font-size:16px;">['.date('d-m-Y').']</span>';
           echo '</div>';
           echo '<br>';
+          exit();
         break;
         case "printloket":
-          $result = $this->db('mlite_antrian_loket')->select('noantrian')->where('type', 'Loket')->where('postdate', date('Y-m-d'))->desc('start_time')->oneArray();
-          $noantrian = '';
-          if($result) {
-            $noantrian = $result['noantrian'];
-          }
-        	if($noantrian > 0) {
-        		$next_antrian = $noantrian + 1;
-        	} else {
-        		$next_antrian = 1;
-        	}
-        	echo '<div id="nomernya" align="center">';
-          echo '<h1 class="display-1">';
-          echo 'A'.$next_antrian;
+          $result = $this->db('mlite_antrian_loket')->select('MAX(CAST(noantrian AS UNSIGNED)) as max_no')->where('type', 'Loket')->where('postdate', date('Y-m-d'))->oneArray();
+          $noantrian = !empty($result['max_no']) ? intval($result['max_no']) : 0;
+          $next_antrian = $noantrian + 1;
+          echo '<div id="nomernya" align="center">';
+          echo '<h1 class="display-1" style="font-weight:bold;color:#28a745;">';
+          echo 'A-'.sprintf("%03d", $next_antrian);
           echo '</h1>';
-          echo '['.date('Y-m-d').']';
+          echo '<span class="badge badge-light" style="font-size:16px;">['.date('d-m-Y').']</span>';
           echo '</div>';
           echo '<br>';
-          ?>
-          <script>
-        	$(document).ready(function(){
-        		$("#btnKRM").on('click', function(){
-        			$("#formloket").submit(function(e){
-                e.preventDefault();
-                e.stopImmediatePropagation();
-        				$.ajax({
-        					url: "<?php echo url().'/anjungan/ajax?show=simpanloket&noantrian='.$next_antrian; ?>",
-        					type:"POST",
-        					data:$(this).serialize(),
-        					success:function(data){
-        						setTimeout('$("#loading").hide()',1000);
-        						//window.location.href = "{?=url('anjungan/pasien')?}";
-        						}
-        					});
-        				return false;
-        			});
-        		});
-        	})
-        	</script>
-          <?php
+          exit();
         break;
         case "simpanloket":
+          $result = $this->db('mlite_antrian_loket')->select('MAX(CAST(noantrian AS UNSIGNED)) as max_no')->where('type', 'Loket')->where('postdate', date('Y-m-d'))->oneArray();
+          $last_no = !empty($result['max_no']) ? intval($result['max_no']) : 0;
+          $next_antrian = $last_no + 1;
+          if (isset($_REQUEST['noantrian']) && intval($_REQUEST['noantrian']) > 0) {
+            $next_antrian = intval($_REQUEST['noantrian']);
+          }
           $this->db('mlite_antrian_loket')
             ->save([
               'type' => 'Loket',
-              'noantrian' => $_GET['noantrian'],
+              'noantrian' => $next_antrian,
               'postdate' => date('Y-m-d'),
               'start_time' => date('H:i:s'),
-              'end_time' => '00:00:00'
+              'end_time' => '00:00:00',
+              'status' => 0
             ]);
-          //redirect(url('anjungan/pasien'));
-        break;
+          header('Content-Type: application/json');
+          echo json_encode([
+            'status' => 'ok',
+            'noantrian' => $next_antrian,
+            'formatted' => 'A-' . sprintf("%03d", $next_antrian),
+            'type' => 'Loket',
+            'nama_loket' => 'Loket Pendaftaran',
+            'nama_instansi' => $this->settings->get('settings.nama_instansi'),
+            'alamat' => $this->settings->get('settings.alamat'),
+            'nomor_telepon' => $this->settings->get('settings.nomor_telepon'),
+            'tanggal' => date('d-m-Y'),
+            'jam' => date('H:i:s')
+          ]);
+          exit();
         case "tampilcs":
-          $result = $this->db('mlite_antrian_loket')->select('noantrian')->where('type', 'CS')->where('postdate', date('Y-m-d'))->desc('start_time')->oneArray();
-          $noantrian = '';
-          if($result) {
-            $noantrian = $result['noantrian'];
-          }
-        	if($noantrian > 0) {
-        		$next_antrian = $noantrian + 1;
-        	} else {
-        		$next_antrian = 1;
-        	}
-        	echo '<div id="nomernya" align="center">';
-          echo '<h1 class="display-1">';
-          echo 'B'.$next_antrian;
+          $result = $this->db('mlite_antrian_loket')->select('MAX(CAST(noantrian AS UNSIGNED)) as max_no')->where('type', 'CS')->where('postdate', date('Y-m-d'))->oneArray();
+          $noantrian = !empty($result['max_no']) ? intval($result['max_no']) : 0;
+          $next_antrian = $noantrian + 1;
+          echo '<div id="nomernya" align="center">';
+          echo '<h1 class="display-1" style="font-weight:bold;color:#007bff;">';
+          echo 'B-'.sprintf("%03d", $next_antrian);
           echo '</h1>';
-          echo '['.date('Y-m-d').']';
+          echo '<span class="badge badge-light" style="font-size:16px;">['.date('d-m-Y').']</span>';
           echo '</div>';
           echo '<br>';
+          exit();
         break;
         case "printcs":
-          $result = $this->db('mlite_antrian_loket')->select('noantrian')->where('type', 'CS')->where('postdate', date('Y-m-d'))->desc('start_time')->oneArray();
-          $noantrian = '';
-          if($result) {
-            $noantrian = $result['noantrian'];
-          }
-        	if($noantrian > 0) {
-        		$next_antrian = $noantrian + 1;
-        	} else {
-        		$next_antrian = 1;
-        	}
-        	echo '<div id="nomernya" align="center">';
-          echo '<h1 class="display-1">';
-          echo 'B'.$next_antrian;
+          $result = $this->db('mlite_antrian_loket')->select('MAX(CAST(noantrian AS UNSIGNED)) as max_no')->where('type', 'CS')->where('postdate', date('Y-m-d'))->oneArray();
+          $noantrian = !empty($result['max_no']) ? intval($result['max_no']) : 0;
+          $next_antrian = $noantrian + 1;
+          echo '<div id="nomernya" align="center">';
+          echo '<h1 class="display-1" style="font-weight:bold;color:#007bff;">';
+          echo 'B-'.sprintf("%03d", $next_antrian);
           echo '</h1>';
-          echo '['.date('Y-m-d').']';
+          echo '<span class="badge badge-light" style="font-size:16px;">['.date('d-m-Y').']</span>';
           echo '</div>';
           echo '<br>';
-          ?>
-          <script>
-        	$(document).ready(function(){
-        		$("#btnKRMCS").on('click', function(){
-        			$("#formcs").submit(function(e){
-                e.preventDefault();
-                e.stopImmediatePropagation();
-        				$.ajax({
-        					url: "<?php echo url().'/anjungan/ajax?show=simpancs&noantrian='.$next_antrian; ?>",
-        					type:"POST",
-        					data:$(this).serialize(),
-        					success:function(data){
-        						setTimeout('$("#loading").hide()',1000);
-        						//window.location.href = "{?=url('anjungan/pasien')?}";
-        						}
-        					});
-        				return false;
-        			});
-        		});
-        	})
-        	</script>
-          <?php
+          exit();
         break;
         case "simpancs":
+          $result = $this->db('mlite_antrian_loket')->select('MAX(CAST(noantrian AS UNSIGNED)) as max_no')->where('type', 'CS')->where('postdate', date('Y-m-d'))->oneArray();
+          $last_no = !empty($result['max_no']) ? intval($result['max_no']) : 0;
+          $next_antrian = $last_no + 1;
+          if (isset($_REQUEST['noantrian']) && intval($_REQUEST['noantrian']) > 0) {
+            $next_antrian = intval($_REQUEST['noantrian']);
+          }
           $this->db('mlite_antrian_loket')
             ->save([
               'type' => 'CS',
-              'noantrian' => $_GET['noantrian'],
+              'noantrian' => $next_antrian,
               'postdate' => date('Y-m-d'),
               'start_time' => date('H:i:s'),
-              'end_time' => '00:00:00'
+              'end_time' => '00:00:00',
+              'status' => 0
             ]);
-          //redirect(url('anjungan/pasien'));
-        break;
+          header('Content-Type: application/json');
+          echo json_encode([
+            'status' => 'ok',
+            'noantrian' => $next_antrian,
+            'formatted' => 'B-' . sprintf("%03d", $next_antrian),
+            'type' => 'CS',
+            'nama_loket' => 'Layanan Pelanggan (CS)',
+            'nama_instansi' => $this->settings->get('settings.nama_instansi'),
+            'alamat' => $this->settings->get('settings.alamat'),
+            'nomor_telepon' => $this->settings->get('settings.nomor_telepon'),
+            'tanggal' => date('d-m-Y'),
+            'jam' => date('H:i:s')
+          ]);
+          exit();
 
         case "tampilapotek":
           $result = $this->db('mlite_antrian_loket')->select('noantrian')->where('type', 'Apotek')->where('postdate', date('Y-m-d'))->desc('start_time')->oneArray();
@@ -2064,6 +2768,19 @@ class Site extends SiteModule
           echo '['.date('Y-m-d').']';
           echo '</div>';
           echo '<br>';
+        break;
+        case "tampilgeriatri":
+          $result = $this->db('mlite_antrian_loket')->select('MAX(CAST(noantrian AS UNSIGNED)) as max_no')->where('type', 'Geriatri')->where('postdate', date('Y-m-d'))->oneArray();
+          $noantrian = !empty($result['max_no']) ? intval($result['max_no']) : 0;
+          $next_antrian = $noantrian + 1;
+          echo '<div id="nomernya" align="center">';
+          echo '<h1 class="display-1" style="color:#e74c3c;font-weight:bold;">';
+          echo 'G-'.sprintf("%03d", $next_antrian);
+          echo '</h1>';
+          echo '<span class="badge badge-light" style="font-size:16px;">['.date('d-m-Y').']</span>';
+          echo '</div>';
+          echo '<br>';
+          exit();
         break;
         case "printapotek":
           $result = $this->db('mlite_antrian_loket')->select('noantrian')->where('type', 'Apotek')->where('postdate', date('Y-m-d'))->desc('start_time')->oneArray();
@@ -2150,35 +2867,74 @@ class Site extends SiteModule
             }
           //redirect(url('anjungan/pasien'));
         break;
+        case "printgeriatri":
+          $result = $this->db('mlite_antrian_loket')->select('noantrian')->where('type', 'Geriatri')->where('postdate', date('Y-m-d'))->desc('start_time')->oneArray();
+          $noantrian = '';
+          if($result) {
+            $noantrian = $result['noantrian'];
+          }
+        	if($noantrian > 0) {
+        		$next_antrian = $noantrian + 1;
+        	} else {
+        		$next_antrian = 1;
+        	}
+        	echo '<div id="nomernya" align="center">';
+          echo '<h1 class="display-1" style="color:#e74c3c;">';
+          echo 'G-'.sprintf("%03d", $next_antrian);
+          echo '</h1>';
+          echo '['.date('Y-m-d').']';
+          echo '</div>';
+          echo '<br>';
+        break;
+        case "simpangeriatri":
+          $result = $this->db('mlite_antrian_loket')->select('MAX(CAST(noantrian AS UNSIGNED)) as max_no')->where('type', 'Geriatri')->where('postdate', date('Y-m-d'))->oneArray();
+          $last_no = !empty($result['max_no']) ? intval($result['max_no']) : 0;
+          $next_antrian = $last_no + 1;
+          if (isset($_REQUEST['noantrian']) && intval($_REQUEST['noantrian']) > 0) {
+            $next_antrian = intval($_REQUEST['noantrian']);
+          }
+          $this->db('mlite_antrian_loket')
+            ->save([
+              'type' => 'Geriatri',
+              'noantrian' => $next_antrian,
+              'no_rkm_medis' => $_POST['no_rkm_medis'] ?? '',
+              'postdate' => date('Y-m-d'),
+              'start_time' => date('H:i:s'),
+              'end_time' => '00:00:00',
+              'status' => 0
+            ]);
+          header('Content-Type: application/json');
+          echo json_encode([
+            'status' => 'ok',
+            'noantrian' => $next_antrian,
+            'formatted' => 'G-' . sprintf("%03d", $next_antrian),
+            'type' => 'Geriatri',
+            'nama_loket' => 'PASIEN PRIORITAS',
+            'nama_instansi' => $this->settings->get('settings.nama_instansi'),
+            'alamat' => $this->settings->get('settings.alamat'),
+            'nomor_telepon' => $this->settings->get('settings.nomor_telepon'),
+            'tanggal' => date('d-m-Y'),
+            'jam' => date('H:i:s')
+          ]);
+          exit();
+        break;
         case "loket":
-          //$antrian = $this->db('antriloket')->oneArray();
-          //echo $antrian['loket'];
-          echo $this->settings->get('anjungan.panggil_loket');
+          $loketDB = $this->db('mlite_antrian_loket')->select('loket')->where('type', 'Loket')->where('postdate', date('Y-m-d'))->where('status', '>=', 1)->desc('kd')->oneArray();
+          echo !empty($loketDB['loket']) ? $loketDB['loket'] : ($this->settings->get('anjungan.panggil_loket') ?: 1);
         break;
         case "antriloket":
-          //$antrian = $this->db('antriloket')->oneArray();
-          //$antrian = $antrian['antrian'] - 1;
-          $antrian = $this->settings->get('anjungan.panggil_loket_nomor') - 1;
-          if($antrian == '-1') {
-            echo '0';
-          } else {
-            echo $antrian;
-          }
+          $loketDB = $this->db('mlite_antrian_loket')->select('noantrian')->where('type', 'Loket')->where('postdate', date('Y-m-d'))->where('status', '>=', 1)->desc('kd')->oneArray();
+          $antrian = !empty($loketDB['noantrian']) ? intval($loketDB['noantrian']) : 0;
+          echo $antrian;
         break;
         case "cs":
-          //$antrian = $this->db('antrics')->oneArray();
-          //echo $antrian['loket'];
-          echo $this->settings->get('anjungan.panggil_cs');
+          $csDB = $this->db('mlite_antrian_loket')->select('loket')->where('type', 'CS')->where('postdate', date('Y-m-d'))->where('status', '>=', 1)->desc('kd')->oneArray();
+          echo !empty($csDB['loket']) ? $csDB['loket'] : ($this->settings->get('anjungan.panggil_cs') ?: 1);
         break;
         case "antrics":
-          //$antrian = $this->db('antrics')->oneArray();
-          //$antrian = $antrian['antrian'] - 1;
-          $antrian = $this->settings->get('anjungan.panggil_cs_nomor') - 1;
-          if($antrian == '-1') {
-            echo '0';
-          } else {
-            echo $antrian;
-          }
+          $csDB = $this->db('mlite_antrian_loket')->select('noantrian')->where('type', 'CS')->where('postdate', date('Y-m-d'))->where('status', '>=', 1)->desc('kd')->oneArray();
+          $antrian = !empty($csDB['noantrian']) ? intval($csDB['noantrian']) : 0;
+          echo $antrian;
         break;
         case "get-skdp":
           if(!empty($_POST['no_rkm_medis'])){
@@ -2200,7 +2956,10 @@ class Site extends SiteModule
                   $data['result'] = '';
               }
               echo json_encode(htmlspecialchars_array($data));
+              exit();
           }
+          echo json_encode(['status' => 'err', 'message' => 'No RM tidak boleh kosong']);
+          exit();
         break;
 
         case "get-daftar":
@@ -2217,86 +2976,277 @@ class Site extends SiteModule
                   $data['result'] = '';
               }
               echo json_encode(htmlspecialchars_array($data));
+              exit();
           }
+          echo json_encode(['status' => 'err', 'message' => 'No RM tidak boleh kosong']);
+          exit();
         break;
 
         case "get-poli":
+          $this->setTemplate(false);
+          header('Content-Type: application/json');
           if(!empty($_POST['no_rkm_medis'])){
               $data = array();
-              if($this->db('reg_periksa')->where('no_rkm_medis', $_POST['no_rkm_medis'])->where('tgl_registrasi', $_POST['tgl_registrasi'])->oneArray()) {
+              $norm = $_POST['no_rkm_medis'];
+              $tanggal = !empty($_POST['tgl_registrasi']) ? $_POST['tgl_registrasi'] : date('Y-m-d');
+
+              // Cek apakah sudah terdaftar di tanggal tersebut
+              $cekDaftar = $this->db('reg_periksa')->where('no_rkm_medis', $norm)->where('tgl_registrasi', $tanggal)->oneArray();
+              if($cekDaftar) {
                 $data['status'] = 'exist';
                 $data['result'] = '';
-                echo json_encode(htmlspecialchars_array($data));
-              } else {
-                $tanggal = $_POST['tgl_registrasi'];
-                $tentukan_hari = date('D',strtotime($tanggal));
-                $day = array('Sun' => 'AKHAD', 'Mon' => 'SENIN', 'Tue' => 'SELASA', 'Wed' => 'RABU', 'Thu' => 'KAMIS', 'Fri' => 'JUMAT', 'Sat' => 'SABTU');
-                $hari=$day[$tentukan_hari];
-                $query = $this->db('jadwal')
-                  ->select(['kd_poli' => 'jadwal.kd_poli'])
-                  ->select(['nm_poli' => 'poliklinik.nm_poli'])
-                  ->select(['jam_mulai' => 'jadwal.jam_mulai'])
-                  ->select(['jam_selesai' => 'jadwal.jam_selesai'])
-                  ->join('poliklinik', 'poliklinik.kd_poli = jadwal.kd_poli')
-                  ->join('dokter', 'dokter.kd_dokter = jadwal.kd_dokter')
-                  ->like('jadwal.hari_kerja', $hari)
-                  ->toArray();
-                if(!empty($query)){
-                    $data['status'] = 'ok';
-                    $data['result'] = $query;
-                }else{
-                    $data['status'] = 'err';
-                    $data['result'] = '';
-                }
-                echo json_encode(htmlspecialchars_array($data));
+                $data['message'] = 'Pasien sudah terdaftar pada tanggal ' . $tanggal;
+                echo json_encode($data);
+                exit();
               }
-          }
-        break;
-        case "get-dokter":
-          if(!empty($_POST['kd_poli'])){
-              $tanggal = $_POST['tgl_registrasi'];
-              $tentukan_hari = date('D',strtotime($tanggal));
+
+              $tentukan_hari = date('D', strtotime($tanggal));
               $day = array('Sun' => 'AKHAD', 'Mon' => 'SENIN', 'Tue' => 'SELASA', 'Wed' => 'RABU', 'Thu' => 'KAMIS', 'Fri' => 'JUMAT', 'Sat' => 'SABTU');
-              $hari=$day[$tentukan_hari];
+              $hari = $day[$tentukan_hari] ?? 'SENIN';
+
+              // Poliklinik filter setting dari admin
+              $poliklinik_setting = $this->settings->get('anjungan.display_poli');
+
+              // 1. Coba cari dari tabel jadwal jika ada
+              $query = $this->db('jadwal')
+                ->select(['kd_poli' => 'jadwal.kd_poli'])
+                ->select(['nm_poli' => 'poliklinik.nm_poli'])
+                ->join('poliklinik', 'poliklinik.kd_poli = jadwal.kd_poli')
+                ->join('dokter', 'dokter.kd_dokter = jadwal.kd_dokter')
+                ->where('dokter.status', '1')
+                ->like('jadwal.hari_kerja', $hari);
+
+              if (!empty($poliklinik_setting)) {
+                  $query = $query->where('jadwal.kd_poli', 'IN', explode(',', $poliklinik_setting));
+              }
+              $rawPoli = $query->toArray();
+
+              // Deduplikasi poliklinik agar setiap poliklinik hanya tampil 1 kali di dropdown
+              $uniquePolis = [];
+              if (!empty($rawPoli)) {
+                  foreach ($rawPoli as $r) {
+                      $kp = $r['kd_poli'];
+                      if (!isset($uniquePolis[$kp])) {
+                          $uniquePolis[$kp] = [
+                              'kd_poli' => $kp,
+                              'nm_poli' => $r['nm_poli']
+                          ];
+                      }
+                  }
+              }
+
+              // 2. Fallback: Jika tabel jadwal kosong, ambil dari master poliklinik aktif
+              if (empty($uniquePolis)) {
+                  $pQuery = $this->db('poliklinik')->where('status', '1');
+                  if (!empty($poliklinik_setting)) {
+                      $pQuery = $pQuery->where('kd_poli', 'IN', explode(',', $poliklinik_setting));
+                  }
+                  $activePolis = $pQuery->toArray();
+                  if (empty($activePolis)) {
+                      $activePolis = $this->db('poliklinik')->where('status', '1')->toArray();
+                  }
+                  foreach ($activePolis as $ap) {
+                      // Skip unit non-klinis jika ada
+                      if (in_array($ap['kd_poli'], ['CSUL', 'UA', 'RANAP', '-'])) continue;
+                      $uniquePolis[$ap['kd_poli']] = [
+                          'kd_poli' => $ap['kd_poli'],
+                          'nm_poli' => $ap['nm_poli']
+                      ];
+                  }
+              }
+
+              $rows = array_values($uniquePolis);
+
+              if(!empty($rows)){
+                  $data['status'] = 'ok';
+                  $data['result'] = $rows;
+              }else{
+                  $data['status'] = 'err';
+                  $data['result'] = [];
+                  $data['message'] = 'Tidak ada poliklinik tersedia';
+              }
+              echo json_encode($data);
+              exit();
+          }
+          echo json_encode(['status' => 'err', 'message' => 'No RM kosong']);
+          exit();
+        break;
+
+        case "get-dokter":
+          $this->setTemplate(false);
+          header('Content-Type: application/json');
+          $kd_poli = !empty($_POST['kd_poli']) ? $_POST['kd_poli'] : '';
+          $tanggal = !empty($_POST['tgl_registrasi']) ? $_POST['tgl_registrasi'] : date('Y-m-d');
+
+          if(!empty($kd_poli)){
+              $tentukan_hari = date('D', strtotime($tanggal));
+              $day = array('Sun' => 'AKHAD', 'Mon' => 'SENIN', 'Tue' => 'SELASA', 'Wed' => 'RABU', 'Thu' => 'KAMIS', 'Fri' => 'JUMAT', 'Sat' => 'SABTU');
+              $hari = $day[$tentukan_hari] ?? 'SENIN';
               $data = array();
-              $result = $this->db('jadwal')
+
+              // Helper closure untuk menghitung pasien terdaftar untuk dokter & poli pada tanggal kunjungan
+              $hitungTerdaftar = function($kd_dok, $kp, $tgl) {
+                  $stmt1 = $this->db()->pdo()->prepare("SELECT COUNT(*) FROM reg_periksa WHERE kd_dokter = :kd_dok AND kd_poli = :kp AND tgl_registrasi = :tgl AND stts != 'Batal'");
+                  $stmt1->execute(['kd_dok' => $kd_dok, 'kp' => $kp, 'tgl' => $tgl]);
+                  $cnt1 = intval($stmt1->fetchColumn());
+
+                  $stmt2 = $this->db()->pdo()->prepare("SELECT COUNT(*) FROM booking_registrasi WHERE kd_dokter = :kd_dok AND kd_poli = :kp AND tanggal_periksa = :tgl AND status = 'Belum'");
+                  $stmt2->execute(['kd_dok' => $kd_dok, 'kp' => $kp, 'tgl' => $tgl]);
+                  $cnt2 = intval($stmt2->fetchColumn());
+
+                  $cnt3 = 0;
+                  try {
+                      $stmt3 = $this->db()->pdo()->prepare("SELECT COUNT(*) FROM mlite_jkn_booking_baru WHERE kd_dokter = :kd_dok AND kd_poli = :kp AND tanggal_periksa = :tgl AND status = 'Belum'");
+                      $stmt3->execute(['kd_dok' => $kd_dok, 'kp' => $kp, 'tgl' => $tgl]);
+                      $cnt3 = intval($stmt3->fetchColumn());
+                  } catch (\Throwable $e) {
+                      $cnt3 = 0;
+                  }
+
+                  return $cnt1 + $cnt2 + $cnt3;
+              };
+
+              // 1. Coba ambil dari tabel jadwal jika ada
+              $queryJadwal = $this->db('jadwal')
                 ->select(['kd_dokter' => 'jadwal.kd_dokter'])
                 ->select(['nm_dokter' => 'dokter.nm_dokter'])
+                ->select(['jam_mulai' => 'jadwal.jam_mulai'])
+                ->select(['jam_selesai' => 'jadwal.jam_selesai'])
                 ->select(['kuota' => 'jadwal.kuota'])
                 ->join('poliklinik', 'poliklinik.kd_poli = jadwal.kd_poli')
                 ->join('dokter', 'dokter.kd_dokter = jadwal.kd_dokter')
-                ->where('jadwal.kd_poli', $_POST['kd_poli'])
+                ->where('jadwal.kd_poli', $kd_poli)
+                ->where('dokter.status', '1')
                 ->like('jadwal.hari_kerja', $hari)
-                ->oneArray();
-              $check_kuota = $this->db('reg_periksa')
-                ->select(['count' => 'COUNT(DISTINCT no_rawat)'])
-                ->where('kd_poli', $_POST['kd_poli'])
-                ->where('tgl_registrasi', $_POST['tgl_registrasi'])
-                ->oneArray();
-              $curr_count = $check_kuota['count'];
-              $curr_kuota = $result['kuota'];
-              $online = $curr_kuota/2;
-              if($curr_count > $online) {
-                $data['status'] = 'limit';
-              } else {
-                $query = $this->db('jadwal')
-                  ->select(['kd_dokter' => 'jadwal.kd_dokter'])
-                  ->select(['nm_dokter' => 'dokter.nm_dokter'])
-                  ->join('poliklinik', 'poliklinik.kd_poli = jadwal.kd_poli')
-                  ->join('dokter', 'dokter.kd_dokter = jadwal.kd_dokter')
-                  ->where('jadwal.kd_poli', $_POST['kd_poli'])
-                  ->like('jadwal.hari_kerja', $hari)
-                  ->toArray();
-                if(!empty($query)){
-                    $data['status'] = 'ok';
-                    $data['result'] = $query;
-                }else{
-                    $data['status'] = 'err';
-                    $data['result'] = '';
-                }
-                echo json_encode(htmlspecialchars_array($data));
+                ->asc('jadwal.jam_mulai')
+                ->toArray();
+
+              $dokters = [];
+              if (!empty($queryJadwal)) {
+                  foreach ($queryJadwal as $j) {
+                      $kuota = intval($j['kuota'] ?? 0);
+                      $terdaftar = $hitungTerdaftar($j['kd_dokter'], $kd_poli, $tanggal);
+                      $sisa_kuota = null;
+                      $is_penuh = false;
+
+                      if ($kuota > 0) {
+                          $sisa_kuota = max(0, $kuota - $terdaftar);
+                          if ($sisa_kuota <= 0) {
+                              $is_penuh = true;
+                          }
+                      }
+
+                      $jam_mulai = !empty($j['jam_mulai']) ? substr($j['jam_mulai'], 0, 5) : '08:00';
+                      $jam_selesai = !empty($j['jam_selesai']) ? substr($j['jam_selesai'], 0, 5) : '14:00';
+
+                      $dokters[] = [
+                          'kd_dokter' => $j['kd_dokter'],
+                          'nm_dokter' => $j['nm_dokter'],
+                          'jam_mulai' => $jam_mulai,
+                          'jam_selesai' => $jam_selesai,
+                          'jam_praktek' => $jam_mulai . ' - ' . $jam_selesai,
+                          'kuota' => $kuota,
+                          'terdaftar' => $terdaftar,
+                          'sisa_kuota' => $sisa_kuota,
+                          'is_penuh' => $is_penuh
+                      ];
+                  }
               }
+
+              // 2. Fallback 1: Ambil dokter dari riwayat pelayanan di poliklinik ini (reg_periksa) jika jadwal belum ada
+              if (empty($dokters)) {
+                  $sql = "SELECT DISTINCT d.kd_dokter, d.nm_dokter 
+                          FROM reg_periksa r 
+                          JOIN dokter d ON d.kd_dokter = r.kd_dokter 
+                          WHERE r.kd_poli = :kd_poli AND d.status = '1' 
+                          ORDER BY d.nm_dokter ASC";
+                  $stmt = $this->db()->pdo()->prepare($sql);
+                  $stmt->execute(['kd_poli' => $kd_poli]);
+                  $rawDokters = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+                  foreach ($rawDokters as $d) {
+                      $terdaftar = $hitungTerdaftar($d['kd_dokter'], $kd_poli, $tanggal);
+                      $dokters[] = [
+                          'kd_dokter' => $d['kd_dokter'],
+                          'nm_dokter' => $d['nm_dokter'],
+                          'jam_mulai' => '08:00',
+                          'jam_selesai' => '14:00',
+                          'jam_praktek' => '08:00 - 14:00',
+                          'kuota' => 0,
+                          'terdaftar' => $terdaftar,
+                          'sisa_kuota' => null,
+                          'is_penuh' => false
+                      ];
+                  }
+              }
+
+              // 3. Fallback 2: Ambil dokter berdasarkan kesamaan kode spesialis poliklinik
+              if (empty($dokters)) {
+                  $sql = "SELECT d.kd_dokter, d.nm_dokter 
+                          FROM dokter d 
+                          JOIN poliklinik p ON p.kd_poli = :kd_poli
+                          WHERE d.status = '1' 
+                          AND (d.kd_sps = :kd_poli OR p.nm_poli LIKE CONCAT('%', d.kd_sps, '%') OR d.kd_sps LIKE CONCAT('%', :kd_poli, '%'))
+                          ORDER BY d.nm_dokter ASC";
+                  $stmt = $this->db()->pdo()->prepare($sql);
+                  $stmt->execute(['kd_poli' => $kd_poli]);
+                  $rawDokters = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+                  foreach ($rawDokters as $d) {
+                      $terdaftar = $hitungTerdaftar($d['kd_dokter'], $kd_poli, $tanggal);
+                      $dokters[] = [
+                          'kd_dokter' => $d['kd_dokter'],
+                          'nm_dokter' => $d['nm_dokter'],
+                          'jam_mulai' => '08:00',
+                          'jam_selesai' => '14:00',
+                          'jam_praktek' => '08:00 - 14:00',
+                          'kuota' => 0,
+                          'terdaftar' => $terdaftar,
+                          'sisa_kuota' => null,
+                          'is_penuh' => false
+                      ];
+                  }
+              }
+
+              // 4. Fallback 3: Seluruh dokter aktif
+              if (empty($dokters)) {
+                  $sql = "SELECT d.kd_dokter, d.nm_dokter 
+                          FROM dokter d 
+                          WHERE d.status = '1' 
+                          ORDER BY d.nm_dokter ASC LIMIT 30";
+                  $stmt = $this->db()->pdo()->prepare($sql);
+                  $stmt->execute();
+                  $rawDokters = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+                  foreach ($rawDokters as $d) {
+                      $terdaftar = $hitungTerdaftar($d['kd_dokter'], $kd_poli, $tanggal);
+                      $dokters[] = [
+                          'kd_dokter' => $d['kd_dokter'],
+                          'nm_dokter' => $d['nm_dokter'],
+                          'jam_mulai' => '08:00',
+                          'jam_selesai' => '14:00',
+                          'jam_praktek' => '08:00 - 14:00',
+                          'kuota' => 0,
+                          'terdaftar' => $terdaftar,
+                          'sisa_kuota' => null,
+                          'is_penuh' => false
+                      ];
+                  }
+              }
+
+              if(!empty($dokters)){
+                  $data['status'] = 'ok';
+                  $data['result'] = $dokters;
+              }else{
+                  $data['status'] = 'err';
+                  $data['result'] = [];
+                  $data['message'] = 'Dokter tidak ditemukan untuk poliklinik ini';
+              }
+              echo json_encode($data);
+              exit();
           }
+          echo json_encode(['status' => 'err', 'message' => 'Poli tidak boleh kosong']);
+          exit();
         break;
         case "get-namapoli":
           //$_POST['kd_poli'] = 'INT';
@@ -2311,7 +3261,10 @@ class Site extends SiteModule
                   $data['result'] = '';
               }
               echo json_encode(htmlspecialchars_array($data));
+              exit();
           }
+          echo json_encode(['status' => 'err', 'message' => 'No RM tidak boleh kosong']);
+          exit();
         break;
         case "get-namadokter":
           //$_POST['kd_dokter'] = 'DR001';
@@ -2326,66 +3279,119 @@ class Site extends SiteModule
                   $data['result'] = '';
               }
               echo json_encode(htmlspecialchars_array($data));
+              exit();
           }
+          echo json_encode(['status' => 'err', 'message' => 'No RM tidak boleh kosong']);
+          exit();
         break;
         case "post-registrasi":
           if(!empty($_POST['no_rkm_medis'])){
               $data = array();
               $date = date('Y-m-d');
+              $tgl_periksa = !empty($_POST['tgl_registrasi']) ? $_POST['tgl_registrasi'] : $date;
 
-              $_POST['no_reg']     = $this->core->setNoReg($_POST['kd_dokter'], $_POST['kd_poli']);
-              $_POST['hubunganpj'] = $this->core->getPasienInfo('keluarga', $_POST['no_rkm_medis']);
-              $_POST['almt_pj']    = $this->core->getPasienInfo('alamat', $_POST['no_rkm_medis']);
-              $_POST['p_jawab']    = $this->core->getPasienInfo('namakeluarga', $_POST['no_rkm_medis']);
-              $_POST['stts']       = 'Belum';
+              // Validasi kuota dokter jika kuota > 0
+              $tentukan_hari = date('D', strtotime($tgl_periksa));
+              $day = array('Sun' => 'AKHAD', 'Mon' => 'SENIN', 'Tue' => 'SELASA', 'Wed' => 'RABU', 'Thu' => 'KAMIS', 'Fri' => 'JUMAT', 'Sat' => 'SABTU');
+              $hari = $day[$tentukan_hari] ?? 'SENIN';
 
-              $cek_stts_daftar = $this->db('reg_periksa')->where('no_rkm_medis', $_POST['no_rkm_medis'])->count();
-              $_POST['stts_daftar'] = 'Baru';
-              if($cek_stts_daftar > 0) {
-                $_POST['stts_daftar'] = 'Lama';
+              $lockKeyApm = KuotaDokterService::acquireLock(
+                $this->db()->pdo(),
+                KuotaDokterService::buildLockKey($this->db()->pdo(), [
+                  'kd_dokter' => $_POST['kd_dokter'],
+                  'kd_poli'   => $_POST['kd_poli'],
+                  'tanggal'   => $tgl_periksa,
+                ])
+              );
+              if ($lockKeyApm === null && KuotaDokterService::wasLockTimedOut()) {
+                echo json_encode(['status' => 'err', 'message' => 'Sedang memproses antrean lain pada jadwal dokter ini. Silakan ulangi beberapa detik lagi.']);
+                exit();
               }
+              try {
+                $cekKuotaApm = KuotaDokterService::cek($this->db()->pdo(), [
+                  'kd_dokter'    => $_POST['kd_dokter'],
+                  'kd_poli'      => $_POST['kd_poli'],
+                  'tanggal'      => $tgl_periksa,
+                  'no_rkm_medis' => $_POST['no_rkm_medis'],
+                  'kd_pj'        => trim((string)($_POST['kd_pj'] ?? '')),
+                  'per_dokter'   => true,
+                  'include_bpjs_antrean' => true,
+                ]);
+                if (!empty($cekKuotaApm['dibatasi']) && empty($cekKuotaApm['boleh'])) {
+                  KuotaDokterService::releaseLock($this->db()->pdo(), $lockKeyApm);
+                  echo json_encode(['status' => 'err', 'message' => $cekKuotaApm['pesan']]);
+                  exit();
+                }
 
-              $biaya_reg = $this->db('poliklinik')->where('kd_poli', $_POST['kd_poli'])->oneArray();
-              $_POST['biaya_reg'] = $biaya_reg['registrasi'];
-              if($_POST['stts_daftar'] == 'Lama') {
-                $_POST['biaya_reg'] = $biaya_reg['registrasilama'];
+                $perDokApm = ($this->settings->get('settings.dokter_ralan_per_dokter') == 'true');
+                $_POST['no_reg']     = KuotaDokterService::nextNoRegTerpadu($this->db()->pdo(), $_POST['kd_dokter'], $_POST['kd_poli'], $tgl_periksa, $perDokApm);
+                $_POST['hubunganpj'] = $this->core->getPasienInfo('keluarga', $_POST['no_rkm_medis']);
+                $_POST['almt_pj']    = $this->core->getPasienInfo('alamat', $_POST['no_rkm_medis']);
+                $_POST['p_jawab']    = $this->core->getPasienInfo('namakeluarga', $_POST['no_rkm_medis']);
+                $_POST['stts']       = 'Belum';
+
+                $cek_stts_daftar = $this->db('reg_periksa')->where('no_rkm_medis', $_POST['no_rkm_medis'])->count();
+                $_POST['stts_daftar'] = 'Baru';
+                if($cek_stts_daftar > 0) {
+                  $_POST['stts_daftar'] = 'Lama';
+                }
+
+                $biaya_reg = $this->db('poliklinik')->where('kd_poli', $_POST['kd_poli'])->oneArray();
+                $_POST['biaya_reg'] = $biaya_reg['registrasi'];
+                if($_POST['stts_daftar'] == 'Lama') {
+                  $_POST['biaya_reg'] = $biaya_reg['registrasilama'];
+                }
+
+                $cek_status_poli = $this->db('reg_periksa')->where('no_rkm_medis', $_POST['no_rkm_medis'])->where('kd_poli', $_POST['kd_poli'])->count();
+                $_POST['status_poli'] = 'Baru';
+                if($cek_status_poli > 0) {
+                  $_POST['status_poli'] = 'Lama';
+                }
+
+                $tanggal = new \DateTime($this->core->getPasienInfo('tgl_lahir', $_POST['no_rkm_medis']));
+                $today = new \DateTime($date);
+                $y = $today->diff($tanggal)->y;
+                $m = $today->diff($tanggal)->m;
+                $d = $today->diff($tanggal)->d;
+
+                $umur="0";
+                $sttsumur="Th";
+                if($y>0){
+                    $umur=$y;
+                    $sttsumur="Th";
+                }else if($y==0){
+                    if($m>0){
+                        $umur=$m;
+                        $sttsumur="Bl";
+                    }else if($m==0){
+                        $umur=$d;
+                        $sttsumur="Hr";
+                    }
+                }
+                $_POST['umurdaftar'] = $umur;
+                $_POST['sttsumur'] = $sttsumur;
+                $_POST['status_lanjut']   = 'Ralan';
+                // $_POST['kd_pj']           = $this->settings->get('anjungan.carabayar_umum');
+                $_POST['status_bayar']    = 'Belum Bayar';
+                $_POST['no_rawat'] = $this->core->setNoRawat($date);
+                $_POST['jam_reg'] = date('H:i:s');
+
+                $query = $this->db('reg_periksa')->save($_POST);
+                if ($query) {
+                  KuotaDokterService::logPendaftaran($this->db()->pdo(), [
+                    'tanggal_periksa' => $tgl_periksa,
+                    'no_rawat'        => $_POST['no_rawat'],
+                    'no_rkm_medis'    => $_POST['no_rkm_medis'],
+                    'kd_poli'         => $_POST['kd_poli'],
+                    'kd_dokter'       => $_POST['kd_dokter'],
+                    'sumber'          => 'Anjungan Mandiri (APM)',
+                    'username'        => 'anjungan',
+                    'nama_user'       => 'Anjungan Mandiri (APM)',
+                  ]);
+                }
+              } finally {
+                KuotaDokterService::releaseLock($this->db()->pdo(), $lockKeyApm);
               }
-
-              $cek_status_poli = $this->db('reg_periksa')->where('no_rkm_medis', $_POST['no_rkm_medis'])->where('kd_poli', $_POST['kd_poli'])->count();
-              $_POST['status_poli'] = 'Baru';
-              if($cek_status_poli > 0) {
-                $_POST['status_poli'] = 'Lama';
-              }
-
-              $tanggal = new \DateTime($this->core->getPasienInfo('tgl_lahir', $_POST['no_rkm_medis']));
-              $today = new \DateTime($date);
-              $y = $today->diff($tanggal)->y;
-              $m = $today->diff($tanggal)->m;
-              $d = $today->diff($tanggal)->d;
-
-              $umur="0";
-              $sttsumur="Th";
-              if($y>0){
-                  $umur=$y;
-                  $sttsumur="Th";
-              }else if($y==0){
-                  if($m>0){
-                      $umur=$m;
-                      $sttsumur="Bl";
-                  }else if($m==0){
-                      $umur=$d;
-                      $sttsumur="Hr";
-                  }
-              }
-              $_POST['umurdaftar'] = $umur;
-              $_POST['sttsumur'] = $sttsumur;
-              $_POST['status_lanjut']   = 'Ralan';
-              // $_POST['kd_pj']           = $this->settings->get('anjungan.carabayar_umum');
-              $_POST['status_bayar']    = 'Belum Bayar';
-              $_POST['no_rawat'] = $this->core->setNoRawat($date);
-              $_POST['jam_reg'] = date('H:i:s');
-
-              $query = $this->db('reg_periksa')->save($_POST);
 
               $result = $this->db('reg_periksa')
                 ->select('reg_periksa.no_rkm_medis')
@@ -2415,48 +3421,409 @@ class Site extends SiteModule
                   $data['result'] = '';
               }
               echo json_encode(htmlspecialchars_array($data));
+              exit();
           }
+          echo json_encode(['status' => 'err', 'message' => 'No RM tidak boleh kosong']);
+          exit();
         break;
         case "loket-display":
-          $apotek = $this->db('mlite_antrian_loket')
-            ->select('noantrian')
-            ->select('loket')
-            ->where('type', 'Apotek')
-            ->where('postdate', date('Y-m-d'))
-            ->where('status', '>=', 1)
-            ->desc('kd')
-            ->oneArray();
+          $date = date('Y-m-d');
+          $display_card2 = $this->settings->get('anjungan.display_card2') ?: 'loket2';
+          $nama_loket_1 = $this->settings->get('anjungan.nama_loket_1') ?: 'Loket Pendaftaran 1';
+          $nama_loket_2 = $this->settings->get('anjungan.nama_loket_2') ?: 'Loket Pendaftaran 2';
+          $sebutanLoket = $this->settings->get('anjungan.sebutan_loket') ?: 'Loket';
 
+          $loketList = array_values(array_filter(array_map('trim', explode(',', $this->settings->get('anjungan.antrian_loket') ?: '1,2'))));
+          if (empty($loketList)) {
+            $loketList = ['1', '2'];
+          }
+          $loketFirst = isset($loketList[0]) ? intval($loketList[0]) : 1;
+          $loketSecond = isset($loketList[1]) ? intval($loketList[1]) : ($loketFirst + 1);
+
+          // Loket 1 (Loket pertama yang beroperasi)
+          $loket1DB = $this->db('mlite_antrian_loket')->select('noantrian')->select('loket')
+            ->where('type', 'Loket')->where('loket', $loketFirst)->where('postdate', $date)->where('status', '>=', 1)
+            ->desc('kd')->oneArray();
+          $noLoket1 = !empty($loket1DB['noantrian']) ? $loket1DB['noantrian'] : 0;
+
+          // Loket 2 (Loket kedua atau loket aktif lainnya)
+          $loket2DB = $this->db('mlite_antrian_loket')->select('noantrian')->select('loket')
+            ->where('type', 'Loket')->where('loket', $loketSecond)->where('postdate', $date)->where('status', '>=', 1)
+            ->desc('kd')->oneArray();
+          if (empty($loket2DB)) {
+            $loketOtherDB = $this->db('mlite_antrian_loket')->select('noantrian')->select('loket')
+              ->where('type', 'Loket')->where('loket', '!=', $loketFirst)->where('postdate', $date)->where('status', '>=', 1)
+              ->desc('kd')->oneArray();
+            if ($loketOtherDB) $loket2DB = $loketOtherDB;
+          }
+          $noLoket2 = !empty($loket2DB['noantrian']) ? $loket2DB['noantrian'] : 0;
+          $konter2 = !empty($loket2DB['loket']) ? intval($loket2DB['loket']) : $loketSecond;
+
+          // CS
+          $csDB = $this->db('mlite_antrian_loket')->select('noantrian')->select('loket')
+            ->where('type', 'CS')->where('postdate', $date)->where('status', '>=', 1)
+            ->desc('kd')->oneArray();
+          $noCS = !empty($csDB['noantrian']) ? $csDB['noantrian'] : 0;
+          $konterCS = !empty($csDB['loket']) ? $csDB['loket'] : 1;
+
+          // Apotek
+          $apotekDB = $this->db('mlite_antrian_loket')->select('noantrian')->select('loket')
+            ->where('type', 'Apotek')->where('postdate', $date)->where('status', '>=', 1)
+            ->desc('kd')->oneArray();
+          $noApotek = !empty($apotekDB['noantrian']) ? $apotekDB['noantrian'] : 0;
+          $konterApotek = !empty($apotekDB['loket']) ? $apotekDB['loket'] : 1;
+
+          // Geriatri
+          $geriatriStateDB = $this->db('mlite_antrian_loket')->select('noantrian')->select('loket')
+            ->where('type', 'Geriatri')->where('postdate', $date)->where('status', '>=', 1)
+            ->desc('kd')->oneArray();
+          $noGeriatri = !empty($geriatriStateDB['noantrian']) ? $geriatriStateDB['noantrian'] : 0;
+          $konterGeriatri = !empty($geriatriStateDB['loket']) ? $geriatriStateDB['loket'] : 1;
+
+          $totLoket = $this->db('mlite_antrian_loket')->select('MAX(CAST(noantrian AS UNSIGNED)) as noantrian')->where('type', 'Loket')->where('postdate', $date)->oneArray();
+          $totCS = $this->db('mlite_antrian_loket')->select('MAX(CAST(noantrian AS UNSIGNED)) as noantrian')->where('type', 'CS')->where('postdate', $date)->oneArray();
+          $totApotek = $this->db('mlite_antrian_loket')->select('MAX(CAST(noantrian AS UNSIGNED)) as noantrian')->where('type', 'Apotek')->where('postdate', $date)->oneArray();
+          $totGeriatri = $this->db('mlite_antrian_loket')->select('MAX(CAST(noantrian AS UNSIGNED)) as noantrian')->where('type', 'Geriatri')->where('postdate', $date)->oneArray();
+          $totWaiting = $this->db('mlite_antrian_loket')->select('COUNT(*) as total')->where('type', 'Loket')->where('postdate', $date)->where('status', 0)->oneArray();
+
+          // Ambil daftar nomor antrian loket yang masih menunggu (status = 0)
+          $waitingRows = $this->db('mlite_antrian_loket')
+            ->select('noantrian')
+            ->where('type', 'Loket')
+            ->where('postdate', $date)
+            ->where('status', 0)
+            ->asc('CAST(noantrian AS UNSIGNED)')
+            ->toArray();
+          $waitingNums = [];
+          foreach($waitingRows as $wr) {
+            $waitingNums[] = 'A-' . sprintf("%03d", intval($wr['noantrian']));
+          }
+          $nextWaiting = !empty($waitingNums) ? $waitingNums[0] : '-';
+
+          if ($display_card2 == 'cs') {
+            $card2No = $noCS;
+            $card2Counter = (string)$konterCS;
+            $card2Prefix = 'B';
+            $card2Title = 'Customer Service / CS';
+          } else {
+            $card2No = $noLoket2;
+            $card2Counter = (string)$konter2;
+            $card2Prefix = 'A';
+            $card2Title = ($konter2 == $loketSecond) ? $nama_loket_2 : ($sebutanLoket . ' Pendaftaran ' . $konter2);
+          }
+
+          header('Content-Type: application/json');
           echo json_encode([
-            'loket' => [
-              'antrian' => (string) $this->settings->get('anjungan.no_antrian_loket'),
-              'counter' => (string) $this->settings->get('anjungan.konter_antrian_loket')
+            'sebutan_loket' => $sebutanLoket,
+            'loket_first' => $loketFirst,
+            'loket_second' => $loketSecond,
+            'display_card2' => $display_card2,
+            'loket1' => [
+              'antrian' => sprintf("%03d", intval($noLoket1)),
+              'raw_antrian' => intval($noLoket1),
+              'counter' => (string) $loketFirst,
+              'nama' => $nama_loket_1,
+              'total' => !empty($totLoket['noantrian']) ? intval($totLoket['noantrian']) : 0,
+              'waiting' => !empty($totWaiting['total']) ? intval($totWaiting['total']) : 0,
+              'waiting_numbers' => $waitingNums,
+              'next_waiting' => $nextWaiting
+            ],
+            'loket2' => [
+              'antrian' => sprintf("%03d", intval($noLoket2)),
+              'raw_antrian' => intval($noLoket2),
+              'counter' => (string) $loketSecond,
+              'nama' => $nama_loket_2,
+              'total' => !empty($totLoket['noantrian']) ? intval($totLoket['noantrian']) : 0,
+              'waiting' => !empty($totWaiting['total']) ? intval($totWaiting['total']) : 0,
+              'waiting_numbers' => $waitingNums,
+              'next_waiting' => $nextWaiting
+            ],
+            'card2' => [
+              'mode' => $display_card2,
+              'prefix' => $card2Prefix,
+              'title' => $card2Title,
+              'antrian' => sprintf("%03d", intval($card2No)),
+              'raw_antrian' => intval($card2No),
+              'counter' => (string) $card2Counter
             ],
             'cs' => [
-              'antrian' => (string) $this->settings->get('anjungan.no_antrian_cs'),
-              'counter' => (string) $this->settings->get('anjungan.konter_antrian_cs')
+              'antrian' => sprintf("%03d", intval($noCS)),
+              'raw_antrian' => intval($noCS),
+              'counter' => (string) $konterCS,
+              'total' => !empty($totCS['noantrian']) ? intval($totCS['noantrian']) : 0
             ],
             'apotek' => [
-              'antrian' => isset($apotek['noantrian']) ? (string) $apotek['noantrian'] : '',
-              'counter' => isset($apotek['loket']) ? (string) $apotek['loket'] : ''
+              'antrian' => sprintf("%03d", intval($noApotek)),
+              'raw_antrian' => intval($noApotek),
+              'counter' => (string) $konterApotek,
+              'total' => !empty($totApotek['noantrian']) ? intval($totApotek['noantrian']) : 0
+            ],
+            'geriatri' => [
+              'antrian' => sprintf("%03d", intval($noGeriatri)),
+              'raw_antrian' => intval($noGeriatri),
+              'counter' => (string) $konterGeriatri,
+              'total' => !empty($totGeriatri['noantrian']) ? intval($totGeriatri['noantrian']) : 0
+            ],
+            // Backward compatibility
+            'loket' => [
+              'antrian' => sprintf("%03d", intval($noLoket1)),
+              'raw_antrian' => intval($noLoket1),
+              'counter' => '1',
+              'total' => !empty($totLoket['noantrian']) ? intval($totLoket['noantrian']) : 0,
+              'waiting' => !empty($totWaiting['total']) ? intval($totWaiting['total']) : 0,
+              'waiting_numbers' => $waitingNums,
+              'next_waiting' => $nextWaiting
             ]
           ]);
+          exit();
+        case "antrian-list":
+          $date = date('Y-m-d');
+          $sebutanLoket = $this->settings->get('anjungan.sebutan_loket') ?: 'Loket';
+          $typeParam = strtolower($_GET['type'] ?? 'loket');
+          $type = 'Loket';
+          $prefix = 'A';
+          if($typeParam == 'cs') {
+            $type = 'CS';
+            $prefix = 'B';
+          } elseif($typeParam == 'apotek') {
+            $type = 'Apotek';
+            $prefix = 'F';
+          } elseif($typeParam == 'geriatri') {
+            $type = 'Geriatri';
+            $prefix = 'G';
+          } elseif($typeParam == 'poli') {
+            $type = 'Poli';
+            $prefix = 'P';
+          }
+
+          // Auto-migrasi / perapihan rekaman check-in poli lama agar tidak mencemari daftar antrean loket pendaftaran
+          try {
+            $this->db()->pdo()->exec("UPDATE mlite_antrian_loket SET type = 'Poli' WHERE type = 'Loket' AND (loket = '0' OR loket IS NULL OR loket = '') AND status = '2' AND no_rkm_medis IS NOT NULL AND no_rkm_medis != ''");
+          } catch (\Throwable $e) {}
+
+          $rows = $this->db('mlite_antrian_loket')
+            ->where('type', $type)
+            ->where('postdate', $date)
+            ->asc('CAST(noantrian AS UNSIGNED)')
+            ->toArray();
+
+          $total = count($rows);
+          $waiting = 0;
+          $calling = 0;
+          $done = 0;
+          $skipped = 0;
+          $waiting_numbers = [];
+          $next_waiting = null;
+          $list = [];
+
+          $normList = [];
+          foreach($rows as $r) {
+            if(!empty($r['no_rkm_medis'])) {
+              $normList[] = $r['no_rkm_medis'];
+            }
+          }
+          $pasienMap = [];
+          $normList = array_values(array_unique(array_filter($normList)));
+          if(!empty($normList)) {
+            try {
+              $pasienRows = $this->db('pasien')->where('no_rkm_medis', 'IN', $normList)->toArray();
+              foreach($pasienRows as $p) {
+                $pasienMap[$p['no_rkm_medis']] = $p['nm_pasien'];
+              }
+            } catch (\Throwable $e) {
+              // fallback gracefully jika query pasien bermasalah
+            }
+          }
+
+          foreach($rows as $r) {
+            $numInt = intval($r['noantrian']);
+            $formatted = $prefix . '-' . sprintf("%03d", $numInt);
+            $st = (string) $r['status'];
+
+            if ($st === '0') {
+              $status_label = 'Menunggu';
+              $status_badge = 'warning';
+              $waiting++;
+              $waiting_numbers[] = $formatted;
+              if ($next_waiting === null) {
+                $next_waiting = $formatted;
+              }
+            } elseif ($st === '1') {
+              $status_label = 'Sedang Dipanggil';
+              $status_badge = 'success';
+              $calling++;
+            } elseif ($st === '4') {
+              $status_label = 'Dilewati / Skip';
+              $status_badge = 'danger';
+              $skipped++;
+            } else {
+              $status_label = !empty($r['no_rkm_medis']) ? 'Selesai (RM)' : 'Sudah Dipanggil';
+              $status_badge = 'info';
+              $done++;
+            }
+
+            $nmPasien = !empty($r['no_rkm_medis']) && isset($pasienMap[$r['no_rkm_medis']]) ? $pasienMap[$r['no_rkm_medis']] : '';
+
+            $list[] = [
+              'kd' => $r['kd'],
+              'noantrian' => $numInt,
+              'formatted' => $formatted,
+              'raw_noantrian' => $numInt,
+              'loket' => !empty($r['loket']) ? intval($r['loket']) : null,
+              'loket_label' => !empty($r['loket']) ? ($sebutanLoket . ' ' . $r['loket']) : '-',
+              'start_time' => !empty($r['start_time']) ? substr($r['start_time'], 0, 5) : '-',
+              'end_time' => (!empty($r['end_time']) && $r['end_time'] != '00:00:00') ? substr($r['end_time'], 0, 5) : '-',
+              'status' => $st,
+              'status_label' => $status_label,
+              'status_badge' => $status_badge,
+              'no_rkm_medis' => $r['no_rkm_medis'] ?? '',
+              'nm_pasien' => $nmPasien
+            ];
+          }
+
+          header('Content-Type: application/json');
+          echo json_encode([
+            'status' => 'success',
+            'type' => $type,
+            'prefix' => $prefix,
+            'date' => $date,
+            'summary' => [
+              'total' => $total,
+              'waiting' => $waiting,
+              'calling' => $calling,
+              'done' => $done,
+              'skipped' => $skipped,
+              'next_waiting' => $next_waiting ?: '-',
+              'waiting_numbers' => $waiting_numbers
+            ],
+            'data' => $list
+          ]);
+          exit();
         break;
         // FOR DISPLAY
         case "apotek-display":
-          $rows = $this->_resultDisplayAntrianApotek();  
-          foreach ($rows as $row) {      
-            echo '<li style="padding:10px;">'
-               .  '<span class="noantrian"><b>'. $row['noantrian'] . '</b></span> '. $row['nm_pasien'] . ' - ' . $row['no_rkm_medis'] . ' Resep: ' . $row['jenis_resep'] . ' <span class="pull-right">Status: <b {if: $row.status_resep == "Disiapkan"}style="color:red;"{/if} {if: $row.status_resep == "Diserahkan"}style="color:green;"{/if}>' . $row['status_resep'] . '</b></span><br>'
-               . '</li>'; 
+          $rows = $this->_resultDisplayAntrianApotek();
+          $callNomor   = (string) ($this->settings->get('anjungan.panggil_apotek_nomor') ?: '');
+          $callNoResep = (string) ($this->settings->get('anjungan.panggil_apotek_no_resep') ?: '');
+          $callNoRawat = (string) ($this->settings->get('anjungan.panggil_apotek_no_rawat') ?: '');
+          $callWaktu   = intval($this->settings->get('anjungan.panggil_apotek_waktu') ?: 0);
+          $isCallActive = (!empty($callNomor) && (time() - $callWaktu <= 120));
+
+          if (empty($rows)) {
+            echo '<li style="padding: 30px; text-align: center; color: rgba(255,255,255,0.7); font-size: 18px;">'
+               . '<i class="fa fa-info-circle fa-2x" style="display:block; margin-bottom:12px; color:#38bdf8;"></i>'
+               . 'Belum ada antrian atau orderan resep obat saat ini.'
+               . '</li>';
+          } else {
+            foreach ($rows as $row) {
+              $badgeBg = '#ef4444'; // merah
+              $badgeText = 'Order Masuk';
+              if ($row['status_resep'] == 'Diserahkan') {
+                $badgeBg = '#10b981'; // hijau
+                $badgeText = 'Selesai Dilayani';
+              } elseif ($row['status_resep'] == 'Disiapkan') {
+                $badgeBg = '#f59e0b'; // kuning
+                $badgeText = 'Sedang Disiapkan';
+              }
+
+              $isBeingCalled = false;
+              if ($isCallActive) {
+                if ($callNoResep !== '' && !empty($row['no_resep']) && $row['no_resep'] === $callNoResep) {
+                  $isBeingCalled = true;
+                } elseif ($callNoResep === '' && $callNoRawat !== '' && !empty($row['no_rawat']) && $row['no_rawat'] === $callNoRawat && $row['noantrian'] === $callNomor) {
+                  $isBeingCalled = true;
+                } elseif ($callNoResep === '' && $callNoRawat === '' && $row['noantrian'] === $callNomor) {
+                  $isBeingCalled = true;
+                }
+              }
+
+              $rowBg     = $isBeingCalled ? 'rgba(250,204,21,0.16)' : 'rgba(255,255,255,0.08)';
+              $borderCol = $isBeingCalled ? '#facc15' : $badgeBg;
+              $numBg     = $isBeingCalled ? '#facc15' : $badgeBg;
+              $numCol    = $isBeingCalled ? '#0f172a' : '#ffffff';
+              $callTag   = $isBeingCalled
+                ? '<span style="background:#facc15; color:#0f172a; font-size:12px; font-weight:800; padding:3px 10px; border-radius:12px; margin-right:6px; display:inline-block;"><i class="fa fa-volume-up"></i> Dipanggil</span>'
+                : '';
+
+              $jenisBadge = ($row['jenis_resep'] == 'Racikan') 
+                ? '<span style="background:rgba(236,72,153,0.3); border:1px solid #f472b6; color:#fbcfe8; padding:2px 8px; border-radius:12px; font-size:12px; font-weight:700; margin-left:8px;"><i class="fa fa-flask"></i> Racikan</span>' 
+                : '<span style="background:rgba(59,130,246,0.3); border:1px solid #60a5fa; color:#bfdbfe; padding:2px 8px; border-radius:12px; font-size:12px; font-weight:700; margin-left:8px;"><i class="fa fa-medkit"></i> Non-Racik</span>';
+              
+              $asal = !empty($row['nm_poli']) ? $row['nm_poli'] : (!empty($row['status_layanan']) && $row['status_layanan'] == 'ranap' ? 'Rawat Inap' : 'Poliklinik');
+              $jamResepHtml = (!empty($row['jam_peresepan']) && $row['jam_peresepan'] != '00:00:00')
+                ? ' &bull; ' . htmlspecialchars(substr((string)$row['jam_peresepan'], 0, 5), ENT_QUOTES, 'UTF-8')
+                : '';
+
+              echo '<li class="apotek-item-row" style="padding:14px 18px; margin-bottom:10px; border-radius:10px; background:' . $rowBg . '; border-left:5px solid ' . $borderCol . '; display:flex; align-items:center; justify-content:space-between; box-shadow:0 2px 8px rgba(0,0,0,0.25);">'
+                 . '<div style="display:flex; align-items:center; gap:16px;">'
+                 . '  <span style="background:' . $numBg . '; color:' . $numCol . '; font-size:24px; font-weight:800; padding:6px 16px; border-radius:8px; min-width:70px; text-align:center; box-shadow:0 3px 8px rgba(0,0,0,0.3);">' . htmlspecialchars($row['noantrian'], ENT_QUOTES, 'UTF-8') . '</span>'
+                 . '  <div>'
+                 . '    <div style="font-size:19px; font-weight:700; color:#ffffff; letter-spacing:0.3px;">' . htmlspecialchars($row['nm_pasien'], ENT_QUOTES, 'UTF-8') . $jenisBadge . '</div>'
+                 . '    <div style="font-size:13px; color:#cbd5e1; margin-top:4px;"><i class="fa fa-hospital-o"></i> ' . htmlspecialchars($asal, ENT_QUOTES, 'UTF-8') . (!empty($row['nm_dokter']) && $row['nm_dokter'] != '-' ? ' &bull; <i class="fa fa-user-md"></i> ' . htmlspecialchars($row['nm_dokter'], ENT_QUOTES, 'UTF-8') : '') . '</div>'
+                 . '  </div>'
+                 . '</div>'
+                 . '<div style="text-align:right;">'
+                 . '  <div>' . $callTag . '<span style="background:' . $badgeBg . '; color:#fff; font-size:14px; font-weight:700; padding:6px 14px; border-radius:20px; display:inline-block; letter-spacing:0.5px; box-shadow:0 2px 8px rgba(0,0,0,0.2);">' . $badgeText . '</span></div>'
+                 . (!empty($row['no_resep']) && $row['no_resep'] != '-' ? '  <div style="font-size:12px; color:#94a3b8; margin-top:4px;">No. Resep: ' . htmlspecialchars($row['no_resep'], ENT_QUOTES, 'UTF-8') . $jamResepHtml . '</div>' : '')
+                 . '</div>'
+                 . '</li>';
+            }
           }
+        break;
+        case "apotek-panggil-status":
+          $set_nomor    = $this->settings->get('anjungan.panggil_apotek_nomor') ?: '';
+          $set_nama     = $this->settings->get('anjungan.panggil_apotek_nama') ?: '';
+          $set_unit     = $this->settings->get('anjungan.panggil_apotek_unit') ?: 'Apotek';
+          $set_lokasi   = $this->settings->get('anjungan.panggil_apotek_lokasi') ?: '';
+          $set_no_resep = $this->settings->get('anjungan.panggil_apotek_no_resep') ?: '';
+          $set_no_rawat = $this->settings->get('anjungan.panggil_apotek_no_rawat') ?: '';
+          $set_waktu    = intval($this->settings->get('anjungan.panggil_apotek_waktu') ?: 0);
+          
+          // Aktif jika baru dipanggil dalam 120 detik terakhir
+          $is_active = (!empty($set_nama) && (time() - $set_waktu <= 120));
+          
+          header('Content-Type: application/json');
+          echo json_encode([
+            'status'   => $is_active,
+            'has_call' => !empty($set_nama),
+            'nomor'    => $set_nomor,
+            'nama'     => $this->_maskNama($set_nama),
+            'nama_asli' => $set_nama,
+            'unit'     => $set_unit,
+            'lokasi'   => $set_lokasi,
+            'no_resep' => $set_no_resep,
+            'no_rawat' => $set_no_rawat,
+            'waktu'    => $set_waktu
+          ]);
+          exit();
+        break;
+        case "geriatri-panggil-status":
+          $set_nomor  = $this->settings->get('anjungan.panggil_geriatri_nomor') ?: '';
+          $set_nama   = $this->settings->get('anjungan.panggil_geriatri_nama') ?: '';
+          $set_unit   = $this->settings->get('anjungan.panggil_geriatri_unit') ?: ($this->settings->get('anjungan.sebutan_loket') ?: 'Loket');
+          $set_lokasi = $this->settings->get('anjungan.panggil_geriatri_lokasi') ?: '';
+          $set_waktu  = intval($this->settings->get('anjungan.panggil_geriatri_waktu') ?: 0);
+          
+          // Aktif jika baru dipanggil dalam 120 detik terakhir
+          $is_active = (!empty($set_nama) && (time() - $set_waktu <= 120));
+          
+          header('Content-Type: application/json');
+          echo json_encode([
+            'status' => $is_active,
+            'nomor'  => $set_nomor,
+            'nama'   => $set_nama,
+            'unit'   => $set_unit,
+            'lokasi' => $set_lokasi,
+            'waktu'  => $set_waktu
+          ]);
+          exit();
         break;
         case "laboratorium-display":
           $rows = $this->_resultDisplayAntrianLaboratorium();  
           foreach ($rows as $row) {      
            
             echo '<li style="padding:10px;">'
-               .  '<button type="button" class="btn btn-lg btn-warning">' . $row['no_reg'] . '</button>' . ' Nama: ' . $row['nm_pasien'] . ', No. RM: ' . $row['no_rkm_medis'] . ' <span class="pull-right">Status: <b class="label ' . $row['status_class'] . '">' . $row['status_antrian'] . '</b></span><br>'
+               .  '<button type="button" class="btn btn-lg btn-warning">' . $row['no_reg'] . '</button>' . ' Nama: ' . $row['nm_pasien'] . ' <span class="pull-right">Status: <b class="label ' . $row['status_class'] . '">' . $row['status_antrian'] . '</b></span><br>'
                . '</li>'; 
           }
         break;
@@ -2464,18 +3831,42 @@ class Site extends SiteModule
           $rows = $this->_resultDisplayAntrianRadiologi();
           foreach ($rows as $row) {
             echo '<li style="padding:10px;">'
-               .  '<button type="button" class="btn btn-lg btn-warning">' . $row['no_reg'] . '</button>' . ' Nama: ' . $row['nm_pasien'] . ', No. RM: ' . $row['no_rkm_medis'] . ' <span class="pull-right">Status: <b class="label ' . $row['status_class'] . '">' . $row['status_antrian'] . '</b></span><br>'
+               .  '<button type="button" class="btn btn-lg btn-warning">' . $row['no_reg'] . '</button>' . ' Nama: ' . $row['nm_pasien'] . ' <span class="pull-right">Status: <b class="label ' . $row['status_class'] . '">' . $row['status_antrian'] . '</b></span><br>'
                . '</li>';
           }
         break;
         case "bed-display":
           $rows = $this->_resultDisplayBed();
+          if (isset($_GET['format']) && $_GET['format'] == 'json') {
+            header('Content-Type: application/json');
+            $total_kapasitas = 0; $total_terisi = 0; $total_kosong = 0;
+            foreach ($rows as $r) {
+                $total_kapasitas += (int) $r['kapasitas'];
+                $total_terisi    += (int) $r['terisi'];
+                $total_kosong    += (int) $r['tersedia'];
+            }
+            $total_okupansi = $total_kapasitas > 0 ? round(($total_terisi / $total_kapasitas) * 100) : 0;
+            echo json_encode([
+                'status'  => 'success',
+                'summary' => [
+                    'total_kapasitas' => $total_kapasitas,
+                    'total_terisi'    => $total_terisi,
+                    'total_kosong'    => $total_kosong,
+                    'total_okupansi'  => $total_okupansi,
+                    'total_bangsal'   => count($rows),
+                    'waktu'           => date('H:i:s'),
+                    'tanggal'         => getDayIndonesia(date('Y-m-d')).', '.dateIndonesia(date('Y-m-d'))
+                ],
+                'beds' => $rows
+            ]);
+            exit();
+          }
           foreach ($rows as $row) {      
             echo '<tr>'
                .  '<td width="30%">' . $row['nm_bangsal'] . '</td>'
                .  '<td width="20%">' . $row['kelas'] . '</td>'
                .  '<td>'
-               .  'Jumlah Kosong : ' . $row['kosong']['jumlah'] . ' | Jumlah Terisi : ' . $row['isi']['jumlah']
+               .  'Jumlah Kosong : ' . $row['tersedia'] . ' | Jumlah Terisi : ' . $row['terisi']
                .  '</td>'
                . '</tr>';
           }
@@ -2484,14 +3875,14 @@ class Site extends SiteModule
           $rows = $this->_resultDisplayJadwalOperasi();
           foreach ($rows as $row) {
             echo '<li style="padding:10px;">'
-               .  'Nama: ' . $row['nm_pasien'] . ', No. RM: ' . $row['no_rkm_medis'] . '<span class="pull-right">Status: <b {if: $row.status == "Selesai"}style="color:red;"{/if}>' . $row['status'] . '</b></span><br>'
+               .  'Nama: ' . $row['nm_pasien'] . '<span class="pull-right">Status: <b {if: $row.status == "Selesai"}style="color:red;"{/if}>' . $row['status'] . '</b></span><br>'
                . '[ Operator : ' . $row['namadok'] . ' ] [ Rujukan Dari : '
                . '{if: $row.kd_poli == "IGDK"}' . $row['kamar.namabangsal'] . '{elseif: $row.kd_poli == "U0027"}' . $row['kamar.namabangsal'] . '{else}' . $row['namapoli'] . '{/if} ]<br>' 
                . '</li>';
           }
         break;
       }
-      exit();
+      return;
     }
 
     public function getPresensi()
@@ -2505,15 +3896,15 @@ class Site extends SiteModule
       $tanggal       = getDayIndonesia(date('Y-m-d')).', '.dateIndonesia(date('Y-m-d'));
 
       $content = $this->draw('presensi.html', [
-        'title' => htmlspecialchars_array($title),
+        'title' => $title,
         'notify' => $this->core->getNotify(),
-        'logo' => htmlspecialchars_array($logo),
-        'wallpaper' => htmlspecialchars_array($wallpaper),
-        'text_color' => htmlspecialchars_array($text_color),
+        'logo' => $logo,
+        'wallpaper' => $wallpaper,
+        'text_color' => $text_color,
         'powered' => 'Powered by <a href="https://mlite.id/">mLITE</a>',
-        'tanggal' => htmlspecialchars_array($tanggal),
+        'tanggal' => $tanggal,
         'running_text' => $this->settings->get('anjungan.text_poli'),
-        'jam_jaga' => htmlspecialchars_array($this->db('jam_jaga')->select('jam_masuk')->select('jam_pulang')->group('jam_masuk')->toArray())
+        'jam_jaga' => $this->db('jam_jaga')->select('jam_masuk')->select('jam_pulang')->group('jam_masuk')->toArray()
       ]);
 
       $assign = [
@@ -2685,7 +4076,7 @@ class Site extends SiteModule
 
     public function getDisplayBed()
     {
-        $title = 'Display Bed Management';
+        $title = 'Display Ketersediaan Tempat Tidur (Bed Management)';
         $logo  = $this->settings->get('settings.logo');
         $display = $this->_resultDisplayBed();
 
@@ -2698,14 +4089,32 @@ class Site extends SiteModule
         $tanggal       = getDayIndonesia(date('Y-m-d')).', '.dateIndonesia(date('Y-m-d'));
         $username      = !empty($_username) ? $_username : $__username;
 
+        $total_kapasitas = 0;
+        $total_terisi = 0;
+        $total_kosong = 0;
+        foreach ($display as $d) {
+            $total_kapasitas += (int)$d['kapasitas'];
+            $total_terisi    += (int)$d['terisi'];
+            $total_kosong    += (int)$d['tersedia'];
+        }
+        $total_okupansi = $total_kapasitas > 0 ? round(($total_terisi / $total_kapasitas) * 100) : 0;
+
         $content = $this->draw('display.bed.html', [
-          'title' => htmlspecialchars_array($title),
-          'logo' => htmlspecialchars_array($logo),
+          'title' => $title,
+          'logo' => $logo,
           'powered' => 'Powered by <a href="https://mlite.id/">mLITE</a>',
-          'username' => htmlspecialchars_array($username),
-          'tanggal' => htmlspecialchars_array($tanggal),
-          'running_text' => $this->settings->get('anjungan.text_poli'),
-          'display' => $display
+          'username' => $username,
+          'tanggal' => $tanggal,
+          'running_text' => $this->settings->get('anjungan.text_poli') ?: 'Informasi Ketersediaan Tempat Tidur Rawat Inap Rumah Sakit Terkini.',
+          'nama_instansi' => $this->settings->get('settings.nama_instansi'),
+          'alamat' => $this->settings->get('settings.alamat'),
+          'nomor_telepon' => $this->settings->get('settings.nomor_telepon'),
+          'display' => $display,
+          'total_kapasitas' => $total_kapasitas,
+          'total_terisi' => $total_terisi,
+          'total_kosong' => $total_kosong,
+          'total_okupansi' => $total_okupansi,
+          'total_bangsal' => count($display)
         ]);
 
         $assign = [
@@ -2722,40 +4131,71 @@ class Site extends SiteModule
 
     public function _resultDisplayBed()
     {
+        $master_rooms = [
+            '3.K.VIP'  => ['nm_bangsal' => 'Premolar', 'kelas' => 'VIP', 'kapasitas' => 1],
+            '3.K1'     => ['nm_bangsal' => 'Canines', 'kelas' => 'Kelas 1', 'kapasitas' => 1],
+            '3.K2'     => ['nm_bangsal' => 'Incisors', 'kelas' => 'Kelas 2', 'kapasitas' => 2],
+            '3.K3'     => ['nm_bangsal' => 'Molars', 'kelas' => 'Kelas 3', 'kapasitas' => 4],
+            '6.K.KRIS' => ['nm_bangsal' => 'KRIS', 'kelas' => 'Kelas 3', 'kapasitas' => 4],
+            '3.K.ICU'  => ['nm_bangsal' => 'RUANG ICU', 'kelas' => 'ICU', 'kapasitas' => 1],
+            '6.K.ISO'  => ['nm_bangsal' => 'RUANG ISOLASI', 'kelas' => 'Ruang Isolasi', 'kapasitas' => 1],
+        ];
 
-        $query = $this->db()->pdo()->prepare("SELECT a.nm_bangsal, b.kelas , a.kd_bangsal FROM bangsal a, kamar b WHERE a.kd_bangsal = b.kd_bangsal AND b.statusdata = '1' GROUP BY b.kd_bangsal, b.kelas");
-        $query->execute();
-        $rows = $query->fetchAll(\PDO::FETCH_ASSOC);;
+        $simrs_data = [];
+        try {
+            $sql = "SELECT a.nm_bangsal, b.kelas, a.kd_bangsal,
+                           COUNT(b.kd_kamar) AS kapasitas,
+                           SUM(IF(b.status='ISI',1,0)) AS terisi,
+                           SUM(IF(b.status='KOSONG',1,0)) AS tersedia
+                    FROM bangsal a
+                    JOIN kamar b ON a.kd_bangsal = b.kd_bangsal
+                    WHERE b.statusdata = '1'
+                    GROUP BY b.kd_bangsal, b.kelas";
+            $query = $this->db()->pdo()->prepare($sql);
+            $query->execute();
+            $simrs_data = $query->fetchAll(\PDO::FETCH_ASSOC);
+        } catch (\Throwable $e) {
+            error_log('[anjungan] _resultDisplayBed DB error: ' . $e->getMessage());
+        }
 
         $result = [];
-        if (count($rows)) {
-            foreach ($rows as $row) {
-                $row['kosong'] = $this->db('kamar')
-                  ->select(['jumlah' => 'COUNT(kamar.status)'])
-                  ->join('bangsal', 'bangsal.kd_bangsal = kamar.kd_bangsal')
-                  ->where('bangsal.kd_bangsal', $row['kd_bangsal'])
-                  ->where('kamar.kelas',$row['kelas'])
-                  ->where('kamar.status','KOSONG')
-                  ->where('kamar.statusdata','1')
-                  ->group(array('kamar.kd_bangsal','kamar.kelas'))
-                  ->oneArray();
-                if(empty($row['kosong']['jumlah'])) {
-                  $row['kosong']['jumlah'] = 0;
+        foreach ($master_rooms as $kode => $m) {
+            $terisi = 0;
+            $namaLower = strtolower($m['nm_bangsal']);
+
+            foreach ($simrs_data as $s) {
+                $sNm = strtolower($s['nm_bangsal'] ?? '');
+                $sKd = strtolower($s['kd_bangsal'] ?? '');
+
+                if ($sKd === strtolower($kode) || $sNm === $namaLower
+                    || (stripos($sNm, 'canine') !== false && stripos($namaLower, 'canine') !== false)
+                    || (stripos($sNm, 'incisor') !== false && stripos($namaLower, 'incisor') !== false)
+                    || (stripos($sNm, 'molar') !== false && stripos($namaLower, 'molar') !== false && stripos($sNm, 'premolar') === false && stripos($namaLower, 'premolar') === false)
+                    || (stripos($sNm, 'premolar') !== false && stripos($namaLower, 'premolar') !== false)
+                    || (stripos($sNm, 'kris') !== false && stripos($namaLower, 'kris') !== false)
+                    || ((stripos($sNm, 'isolasi') !== false || stripos($sNm, 'iso') !== false) && (stripos($namaLower, 'isolasi') !== false || stripos($namaLower, 'iso') !== false))
+                    || (stripos($sNm, 'icu') !== false && stripos($namaLower, 'icu') !== false)
+                ) {
+                    $terisi = (int) $s['terisi'];
+                    break;
                 }
-                $row['isi'] = $this->db('kamar')
-                  ->select(['jumlah' => 'COUNT(kamar.status)'])
-                  ->join('bangsal', 'bangsal.kd_bangsal = kamar.kd_bangsal')
-                  ->where('bangsal.kd_bangsal', $row['kd_bangsal'])
-                  ->where('kamar.kelas',$row['kelas'])
-                  ->where('kamar.status','ISI')
-                  ->where('kamar.statusdata','1')
-                  ->group(array('kamar.kd_bangsal','kamar.kelas'))
-                  ->oneArray();
-                if(empty($row['isi']['jumlah'])) {
-                  $row['isi']['jumlah'] = 0;
-                }
-                $result[] = $row;
             }
+
+            $kap = (int) $m['kapasitas'];
+            $kosong = max(0, $kap - $terisi);
+            $pct = $kap > 0 ? round(($terisi / $kap) * 100) : 0;
+
+            $result[] = [
+                'nm_bangsal' => $m['nm_bangsal'],
+                'kd_bangsal' => $kode,
+                'kelas'      => $m['kelas'],
+                'kapasitas'  => $kap,
+                'terisi'     => $terisi,
+                'tersedia'   => $kosong,
+                'okupansi'   => $pct,
+                'kosong'     => ['jumlah' => $kosong],
+                'isi'        => ['jumlah' => $terisi],
+            ];
         }
 
         return $result;
@@ -2776,12 +4216,12 @@ class Site extends SiteModule
         $username      = !empty($_username) ? $_username : $__username;
 
         $content = $this->draw('sep.mandiri.html', [
-          'title' => htmlspecialchars_array($title),
-          'logo' => htmlspecialchars_array($logo),
+          'title' => $title,
+          'logo' => $logo,
           'powered' => 'Powered by <a href="https://mlite.id/">mLITE</a>',
-          'username' => htmlspecialchars_array($username),
-          'tanggal' => htmlspecialchars_array($tanggal),
-          'running_text' => htmlspecialchars_array($this->settings->get('anjungan.text_anjungan')),
+          'username' => $username,
+          'tanggal' => $tanggal,
+          'running_text' => $this->settings->get('anjungan.text_anjungan'),
         ]);
 
         $assign = [
@@ -2887,7 +4327,7 @@ class Site extends SiteModule
         'title' => $title,
         'logo' => $logo,
         'powered' => 'Powered by <a href="https://mlite.id/">mLITE</a>',
-        'username' => htmlspecialchars_array($username),
+        'username' => $username,
         'tanggal' => $tanggal,
         'running_text' => $this->settings->get('anjungan.text_anjungan'),
         'no_rkm_medis' => $slug[3],
@@ -2935,7 +4375,6 @@ class Site extends SiteModule
       $url = $this->api_url.''.$url;
       $output = BpjsService::get($url, NULL, $this->consid, $this->secretkey, $this->user_key, $tStamp);
       $json = json_decode($output, true);
-      $asalRujuk = "1";
 
       if($json['metaData']['code'] == 201){
         $url = 'Rujukan/RS/' . $slug[3];
@@ -2943,7 +4382,6 @@ class Site extends SiteModule
         $url = $this->api_url . '' . $url;
         $output = BpjsService::get($url, NULL, $this->consid, $this->secretkey, $this->user_key, $tStamp);
         $json = json_decode($output, true);
-        $asalRujuk = "2";
       }
 
       //var_dump($json);
@@ -3028,7 +4466,6 @@ class Site extends SiteModule
         ->where('reg_periksa.no_rkm_medis', $slug[4])
         ->oneArray();
 
-      $reg_periksa['asalRujuk'] = $asalRujuk;
       $no_surat_kontrol_bpjs = "";
       $dpjp = $this->db('maping_dokter_dpjpvclaim')->where('kd_dokter', $reg_periksa['kd_dokter'])->oneArray();
       //$skdp_bpjs = $this->db('skdp_bpjs')->where('no_rkm_medis', $slug[4])->where('tanggal_datang', $date)->oneArray();
@@ -3050,18 +4487,18 @@ class Site extends SiteModule
       }
 
       $content = $this->draw('sep.mandiri.bikin.html', [
-        'title' => htmlspecialchars_array($title),
-        'logo' => htmlspecialchars_array($logo),
+        'title' => $title,
+        'logo' => $logo,
         'powered' => 'Powered by <a href="https://mlite.id/">mLITE</a>',
-        'username' => htmlspecialchars_array($username),
-        'tanggal' => htmlspecialchars_array($tanggal),
-        'running_text' => htmlspecialchars_array($this->settings->get('anjungan.text_anjungan')),
-        'kode_ppk' => htmlspecialchars_array($kode_ppk),
-        'nama_ppk' => htmlspecialchars_array($nama_ppk),
-        'reg_periksa' => htmlspecialchars_array($reg_periksa),
-        'skdp_bpjs' => htmlspecialchars_array($no_surat_kontrol_bpjs),
-        'rujukan' => htmlspecialchars_array($rujukan),
-        'dpjp' => htmlspecialchars_array($dpjp)
+        'username' => $username,
+        'tanggal' => $tanggal,
+        'running_text' => $this->settings->get('anjungan.text_anjungan'),
+        'kode_ppk' => $kode_ppk,
+        'nama_ppk' => $nama_ppk,
+        'reg_periksa' => $reg_periksa,
+        'skdp_bpjs' => $no_surat_kontrol_bpjs,
+        'rujukan' => $rujukan,
+        'dpjp' => $dpjp
       ]);
 
       $assign = [
@@ -3110,11 +4547,47 @@ class Site extends SiteModule
           $maping_poli_bpjs = $this->db('maping_poli_bpjs')->where('kd_poli_rs', $reg_periksa['kd_poli'])->oneArray();
           $jadwaldokter = $this->db('jadwal')->where('kd_dokter', $reg_periksa['kd_dokter'])->where('kd_poli', $reg_periksa['kd_poli'])->where('hari_kerja', $hari)->oneArray();
 
-          $no_urut_reg = substr($reg_periksa['no_reg'], 0, 3);
-          $minutes = $no_urut_reg * 10;
-          $cek_kuota['jam_mulai'] = date('H:i:s',strtotime('+'.$minutes.' minutes',strtotime($jadwaldokter['jam_mulai'])));
+          $no_urut_reg = max(1, intval(preg_replace('/\D/', '', substr((string)$reg_periksa['no_reg'], 0, 3))));
+          $estApm = KuotaDokterService::hitungEstimasiDokter(
+            $this->db()->pdo(),
+            (string)($reg_periksa['kd_dokter'] ?? ''),
+            (string)($reg_periksa['kd_poli'] ?? ''),
+            (string)($reg_periksa['tgl_registrasi'] ?? date('Y-m-d')),
+            (string)($jadwaldokter['jam_mulai'] ?? '08:00:00'),
+            (string)($jadwaldokter['jam_selesai'] ?? ''),
+            (int)($jadwaldokter['kuota'] ?? 0),
+            $no_urut_reg,
+            false
+          );
+          $cek_kuota['jam_mulai'] = $estApm['jam_est'];
 
           $kodebooking = $this->settings->get('settings.ppk_bpjs').''.convertNorawat($reg_periksa['no_rawat']).''.$maping_poli_bpjs['kd_poli_bpjs'].''.$reg_periksa['no_reg'];
+
+          // Cegah duplikasi antrean di BPJS jika pasien sudah terdaftar (mis. Mobile JKN)
+          $existingApmAnt = KuotaDokterService::findExistingActiveBookingForAntreanAdd(
+            $this->db()->pdo(),
+            date('Y-m-d'),
+            (string)$reg_periksa['no_rkm_medis'],
+            (string)($pasien['no_peserta'] ?? ''),
+            (string)($maping_poli_bpjs['kd_poli_bpjs'] ?? '')
+          );
+          if ($existingApmAnt !== null) {
+            if (($existingApmAnt['source'] ?? '') === 'bpjs' && !empty($existingApmAnt['kodebooking'])) {
+              try {
+                $this->db('mlite_antrian_referensi')->save([
+                  'tanggal_periksa' => date('Y-m-d'),
+                  'no_rkm_medis' => $reg_periksa['no_rkm_medis'],
+                  'nomor_kartu' => $pasien['no_peserta'],
+                  'nomor_referensi' => !empty($existingApmAnt['nomor_referensi']) ? $existingApmAnt['nomor_referensi'] : ($_POST['norujukan'] ?? ''),
+                  'kodebooking' => $existingApmAnt['kodebooking'],
+                  'jenis_kunjungan' => !empty($existingApmAnt['jenis_kunjungan']) ? $existingApmAnt['jenis_kunjungan'] : '1',
+                  'status_kirim' => 'Sudah',
+                  'keterangan' => 'Sinkron antrean aktif BPJS (' . ($existingApmAnt['sumberdata'] ?? 'Mobile JKN') . ')'
+                ]);
+              } catch (\Throwable $eApmSync) {
+              }
+            }
+          } else {
           $tlp = substr($pasien['no_tlp'], 0, 13);
           
           $data = [
@@ -3159,6 +4632,17 @@ class Site extends SiteModule
                 'status_kirim' => 'Sudah',
                 'keterangan' => $data['metadata']['code'].': '.$data['metadata']['message']
             ]);
+            KuotaDokterService::logPendaftaran($this->db()->pdo(), [
+                'tanggal_periksa' => date('Y-m-d'),
+                'no_rawat'        => $reg_periksa['no_rawat'],
+                'no_rkm_medis'    => $reg_periksa['no_rkm_medis'],
+                'kodebooking'     => $kodebooking,
+                'kd_poli'         => $reg_periksa['kd_poli'],
+                'kd_dokter'       => $reg_periksa['kd_dokter'],
+                'sumber'          => 'SEP Mandiri (APM)',
+                'username'        => 'anjungan',
+                'nama_user'       => 'Anjungan Mandiri (APM)',
+            ]);
           } else if ($data == null) {
             $this->db('mlite_antrian_referensi')->save([
               'tanggal_periksa' => date('Y-m-d'),
@@ -3171,7 +4655,45 @@ class Site extends SiteModule
               'keterangan' => $data['metadata']['code'].' null : null '.$data['metadata']['message']
             ]);
           }
+          }
         }
+
+        // Normalisasi parameter sesuai Spesifikasi Resmi BPJS Kesehatan VClaim v2.0
+        $tujuanKunj = trim((string)($_POST['tujuanKunj'] ?? '0'));
+        if ($tujuanKunj === '') {
+            $tujuanKunj = '0';
+        }
+
+        $flagProcedure = trim((string)($_POST['flagProcedure'] ?? ''));
+        $kdPenunjang = trim((string)($_POST['kdPenunjang'] ?? ''));
+        $assesmentPel = trim((string)($_POST['assesmentPel'] ?? ''));
+
+        if ($tujuanKunj === '0') {
+            $flagProcedure = '';
+            $kdPenunjang = '';
+            $assesmentPel = '';
+        } elseif ($tujuanKunj === '1') {
+            if ($flagProcedure !== '0' && $flagProcedure !== '1') {
+                $flagProcedure = '0';
+            }
+            $assesmentPel = '';
+        } elseif ($tujuanKunj === '2') {
+            $flagProcedure = '';
+            $kdPenunjang = '';
+            if (!in_array($assesmentPel, ['1', '2', '3', '4', '5'], true)) {
+                $assesmentPel = '5';
+            }
+        } else {
+            $tujuanKunj = '0';
+            $flagProcedure = '';
+            $kdPenunjang = '';
+            $assesmentPel = '';
+        }
+
+        $_POST['tujuanKunj'] = $tujuanKunj;
+        $_POST['flagProcedure'] = $flagProcedure;
+        $_POST['kdPenunjang'] = $kdPenunjang;
+        $_POST['assesmentPel'] = $assesmentPel;
 
         $data = [
             'request' => [
@@ -3424,7 +4946,7 @@ class Site extends SiteModule
         $potensi_prb = $this->db('bpjs_prb')->where('no_sep', $no_sep)->oneArray();
         $data_sep['potensi_prb'] = $potensi_prb['prb'];
 
-        echo $this->draw('cetak.sep.html', ['data_sep' => htmlspecialchars_array($data_sep)]);
+        echo $this->draw('cetak.sep.html', ['data_sep' => $data_sep]);
         $this->db('mutasi_berkas')->save([
           'no_rawat' => $data_sep['no_rawat'],
           'status' => 'Sudah Dikirim',
@@ -3444,6 +4966,20 @@ class Site extends SiteModule
       $dpjp = $this->db('maping_dokter_dpjpvclaim')->where('kd_dokter', $dokter)->oneArray();
       $nmPoli = $this->db('maping_poli_bpjs')->where('kd_poli_bpjs', $poli)->oneArray();
 
+      $cekKuota = KuotaDokterService::cek($this->db()->pdo(), [
+        'kd_dokter'      => $dpjp['kd_dokter'] ?? '',
+        'kd_poli'        => $nmPoli['kd_poli_rs'] ?? '',
+        'kd_dokter_bpjs' => $dokter,
+        'kd_poli_bpjs'   => $poli,
+        'tanggal'        => $date,
+        'no_sep'         => $cari_rujukan['no_sep'] ?? '',
+        'per_dokter'     => true,
+      ]);
+      if (!empty($cekKuota['dibatasi']) && empty($cekKuota['boleh'])) {
+        return '';
+      }
+
+      $origTz = date_default_timezone_get();
       date_default_timezone_set('UTC');
       $tStamp = strval(time() - strtotime('1970-01-01 00:00:00'));
       $key = $this->consid.$this->secretkey.$tStamp;
@@ -3465,6 +5001,7 @@ class Site extends SiteModule
       // echo $data;
       $url = $this->api_url . 'RencanaKontrol/insert';
       $output = BpjsService::post($url, $data, $this->consid, $this->secretkey, $this->user_key, $tStamp);
+      date_default_timezone_set($origTz);
       $data = json_decode($output, true);
 
       //$noKontrol = $data['metaData']['message'];
@@ -3635,14 +5172,14 @@ class Site extends SiteModule
       }
 
       $content = $this->draw('checkin.html', [
-        'title' => htmlspecialchars_array($title),
-        'notify' => htmlspecialchars_array($this->core->getNotify()),
-        'logo' => htmlspecialchars_array($logo),
+        'title' => $title,
+        'notify' => $this->core->getNotify(),
+        'logo' => $logo,
         'powered' => 'Powered by <a href="https://mlite.id/">mLITE</a>',
-        'username' => htmlspecialchars_array($username),
-        'tanggal' => htmlspecialchars_array($tanggal),
+        'username' => $username,
+        'tanggal' => $tanggal,
         'running_text' => $this->settings->get('anjungan.text_poli'),
-        'redirect' => htmlspecialchars_array($redirect)
+        'redirect' => $redirect
       ]);
 
       $assign = [
@@ -3671,12 +5208,16 @@ class Site extends SiteModule
       $tanggal       = getDayIndonesia(date('Y-m-d')).', '.dateIndonesia(date('Y-m-d'));
       $username      = !empty($_username) ? $_username : $__username;
 
-      $pasien = $this->db('pasien')->where('no_ktp', $nik)->oneArray();
-      $no_peserta = $pasien['no_peserta'];
-      $no_rkm_medis = $pasien['no_rkm_medis'];
+      $nik = trim((string)$nik);
+      $pasien = ($nik !== '') ? $this->db('pasien')->where('no_ktp', $nik)->oneArray() : null;
+      $no_peserta = $pasien['no_peserta'] ?? '';
+      $no_rkm_medis = $pasien['no_rkm_medis'] ?? '';
       if($pasien) {
         $this->notify('failure', 'Anda sudah terdaftar sebagai pasien. Halaman akan beralih dalam 3 detik.');
         $redirect = url().'/anjungan/sep/'.$no_peserta.'/'.$no_rkm_medis;
+      } else if(!preg_match('/^[0-9]{16}$/', $nik)) {
+        $this->notify('failure', 'Format NIK tidak valid (harus 16 digit angka). Halaman akan beralih dalam 3 detik.');
+        $redirect = url().'/anjungan/sep';
       } else if(!$pasien) {
         date_default_timezone_set('UTC');
         $tStamp = strval(time() - strtotime("1970-01-01 00:00:00"));
@@ -3687,77 +5228,96 @@ class Site extends SiteModule
         $output = BpjsService::get($url, NULL, $this->consid, $this->secretkey, $this->user_key, $tStamp);
         $json = json_decode($output, true);
         //echo json_encode(htmlspecialchars_array($json));
-        $code = $json['metaData']['code'];
-        $message = $json['metaData']['message'];
-        $stringDecrypt = stringDecrypt($key, $json['response']);
+        $code = $json['metaData']['code'] ?? null;
+        $message = $json['metaData']['message'] ?? '';
+        $stringDecrypt = !empty($json['response']) ? stringDecrypt($key, $json['response']) : '';
         $decompress = '""';
         if (!empty($stringDecrypt)) {
           $decompress = \LZCompressor\LZString::decompressFromEncodedURIComponent(($stringDecrypt));
         }
-        if ($json != null) {
-          $data = '{
-            "metaData": {
-              "code": "'.$code.'",
-              "message": "'.$message.'"
-            },
-            "response": '.$decompress.'}';
 
-          $data = json_decode($data, true);
-
-          $no_rkm_medis = $this->core->setNoRM();
-          $nm_pasien = $data['response']['peserta']['nama'];
-          $nik = $data['response']['peserta']['nik'];
-          $noKartu = $data['response']['peserta']['noKartu'];
-          $sex = $data['response']['peserta']['sex'];
-          $tglLahir = $data['response']['peserta']['tglLahir'];
-          $umurPasien = $this->hitungUmur($tglLahir);
-
-        } else {
-          $this->notify('failure', 'Pendaftaran periksa gagal. Silahkan coba lagi. Halaman akan beralih dalam 3 detik.');
-          $redirect = url().'/anjungan/sep';
+        $data = null;
+        if (is_array($json) && (string)$code === '200' && $decompress !== '""') {
+          $decodedResponse = json_decode($decompress, true);
+          if (is_array($decodedResponse)) {
+            $data = [
+              'metaData' => [
+                'code' => $code,
+                'message' => $message
+              ],
+              'response' => $decodedResponse
+            ];
+          }
         }
 
-        $simpanPasien = $this->db('pasien')->save([
-          'no_rkm_medis' => $no_rkm_medis,
-          'nm_pasien' => $nm_pasien,
-          'no_ktp' => $nik,
-          'jk' => $sex,
-          'tmp_lahir' => '-',
-          'tgl_lahir' => $tglLahir,
-          'nm_ibu' => '-',
-          'alamat' => '-',
-          'gol_darah' => '-',
-          'pekerjaan' => '-',
-          'stts_nikah' => 'BELUM MENIKAH',
-          'agama' => 'ISLAM',
-          'tgl_daftar' => date('Y-m-d'),
-          'no_tlp' => '000000000000',
-          'umur' => $umurPasien,
-          'pnd' => '-',
-          'keluarga' => 'SAUDARA',
-          'namakeluarga' => '',
-          'kd_pj' => 'BPJ',
-          'no_peserta' => $noKartu,
-          'kd_kel' => '1',
-          'kd_kec' => '1',
-          'kd_kab' => '1',
-          'pekerjaanpj' => '',
-          'alamatpj' => 'ALAMAT',
-          'kelurahanpj' => 'KELURAHAN',
-          'kecamatanpj' => 'KECAMATAN',
-          'kabupatenpj' => 'KABUPATEN',
-          'perusahaan_pasien' => '-',
-          'suku_bangsa' => '1',
-          'bahasa_pasien' => '1',
-          'cacat_fisik' => '1',
-          'email' => '',
-          'nip' => '',
-          'kd_prop' => '1',
-          'propinsipj' => 'PROPINSI'
-        ]);
-        if($this->db('pasien')->where('no_ktp', $nik)->oneArray()) {
-          $this->notify('success', 'Pendaftaran periksa sukses. Halaman akan beralih dalam 3 detik.');
-          $redirect = url().'/anjungan/sep/'.$noKartu.'/'.$no_rkm_medis;
+        $peserta = $data['response']['peserta'] ?? null;
+        $nm_pasien = trim((string)($peserta['nama'] ?? ''));
+        $nikPeserta = trim((string)($peserta['nik'] ?? ''));
+        $noKartu = trim((string)($peserta['noKartu'] ?? ''));
+        $sex = trim((string)($peserta['sex'] ?? ''));
+        $tglLahir = trim((string)($peserta['tglLahir'] ?? ''));
+
+        if ($nm_pasien !== '' && $nikPeserta !== '' && $noKartu !== '' && $tglLahir !== '') {
+          // Cek ulang berdasarkan no_peserta untuk menghindari RM ganda
+          $existingByNoka = $this->db('pasien')->where('no_peserta', $noKartu)->oneArray();
+          if ($existingByNoka) {
+            $this->notify('failure', 'Anda sudah terdaftar sebagai pasien. Halaman akan beralih dalam 3 detik.');
+            $redirect = url().'/anjungan/sep/'.$noKartu.'/'.$existingByNoka['no_rkm_medis'];
+          } else {
+            $no_rkm_medis = $this->core->setNoRM();
+            $umurPasien = $this->hitungUmur($tglLahir);
+
+            $simpanPasien = $this->db('pasien')->save([
+              'no_rkm_medis' => $no_rkm_medis,
+              'nm_pasien' => $nm_pasien,
+              'no_ktp' => $nikPeserta,
+              'jk' => $sex,
+              'tmp_lahir' => '-',
+              'tgl_lahir' => $tglLahir,
+              'nm_ibu' => '-',
+              'alamat' => '-',
+              'gol_darah' => '-',
+              'pekerjaan' => '-',
+              'stts_nikah' => 'BELUM MENIKAH',
+              'agama' => 'ISLAM',
+              'tgl_daftar' => date('Y-m-d'),
+              'no_tlp' => '000000000000',
+              'umur' => $umurPasien,
+              'pnd' => '-',
+              'keluarga' => 'SAUDARA',
+              'namakeluarga' => '',
+              'kd_pj' => 'BPJ',
+              'no_peserta' => $noKartu,
+              'kd_kel' => '1',
+              'kd_kec' => '1',
+              'kd_kab' => '1',
+              'pekerjaanpj' => '',
+              'alamatpj' => 'ALAMAT',
+              'kelurahanpj' => 'KELURAHAN',
+              'kecamatanpj' => 'KECAMATAN',
+              'kabupatenpj' => 'KABUPATEN',
+              'perusahaan_pasien' => '-',
+              'suku_bangsa' => '1',
+              'bahasa_pasien' => '1',
+              'cacat_fisik' => '1',
+              'email' => '',
+              'nip' => '',
+              'kd_prop' => '1',
+              'propinsipj' => 'PROPINSI'
+            ]);
+            if ($simpanPasien) {
+              $stmtSetRm = $this->db()->pdo()->prepare("UPDATE set_no_rkm_medis SET no_rkm_medis = ?");
+              $stmtSetRm->execute([(string)$no_rkm_medis]);
+              $this->notify('success', 'Pendaftaran periksa sukses. Halaman akan beralih dalam 3 detik.');
+              $redirect = url().'/anjungan/sep/'.$noKartu.'/'.$no_rkm_medis;
+            } else {
+              $this->notify('failure', 'Pendaftaran periksa gagal disimpan. Silahkan coba lagi. Halaman akan beralih dalam 3 detik.');
+              $redirect = url().'/anjungan/sep';
+            }
+          }
+        } else {
+          $this->notify('failure', 'Pendaftaran periksa gagal. Data peserta BPJS tidak ditemukan. Halaman akan beralih dalam 3 detik.');
+          $redirect = url().'/anjungan/sep';
         }
       } else {
         $this->notify('failure', 'Ada kegagalan sistem. Halaman akan beralih dalam 3 detik.');
@@ -3765,14 +5325,14 @@ class Site extends SiteModule
       }
 
       $content = $this->draw('daftar.html', [
-        'title' => htmlspecialchars_array($title),
-        'notify' => htmlspecialchars_array($this->core->getNotify()),
-        'logo' => htmlspecialchars_array($logo),
+        'title' => $title,
+        'notify' => $this->core->getNotify(),
+        'logo' => $logo,
         'powered' => 'Powered by <a href="https://mlite.id/">mLITE</a>',
-        'username' => htmlspecialchars_array($username),
-        'tanggal' => htmlspecialchars_array($tanggal),
+        'username' => $username,
+        'tanggal' => $tanggal,
         'running_text' => $this->settings->get('anjungan.text_poli'),
-        'redirect' => htmlspecialchars_array($redirect)
+        'redirect' => $redirect
       ]);
 
       $assign = [

@@ -205,9 +205,9 @@ class Templates
         $view = $m[2];
         $themes = [];
 
-        if ($this->core instanceof \Systems\Admin) {
-            $themes[] = AdminTheme::dir();
-        }
+        // Tema admin berbayar juga membawa override view publik plugin.
+        // Dipakai di panel admin maupun halaman publik (Site).
+        $themes[] = AdminTheme::dir();
 
         if (isset($this->core->settings) && is_object($this->core->settings)) {
             $themes[] = (string) $this->core->settings->get('settings.theme');
