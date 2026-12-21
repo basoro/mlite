@@ -1,29 +1,30 @@
-version: "3"
 services:
   nginx:
     build:
       context: .
       dockerfile: nginx.Dockerfile
     image: nginx:alpine
+    restart: unless-stopped
     # ports:
     #   - ${APP_PORT}:80 # gunakan jika ingin mengakses nginx dari luar container
     networks:
       - internal
     volumes:
       - ../:/var/www/html/
-      - php_backups:/var/www/html/backups 
-      - php_uploads:/var/www/html/uploads
-      - php_systems_data:/var/www/html/systems/data
       - ./logs/nginx:/var/log/nginx/
     depends_on:
-      - php      
-  
+      - php
+
   php:
     image: php:8.3-fpm-alpine
     user: root
+    restart: unless-stopped
     build:
       context: .
       dockerfile: php.Dockerfile
+      args:
+        PHP_FPM_UID: ${PHP_FPM_UID:-1000}
+        PHP_FPM_GID: ${PHP_FPM_GID:-1000}
     networks:
       - internal
     environment:
@@ -33,17 +34,15 @@ services:
       - MYSQLUSER=${DB_USERNAME}
       - MYSQLPASSWORD=${DB_PASSWORD}
       - MYSQLDATABASE=${DB_DATABASE}
+      - TMPDIR=/var/www/html/tmp
     volumes:
       - ../:/var/www/html/
-      - php_backups:/var/www/html/backups 
-      - php_uploads:/var/www/html/uploads 
-      - php_systems_data:/var/www/html/systems/data 
-    command: sh -c "composer install && mkdir -p /var/www/html/backups /var/www/html/uploads /var/www/html/systems/data /var/www/html/tmp /var/www/html/admin/tmp && chmod -R 777 /var/www/html/backups /var/www/html/uploads /var/www/html/systems/data /var/www/html/tmp /var/www/html/admin/tmp && php-fpm"
-  
+    command: sh -c "if [ ! -f vendor/autoload.php ]; then composer install; fi && mkdir -p /var/www/html/backups /var/www/html/uploads /var/www/html/systems/data /var/www/html/tmp /var/www/html/admin/tmp && chmod -R 777 /var/www/html/backups /var/www/html/uploads /var/www/html/systems/data /var/www/html/tmp /var/www/html/admin/tmp && php-fpm"
+
   mysql:
     image: mysql:8.0
     command: --sql-mode=""
-    restart: always 
+    restart: always
     profiles:
       - mysql_enabled
     environment:
@@ -58,7 +57,7 @@ services:
     networks:
       - internal
     volumes:
-      - mysql_data:/var/lib/mysql  
+      - mysql_data:/var/lib/mysql
       - ../mlite_db.sql:/docker-entrypoint-initdb.d/init.sql
 
 networks:
@@ -66,8 +65,4 @@ networks:
     driver: bridge
 
 volumes:
-  php_backups:
-  php_uploads:
-  php_systems_data:
-  php_plugins:
   mysql_data:

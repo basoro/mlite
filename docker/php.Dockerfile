@@ -1,4 +1,9 @@
-FROM php:8.1-fpm-alpine
+FROM php:8.3-fpm-alpine
+
+# UID/GID worker PHP-FPM mengikuti pemilik bind mount di host.
+# Set PHP_FPM_UID/PHP_FPM_GID di docker/.env bila berbeda (mis. `id -u`/`id -g`).
+ARG PHP_FPM_UID=1000
+ARG PHP_FPM_GID=1000
 
 RUN apk update 
 RUN apk upgrade 
@@ -9,7 +14,7 @@ RUN apk add libpng-dev
 RUN apk add --no-cache mysql-client msmtp perl wget procps shadow libzip libpng libjpeg-turbo libwebp freetype icu
 
 # Install dcmtk from edge testing repository for mini_pacs support
-RUN apk add --no-cache dcmtk --repository=http://dl-cdn.alpinelinux.org/alpine/edge/testing/
+# dcmtk dinonaktifkan (edge testing tidak cocok dengan Alpine 3.21): RUN apk add --no-cache dcmtk --repository=http://dl-cdn.alpinelinux.org/alpine/edge/testing/
 
 
 RUN apk add --no-cache --virtual build-essentials \
@@ -34,4 +39,6 @@ RUN apk add --no-cache --virtual build-essentials \
 COPY --from=composer:latest /usr/bin/composer /usr/local/bin/composer
 
 WORKDIR /var/www/html
- 
+
+# Samakan user worker PHP-FPM dengan pemilik bind mount di host
+RUN sed -i "s/^user = .*/user = ${PHP_FPM_UID}/; s/^group = .*/group = ${PHP_FPM_GID}/" /usr/local/etc/php-fpm.d/www.conf

@@ -77,7 +77,7 @@ $ sed -i "/user=mysql/a sql-mode = ''" /etc/my.cnf
 $ git clone https://github.com/basoro/mlite.git
 ```
 
-Salin `docker/.env.example` menjadi `docker/.env` (`cp docker/.env.example docker/.env`), lalu sesuaikan environment variable di dalamnya seperti port APP dan MySQL dari default ke port yang anda inginkan (atau biarkan default saja).
+Salin `docker/.env.example` menjadi `docker/.env` (`cp docker/.env.example docker/.env`), lalu sesuaikan environment variable di dalamnya seperti port APP dan MySQL dari default ke port yang anda inginkan (atau biarkan default saja). Default-nya memakai SQLite dengan data di bind mount `../` (host). Bila folder proyek dimiliki UID/GID selain 1000, isi `PHP_FPM_UID` dan `PHP_FPM_GID` (Linux: `id -u` dan `id -g`) agar PHP-FPM dapat menulis `uploads/`, `backups/`, `systems/data/`, dan `tmp/`.
 
 1. Jalankan perintah docker-compose
 
