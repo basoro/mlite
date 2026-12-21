@@ -14,7 +14,12 @@
                             </div>
                             <div class="form-group">
                                 <label>No. Rawat</label>
-                                <input type="text" name="no_rawat" class="form-control" value="{?=isset_or($sehat.form.no_rawat)?}">
+                                <select name="no_rawat" id="no_rawat" class="form-control">
+                                    <option value="">Cari No. Rawat / No. RM / Nama Pasien...</option>
+                                    {if: !empty($sehat.form.no_rawat)}
+                                    <option value="{?=isset_or($sehat.form.no_rawat)?}" selected>{?=isset_or($sehat.form.no_rawat)?} - {?=isset_or($sehat.form.nm_pasien)?}</option>
+                                    {/if}
+                                </select>
                             </div>
                             <div class="form-group">
                                 <label>No. Rekam Medis</label>
@@ -82,11 +87,21 @@
                             </div>
                             <div class="form-group">
                                 <label>Dokter</label>
-                                <input type="text" name="dokter" class="form-control" value="{?=isset_or($sehat.form.dokter)?}">
+                                <select name="dokter" id="dokter" class="form-control">
+                                    <option value="">Pilih Dokter</option>
+                                    {loop: $sehat.dokter_list}
+                                    <option value="{?=isset_or($value.nm_dokter)?}" {if: isset_or($sehat.form.dokter) == isset_or($value.nm_dokter)}selected{/if}>{?=isset_or($value.nm_dokter)?}</option>
+                                    {/loop}
+                                </select>
                             </div>
                             <div class="form-group">
                                 <label>Petugas</label>
-                                <input type="text" name="petugas" class="form-control" value="{?=isset_or($sehat.form.petugas)?}">
+                                <select name="petugas" id="petugas" class="form-control">
+                                    <option value="">Pilih Petugas</option>
+                                    {loop: $sehat.petugas_list}
+                                    <option value="{?=isset_or($value.nip)?}" {if: isset_or($sehat.form.petugas) == isset_or($value.nip)}selected{/if}>{?=isset_or($value.nip)?} - {?=isset_or($value.nama)?}</option>
+                                    {/loop}
+                                </select>
                             </div>
                         </div>
                     </div>
@@ -99,3 +114,98 @@
         </div>
     </div>
 </div>
+<script>
+$(function() {
+    var ajaxUrl = mlite.url + '/' + mlite.admin + '/surat/ajax?t=' + mlite.token;
+
+    function setPeriksa(selector, value, force) {
+        if (value && (force || !$.trim($(selector).val() || ''))) {
+            $(selector).val(value);
+        }
+    }
+
+    function setSelect(selector, value, force) {
+        if (!value) return;
+        var $sel = $(selector);
+        if (!force && $sel.val()) return;
+        if ($sel.find('option').filter(function () { return $(this).attr('value') === value; }).length === 0) {
+            $sel.append($('<option>').attr('value', value).text(value));
+        }
+        $sel.val(value);
+        if ($sel.data('selectator')) {
+            $sel.selectator('refresh');
+        }
+    }
+
+    function loadPasien(no_rawat, force) {
+        if (!no_rawat || no_rawat === '') return;
+        $.ajax({
+            url: ajaxUrl + '&show=pasien&no_rawat=' + encodeURIComponent(no_rawat),
+            type: 'GET',
+            dataType: 'json',
+            success: function (res) {
+                if (!res || res.status !== 'success') return;
+                var d = res.data || {};
+                $('input[name=no_rkm_medis]').val(d.no_rkm_medis || '');
+                $('input[name=nm_pasien]').val(d.nm_pasien || '');
+                $('input[name=tgl_lahir]').val(d.tgl_lahir || '');
+                $('input[name=umur]').val(d.umur || '');
+                $('select[name=jk]').val(d.jk || '');
+                if ($('select[name=jk]').data('selectator')) {
+                    $('select[name=jk]').selectator('refresh');
+                }
+                $('textarea[name=alamat]').val(d.alamat || '');
+                setPeriksa('input[name=berat_badan]', d.berat_badan, force);
+                setPeriksa('input[name=tinggi_badan]', d.tinggi_badan, force);
+                setPeriksa('input[name=tensi]', d.tensi, force);
+                setSelect('#dokter', d.dokter, force);
+                setSelect('#petugas', d.petugas, force);
+            }
+        });
+    }
+
+    var $noRawat = $('#no_rawat');
+    if ($noRawat.data('selectator')) {
+        $noRawat.selectator('destroy');
+    }
+    $noRawat.selectator({
+        useSearch: true,
+        minSearchLength: 1,
+        delay: 300,
+        labels: {
+            placeholder: 'Cari No. Rawat / No. RM / Nama Pasien...',
+            search: 'Cari pasien...'
+        },
+        load: function (search, callback) {
+            if (search.length < this.minSearchLength) return callback();
+            $.ajax({
+                url: ajaxUrl + '&show=pasien&q=' + encodeURIComponent(search),
+                type: 'GET',
+                dataType: 'json',
+                success: function (data) { callback(data || []); },
+                error: function () { callback(); }
+            });
+        },
+        valueField: 'no_rawat',
+        textField: 'text'
+    });
+    $noRawat.on('change', function () {
+        loadPasien($(this).val(), true);
+    });
+    if ($noRawat.val()) {
+        loadPasien($noRawat.val());
+    }
+
+    $('#dokter, #petugas').each(function () {
+        var $sel = $(this);
+        if ($sel.data('selectator')) {
+            $sel.selectator('destroy');
+        }
+        $sel.selectator({
+            useSearch: true,
+            minSearchLength: 0,
+            labels: { search: 'Cari...' }
+        });
+    });
+});
+</script>

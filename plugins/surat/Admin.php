@@ -95,7 +95,7 @@ class Admin extends AdminModule
         } else {
             $this->assign['form'] = [
                 'id' => '',
-                'nomor_surat' => '',
+                'nomor_surat' => $this->settings->get('settings.set_nomor_surat').'/'.$this->settings->get('settings.prefix_surat').'/'.getRomawi(date('m')).'/'.date('Y'),
                 'no_rawat' => '',
                 'no_rkm_medis' => '',
                 'nm_pasien' => '',
@@ -116,6 +116,8 @@ class Admin extends AdminModule
             ];
         }
 
+        $this->assign['dokter_list'] = $this->db('dokter')->select(['kd_dokter', 'nm_dokter'])->where('status', '1')->asc('nm_dokter')->toArray();
+        $this->assign['petugas_list'] = $this->db('petugas')->select(['nip', 'nama'])->where('status', '1')->asc('nama')->toArray();
         return $this->draw('rujukan.form.html', ['rujukan' => htmlspecialchars_array($this->assign)]);
     }
 
@@ -125,10 +127,122 @@ class Admin extends AdminModule
         $row = $this->db('mlite_surat_rujukan')->where('id', $id)->oneArray();
         if (!empty($row)) {
             $this->assign['form'] = $row;
+            $this->assign['dokter_list'] = $this->db('dokter')->select(['kd_dokter', 'nm_dokter'])->where('status', '1')->asc('nm_dokter')->toArray();
+            $this->assign['petugas_list'] = $this->db('petugas')->select(['nip', 'nama'])->where('status', '1')->asc('nama')->toArray();
             return $this->draw('rujukan.form.html', ['rujukan' => htmlspecialchars_array($this->assign)]);
         } else {
             redirect(url([ADMIN, 'surat', 'rujukan']));
         }
+    }
+
+    public function getAjax()
+    {
+        header('Content-type: application/json');
+        $show = isset($_GET['show']) ? $_GET['show'] : '';
+        if ($show == 'pasien') {
+            $no_rawat = isset($_GET['no_rawat']) ? trim($_GET['no_rawat']) : '';
+            if ($no_rawat !== '') {
+                $row = $this->db('reg_periksa')
+                    ->join('pasien', 'pasien.no_rkm_medis=reg_periksa.no_rkm_medis')
+                    ->join('kelurahan', 'kelurahan.kd_kel=pasien.kd_kel')
+                    ->join('kecamatan', 'kecamatan.kd_kec=pasien.kd_kec')
+                    ->join('kabupaten', 'kabupaten.kd_kab=pasien.kd_kab')
+                    ->join('propinsi', 'propinsi.kd_prop=pasien.kd_prop')
+                    ->where('reg_periksa.no_rawat', $no_rawat)
+                    ->oneArray();
+                if ($row) {
+                    $umur = '';
+                    if (!empty($row['tgl_lahir'])) {
+                        $diff = (new \DateTime('today'))->diff(new \DateTime($row['tgl_lahir']));
+                        $umur = $diff->y . ' Th ' . $diff->m . ' Bl ' . $diff->d . ' Hr';
+                    }
+                    $alamat = implode(', ', array_filter([$row['alamat'], $row['nm_kel'], $row['nm_kec'], $row['nm_kab'], $row['nm_prop']]));
+
+                    $periksa = $this->db('pemeriksaan_ralan')
+                        ->where('no_rawat', $no_rawat)
+                        ->desc('tgl_perawatan')
+                        ->desc('jam_rawat')
+                        ->oneArray();
+                    if (empty($periksa)) {
+                        $periksa = $this->db('pemeriksaan_ranap')
+                            ->where('no_rawat', $no_rawat)
+                            ->desc('tgl_perawatan')
+                            ->desc('jam_rawat')
+                            ->oneArray();
+                    }
+                    $resume = $this->db('resume_pasien')->where('no_rawat', $no_rawat)->oneArray();
+
+                    $diagnosa = '';
+                    $diagnosaRows = $this->db('diagnosa_pasien')
+                        ->join('penyakit', 'penyakit.kd_penyakit=diagnosa_pasien.kd_penyakit')
+                        ->where('diagnosa_pasien.no_rawat', $no_rawat)
+                        ->asc('prioritas')
+                        ->toArray();
+                    if (!empty($diagnosaRows)) {
+                        $names = [];
+                        foreach ($diagnosaRows as $dr) {
+                            if (!empty($dr['nm_penyakit'])) {
+                                $names[] = $dr['nm_penyakit'];
+                            }
+                        }
+                        $diagnosa = implode(', ', $names);
+                    }
+
+                    $kd_dokter = $row['kd_dokter'] ?? '';
+                    $dokterRow = $kd_dokter !== '' ? $this->db('dokter')->where('kd_dokter', $kd_dokter)->oneArray() : [];
+                    $nm_dokter = $dokterRow['nm_dokter'] ?? '';
+                    if ($nm_dokter === '' && $kd_dokter !== '') {
+                        $pegawaiRow = $this->db('petugas')->where('nip', $kd_dokter)->oneArray();
+                        $nm_dokter = $pegawaiRow['nama'] ?? '';
+                    }
+                    $nip_periksa = is_array($periksa) ? ($periksa['nip'] ?? '') : '';
+
+                    echo json_encode(['status' => 'success', 'data' => htmlspecialchars_array([
+                        'no_rawat' => $row['no_rawat'],
+                        'no_rkm_medis' => $row['no_rkm_medis'],
+                        'nm_pasien' => $row['nm_pasien'],
+                        'tgl_lahir' => $row['tgl_lahir'],
+                        'umur' => $umur,
+                        'jk' => $row['jk'],
+                        'tgl_registrasi' => $row['tgl_registrasi'],
+                        'alamat' => $alamat,
+                        'anamnesa' => ($periksa['keluhan'] ?? '') ?: ($resume['keluhan_utama'] ?? ''),
+                        'pemeriksaan_fisik' => $periksa['pemeriksaan'] ?? '',
+                        'pemeriksaan_penunjang' => ($resume['pemeriksaan_penunjang'] ?? '') ?: ($resume['hasil_laborat'] ?? ''),
+                        'diagnosa' => ($periksa['penilaian'] ?? '') ?: ($diagnosa ?: ($resume['diagnosa_utama'] ?? '')),
+                        'terapi' => ($periksa['rtl'] ?? '') ?: (($periksa['instruksi'] ?? '') ?: ($resume['obat_pulang'] ?? '')),
+                        'berat_badan' => $periksa['berat'] ?? '',
+                        'tinggi_badan' => $periksa['tinggi'] ?? '',
+                        'tensi' => $periksa['tensi'] ?? '',
+                        'kd_dokter' => $kd_dokter,
+                        'dokter' => $nm_dokter,
+                        'petugas' => $nip_periksa
+                    ])]);
+                } else {
+                    echo json_encode(['status' => 'error', 'msg' => 'Data pasien tidak ditemukan']);
+                }
+            } else {
+                $q = isset($_GET['q']) ? trim($_GET['q']) : '';
+                $rows = $this->db('reg_periksa')
+                    ->join('pasien', 'pasien.no_rkm_medis=reg_periksa.no_rkm_medis')
+                    ->like('reg_periksa.no_rawat', '%' . $q . '%')
+                    ->orLike('pasien.no_rkm_medis', '%' . $q . '%')
+                    ->orLike('pasien.nm_pasien', '%' . $q . '%')
+                    ->desc('reg_periksa.no_rawat')
+                    ->limit(20)
+                    ->toArray();
+                $array = [];
+                foreach ($rows as $row) {
+                    $array[] = [
+                        'no_rawat' => $row['no_rawat'],
+                        'tgl_registrasi' => $row['tgl_registrasi'],
+                        'text' => $row['no_rawat'] . ' - ' . $row['tgl_registrasi'] . ' - ' . $row['no_rkm_medis'] . ' - ' . $row['nm_pasien']
+                    ];
+                }
+                echo json_encode(htmlspecialchars_array($array));
+            }
+        }
+        exit();
     }
 
     public function postRujukanSave($id = null)
@@ -260,7 +374,7 @@ class Admin extends AdminModule
         } else {
             $this->assign['form'] = [
                 'id' => '',
-                'nomor_surat' => '',
+                'nomor_surat' => $this->settings->get('settings.set_nomor_surat').'/'.$this->settings->get('settings.prefix_surat').'/'.getRomawi(date('m')).'/'.date('Y'),
                 'no_rawat' => '',
                 'no_rkm_medis' => '',
                 'nm_pasien' => '',
@@ -279,6 +393,8 @@ class Admin extends AdminModule
             ];
         }
 
+        $this->assign['dokter_list'] = $this->db('dokter')->select(['kd_dokter', 'nm_dokter'])->where('status', '1')->asc('nm_dokter')->toArray();
+        $this->assign['petugas_list'] = $this->db('petugas')->select(['nip', 'nama'])->where('status', '1')->asc('nama')->toArray();
         return $this->draw('sakit.form.html', ['sakit' => htmlspecialchars_array($this->assign)]);
     }
 
@@ -288,6 +404,8 @@ class Admin extends AdminModule
         $row = $this->db('mlite_surat_sakit')->where('id', $id)->oneArray();
         if (!empty($row)) {
             $this->assign['form'] = $row;
+            $this->assign['dokter_list'] = $this->db('dokter')->select(['kd_dokter', 'nm_dokter'])->where('status', '1')->asc('nm_dokter')->toArray();
+            $this->assign['petugas_list'] = $this->db('petugas')->select(['nip', 'nama'])->where('status', '1')->asc('nama')->toArray();
             return $this->draw('sakit.form.html', ['sakit' => htmlspecialchars_array($this->assign)]);
         } else {
             redirect(url([ADMIN, 'surat', 'sakit']));
@@ -423,7 +541,7 @@ class Admin extends AdminModule
         } else {
             $this->assign['form'] = [
                 'id' => '',
-                'nomor_surat' => '',
+                'nomor_surat' => $this->settings->get('settings.set_nomor_surat').'/'.$this->settings->get('settings.prefix_surat').'/'.getRomawi(date('m')).'/'.date('Y'),
                 'no_rawat' => '',
                 'no_rkm_medis' => '',
                 'nm_pasien' => '',
@@ -443,6 +561,8 @@ class Admin extends AdminModule
             ];
         }
 
+        $this->assign['dokter_list'] = $this->db('dokter')->select(['kd_dokter', 'nm_dokter'])->where('status', '1')->asc('nm_dokter')->toArray();
+        $this->assign['petugas_list'] = $this->db('petugas')->select(['nip', 'nama'])->where('status', '1')->asc('nama')->toArray();
         return $this->draw('sehat.form.html', ['sehat' => htmlspecialchars_array($this->assign)]);
     }
 
@@ -452,6 +572,8 @@ class Admin extends AdminModule
         $row = $this->db('mlite_surat_sehat')->where('id', $id)->oneArray();
         if (!empty($row)) {
             $this->assign['form'] = $row;
+            $this->assign['dokter_list'] = $this->db('dokter')->select(['kd_dokter', 'nm_dokter'])->where('status', '1')->asc('nm_dokter')->toArray();
+            $this->assign['petugas_list'] = $this->db('petugas')->select(['nip', 'nama'])->where('status', '1')->asc('nama')->toArray();
             return $this->draw('sehat.form.html', ['sehat' => htmlspecialchars_array($this->assign)]);
         } else {
             redirect(url([ADMIN, 'surat', 'sehat']));
@@ -587,7 +709,7 @@ class Admin extends AdminModule
         } else {
             $this->assign['form'] = [
                 'id' => '',
-                'nomor_surat' => '',
+                'nomor_surat' => $this->settings->get('settings.set_nomor_surat').'/'.$this->settings->get('settings.prefix_surat').'/'.getRomawi(date('m')).'/'.date('Y'),
                 'no_rawat' => '',
                 'no_rkm_medis' => '',
                 'nm_pasien' => '',
@@ -603,6 +725,8 @@ class Admin extends AdminModule
             ];
         }
 
+        $this->assign['dokter_list'] = $this->db('dokter')->select(['kd_dokter', 'nm_dokter'])->where('status', '1')->asc('nm_dokter')->toArray();
+        $this->assign['petugas_list'] = $this->db('petugas')->select(['nip', 'nama'])->where('status', '1')->asc('nama')->toArray();
         return $this->draw('perawatan.form.html', ['perawatan' => htmlspecialchars_array($this->assign)]);
     }
 
@@ -612,6 +736,8 @@ class Admin extends AdminModule
         $row = $this->db('mlite_surat_perawatan')->where('id', $id)->oneArray();
         if (!empty($row)) {
             $this->assign['form'] = $row;
+            $this->assign['dokter_list'] = $this->db('dokter')->select(['kd_dokter', 'nm_dokter'])->where('status', '1')->asc('nm_dokter')->toArray();
+            $this->assign['petugas_list'] = $this->db('petugas')->select(['nip', 'nama'])->where('status', '1')->asc('nama')->toArray();
             return $this->draw('perawatan.form.html', ['perawatan' => htmlspecialchars_array($this->assign)]);
         } else {
             redirect(url([ADMIN, 'surat', 'perawatan']));
