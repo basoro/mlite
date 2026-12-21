@@ -1216,7 +1216,7 @@ class Admin extends AdminModule
         $this->tpl->set('sip_dokter', $sip_dokter);
         $this->tpl->set('no_rawat', revertNoRawat($no_rawat));
         $this->tpl->set('settings', $this->tpl->noParse_array(htmlspecialchars_array($this->settings('settings'))));
-        $this->tpl->set('surat', $this->db('mlite_surat_rujukan')->where('no_rawat', revertNoRawat($no_rawat))->oneArray());
+        $this->tpl->set('surat', $this->db('mlite_surat_rujukan')->where('no_rawat', revertNoRawat($no_rawat))->desc('id')->oneArray());
         $esignature = [];
         try {
             $esignature = $this->db('mlite_esignatures')
@@ -1250,7 +1250,7 @@ class Admin extends AdminModule
         $this->tpl->set('sip_dokter', $sip_dokter);
         $this->tpl->set('no_rawat', revertNoRawat($no_rawat));
         $this->tpl->set('settings', $this->tpl->noParse_array(htmlspecialchars_array($this->settings('settings'))));
-        $this->tpl->set('surat', $this->db('mlite_surat_sehat')->where('no_rawat', revertNoRawat($no_rawat))->oneArray());
+        $this->tpl->set('surat', $this->db('mlite_surat_sehat')->where('no_rawat', revertNoRawat($no_rawat))->desc('id')->oneArray());
         $esignature = [];
         try {
             $esignature = $this->db('mlite_esignatures')
@@ -1284,7 +1284,7 @@ class Admin extends AdminModule
         $this->tpl->set('sip_dokter', $sip_dokter);
         $this->tpl->set('no_rawat', revertNoRawat($no_rawat));
         $this->tpl->set('settings', $this->tpl->noParse_array(htmlspecialchars_array($this->settings('settings'))));
-        $this->tpl->set('surat', $this->db('mlite_surat_sakit')->where('no_rawat', revertNoRawat($no_rawat))->oneArray());
+        $this->tpl->set('surat', $this->db('mlite_surat_sakit')->where('no_rawat', revertNoRawat($no_rawat))->desc('id')->oneArray());
         $esignature = [];
         try {
             $esignature = $this->db('mlite_esignatures')

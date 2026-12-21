@@ -1036,7 +1036,7 @@ class Admin extends AdminModule
                     'surat.sehat' => 'mlite_surat_sehat',
                     'surat.perawatan' => 'mlite_surat_perawatan'
                 ];
-                $surat_data = $this->db($table_map[$ref_type])->where('no_rawat', $no_rawat)->oneArray();
+                $surat_data = $this->db($table_map[$ref_type])->where('no_rawat', $no_rawat)->desc('id')->oneArray();
                 $this->tpl->set('surat', $surat_data);
             }
             

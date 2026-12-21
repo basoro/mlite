@@ -124,9 +124,9 @@
         <td width="180">
           Kepada Yth.<br>
           Rekan Sejawat<br>
-          <textarea name="kepada" id="kepada" cols="34" style="border:0px solid #fff;background-color: #eee;" oninput="auto_grow(this)"></textarea><br>
+          <textarea name="kepada" id="kepada" cols="34" style="border:0px solid #fff;background-color: #eee;" oninput="auto_grow(this)">{?=isset_or($surat.kepada)?}</textarea><br>
           Di<br>
-          <input type="text" class="form-control" name="di" id="di" value="" style="width: 300px;border: 0;padding:5px;background-color:#eee;">
+          <input type="text" class="form-control" name="di" id="di" value="{?=isset_or($surat.di)?}" style="width: 300px;border: 0;padding:5px;background-color:#eee;">
         </td>
       </tr>
       <tr>
@@ -166,42 +166,42 @@
         <td width="200" style="vertical-align: top;">a. Anamnesis</td>
         <td style="vertical-align: top;"> : </td>
         <td>
-          <textarea name="anamnesa" id="anamnesa" cols="80" style="border:0px solid #fff;background-color: #eee;" oninput="auto_grow(this)"></textarea>
+          <textarea name="anamnesa" id="anamnesa" cols="80" style="border:0px solid #fff;background-color: #eee;" oninput="auto_grow(this)">{?=isset_or($surat.anamnesa)?}</textarea>
         </td>
       </tr>
       <tr>
         <td width="200" style="vertical-align: top;">b. Pemeriksaan fisik</td>
         <td style="vertical-align: top;"> : </td>
         <td>
-          <textarea name="pemeriksaan_fisik" id="pemeriksaan_fisik" cols="80" style="border:0px solid #fff;background-color: #eee;" oninput="auto_grow(this)"></textarea>
+          <textarea name="pemeriksaan_fisik" id="pemeriksaan_fisik" cols="80" style="border:0px solid #fff;background-color: #eee;" oninput="auto_grow(this)">{?=isset_or($surat.pemeriksaan_fisik)?}</textarea>
         </td>
       </tr>
       <tr>
         <td width="200" style="vertical-align: top;">c. Pemeriksaan penunjang </td>
         <td style="vertical-align: top;"> : </td>
         <td>
-          <textarea name="pemeriksaan_penunjang" id="pemeriksaan_penunjang" cols="80" style="border:0px solid #fff;background-color: #eee;" oninput="auto_grow(this)"></textarea>
+          <textarea name="pemeriksaan_penunjang" id="pemeriksaan_penunjang" cols="80" style="border:0px solid #fff;background-color: #eee;" oninput="auto_grow(this)">{?=isset_or($surat.pemeriksaan_penunjang)?}</textarea>
         </td>
       </tr>
       <tr>
         <td width="200" style="vertical-align: top;">d. Diagnosis</td>
         <td style="vertical-align: top;"> : </td>
         <td>
-          <textarea name="diagnosa" id="diagnosa" cols="80" style="border:0px solid #fff;background-color: #eee;" oninput="auto_grow(this)"></textarea>
+          <textarea name="diagnosa" id="diagnosa" cols="80" style="border:0px solid #fff;background-color: #eee;" oninput="auto_grow(this)">{?=isset_or($surat.diagnosa)?}</textarea>
         </td>
       </tr>
       <tr>
         <td width="200" style="vertical-align: top;">e. Terapi</td>
         <td style="vertical-align: top;"> : </td>
         <td>
-          <textarea name="terapi" id="terapi" cols="80" style="border:0px solid #fff;background-color: #eee;" oninput="auto_grow(this)"></textarea>
+          <textarea name="terapi" id="terapi" cols="80" style="border:0px solid #fff;background-color: #eee;" oninput="auto_grow(this)">{?=isset_or($surat.terapi)?}</textarea>
         </td>
       </tr>
       <tr>
         <td width="200" style="vertical-align: top;">e. Alasan dirujuk</td>
         <td style="vertical-align: top;"> : </td>
         <td>
-          <textarea name="alasan_dirujuk" id="alasan_dirujuk" cols="80" style="border:0px solid #fff;background-color: #eee;" oninput="auto_grow(this)"></textarea>
+          <textarea name="alasan_dirujuk" id="alasan_dirujuk" cols="80" style="border:0px solid #fff;background-color: #eee;" oninput="auto_grow(this)">{?=isset_or($surat.alasan_dirujuk)?}</textarea>
         </td>
       </tr>
       <tr>
