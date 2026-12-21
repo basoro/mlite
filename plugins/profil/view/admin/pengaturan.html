@@ -1,0 +1,176 @@
+<div class="row">
+    <div class="col-md-12">
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <h3 class="panel-title">Pengaturan Aplikasi
+                    <span class="label label-default pull-right">Aktif: {?=isset_or($active_dir)?}</span>
+                </h3>
+            </div>
+            <div class="panel-body">
+                {if: $locked}
+                <div class="alert alert-warning">
+                    Tema <code>{?=isset_or($cookie_dir)?}</code> tidak termasuk lisensi Anda. Panel admin memakai tema standar.
+                </div>
+                {/if}
+
+                <p>
+                    Pilihan di halaman ini disimpan di <strong>cookie</strong> dan <strong>localStorage</strong> browser Anda.
+                    Pilihan hanya berlaku untuk Anda di browser ini dan tidak mengubah pengaturan pengguna lain.
+                </p>
+                <p class="small text-muted">
+                    Pilihan di cookie:
+                    <code>{if: $cookie_dir != ''}{?=isset_or($cookie_dir)?}{else}(belum ada){/if}</code>.
+                    Bila cookie dihapus, panel admin memakai pengaturan global
+                    (<code>{?=isset_or($global_dir)?}</code>).
+                </p>
+
+                <style>
+                    .theme-cards {
+                        display: flex;
+                        flex-wrap: wrap;
+                        margin: 0 -12px;
+                    }
+                    .theme-cards .theme-card {
+                        display: flex;
+                        width: 100%;
+                        padding: 0 12px;
+                        margin-bottom: 24px;
+                    }
+                    @media (min-width: 768px) {
+                        .theme-cards .theme-card { width: 50%; }
+                    }
+                    .theme-cards .panel {
+                        display: flex;
+                        flex-direction: column;
+                        width: 100%;
+                        margin-bottom: 0;
+                        overflow: hidden;
+                    }
+                    .theme-cards .panel-body {
+                        display: flex;
+                        flex-direction: column;
+                        flex: 1 1 auto;
+                    }
+                    .theme-preview {
+                        aspect-ratio: 16 / 10;
+                        overflow: hidden;
+                        border: 1px solid #e3e5e8;
+                        border-radius: 6px;
+                        background: #f4f5f7;
+                    }
+                    .theme-preview img {
+                        display: block;
+                        width: 100%;
+                        height: 100%;
+                        object-fit: cover;
+                        object-position: top left;
+                    }
+                    .theme-actions {
+                        margin-top: auto;
+                        padding-top: 12px;
+                        border-top: 1px solid #eceef1;
+                    }
+                </style>
+
+                <div class="theme-cards">
+                    {loop: $layouts}
+                    <div class="theme-card">
+                        <div class="panel {if: $value.active}panel-primary{else}panel-default{/if}">
+                            <div class="panel-heading">
+                                <h3 class="panel-title">
+                                    {?=isset_or($value.name)?}
+                                    <span class="label label-{if: $value.active}primary{else}default{/if} pull-right">{if: $value.active}Aktif{else}{?=isset_or($value.license_label)?}{/if}</span>
+                                </h3>
+                            </div>
+                            <div class="panel-body">
+                                <div class="theme-preview">
+                                    <img src="{?=isset_or($value.thumb_url)?}" alt="Pratinjau {?=isset_or($value.name)?}" loading="lazy">
+                                </div>
+                                <p class="text-muted small" style="margin-top:10px;">{?=isset_or($value.description)?}</p>
+                                <p class="small" style="margin-bottom:0;">
+                                    Versi {?=isset_or($value.version)?}
+                                    {if: !empty($value.author)} &middot; {?=isset_or($value.author)?}{/if}
+                                </p>
+                                <div class="theme-actions">
+                                    <p>
+                                        {if: $value.free}
+                                        <span class="label label-success">Gratis</span>
+                                        {else}
+                                        {if: $value.owned}
+                                        <span class="label label-success">Termasuk lisensi</span>
+                                        {else}
+                                        <span class="label label-warning">Berbayar</span>
+                                        {/if}
+                                        {/if}
+                                    </p>
+                                    <button type="button" class="btn btn-primary btn-sm js-pick-theme"
+                                        data-dir="{?=isset_or($value.dir)?}"
+                                        {if: !$value.owned}disabled{/if}>
+                                        {if: $value.active}Sedang dipakai{else}Pakai tampilan ini{/if}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {/loop}
+                </div>
+
+                <hr>
+
+                <button type="button" class="btn btn-danger btn-sm js-clear-cookie">
+                    <i class="fa fa-trash"></i> Clear Cookies
+                </button>
+                <span class="text-muted small">
+                    Hapus pilihan tema dari cookie dan localStorage browser ini, lalu kembali ke pengaturan global.
+                    Cookie login tidak ikut dihapus.
+                </span>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+(function () {
+    var COOKIE = '{?=isset_or($cookie_name)?}';
+    var KEY = 'mlite_admin_theme';
+
+    function setCookie(name, value, days) {
+        var date = new Date();
+        date.setTime(date.getTime() + (days * 24 * 60 * 60 * 1000));
+        document.cookie = name + '=' + encodeURIComponent(value) + '; expires=' + date.toUTCString() + '; path=/; samesite=Lax';
+    }
+
+    function clearCookie(name) {
+        document.cookie = name + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+    }
+
+    var pickButtons = document.querySelectorAll('.js-pick-theme');
+    for (var i = 0; i < pickButtons.length; i++) {
+        pickButtons[i].addEventListener('click', function () {
+            var dir = this.getAttribute('data-dir');
+            if (!dir || this.disabled) {
+                return;
+            }
+            setCookie(COOKIE, dir, 365);
+            try {
+                localStorage.setItem(KEY, dir);
+            } catch (e) {
+                // localStorage bisa diblokir oleh browser; cookie tetap dipakai.
+            }
+            window.location.reload();
+        });
+    }
+
+    var clearButton = document.querySelector('.js-clear-cookie');
+    if (clearButton) {
+        clearButton.addEventListener('click', function () {
+            clearCookie(COOKIE);
+            try {
+                localStorage.removeItem(KEY);
+            } catch (e) {
+                // Diabaikan.
+            }
+            window.location.reload();
+        });
+    }
+})();
+</script>

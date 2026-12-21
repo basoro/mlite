@@ -7,10 +7,12 @@ namespace Systems\Lib;
  * `settings.theme_admin` dan dari tema publik `settings.theme`.
  *
  * Sumber pilihan, berurutan:
- *   1. setting `settings.admin_theme_layout` (dipilih dari Pengaturan ->
+ *   1. cookie `mlite_admin_theme` (pilihan pribadi per browser/user dari
+ *      Profil -> Pengaturan Aplikasi);
+ *   2. setting `settings.admin_theme_layout` (dipilih dari Pengaturan ->
  *      Tampilan Admin);
- *   2. `ADMIN_THEME_DIR` di .env (cara lama, tetap didukung);
- *   3. tema bawaan `admin`.
+ *   3. `ADMIN_THEME_DIR` di .env (cara lama, tetap didukung);
+ *   4. tema bawaan `admin`.
  *
  * Tema berbayar menandai dirinya lewat `requires` pada manifest.json.
  * Bila entitlement tidak ada, resolusi jatuh ke tema bawaan supaya panel
@@ -19,6 +21,9 @@ namespace Systems\Lib;
 class AdminTheme
 {
     const DEFAULT_DIR = 'admin';
+
+    /** Nama cookie preferensi tema per pengguna. */
+    const COOKIE = 'mlite_admin_theme';
 
     /** Alasan resolusi terakhir: '', 'missing', atau 'license'. */
     private static $reason = '';
@@ -63,10 +68,28 @@ class AdminTheme
     }
 
     /**
+     * Tema yang dipilih pengguna lewat cookie browser, atau string kosong.
+     */
+    public static function cookieRequested()
+    {
+        if (!isset($_COOKIE[self::COOKIE]) || !is_string($_COOKIE[self::COOKIE])) {
+            return '';
+        }
+
+        return self::sanitize($_COOKIE[self::COOKIE]);
+    }
+
+    /**
      * Tema yang diminta, sebelum pemeriksaan lisensi.
      */
     public static function requested()
     {
+        $cookie = self::cookieRequested();
+
+        if ($cookie !== '') {
+            return $cookie;
+        }
+
         $stored = '';
         $core = self::core();
 

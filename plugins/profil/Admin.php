@@ -3,6 +3,8 @@
 namespace Plugins\Profil;
 
 use Systems\AdminModule;
+use Systems\Lib\AdminTheme;
+use Systems\Lib\License;
 
 class Admin extends AdminModule
 {
@@ -24,7 +26,8 @@ class Admin extends AdminModule
             'Presensi Masuk' => 'presensi',
             'Rekap Presensi' => 'rekap_presensi',
             'Jadwal Pegawai' => 'jadwal',
-            'Ganti Password' => 'ganti_pass'
+            'Ganti Password' => 'ganti_pass',
+            'Pengaturan Aplikasi' => 'pengaturan'
         ];
 
         // Submodul passphrase hanya relevan bila plugin eSignature aktif.
@@ -43,6 +46,7 @@ class Admin extends AdminModule
             ['name' => 'Rekap Presensi', 'url' => url([ADMIN, 'profil', 'rekap_presensi']), 'icon' => 'cubes', 'desc' => 'Rekap Presensi Pegawai'],
             ['name' => 'Jadwal', 'url' => url([ADMIN, 'profil', 'jadwal']), 'icon' => 'cubes', 'desc' => 'Jadwal Pegawai'],
             ['name' => 'Ganti Password', 'url' => url([ADMIN, 'profil', 'ganti_pass']), 'icon' => 'cubes', 'desc' => 'Ganti Pasword'],
+            ['name' => 'Pengaturan Aplikasi', 'url' => url([ADMIN, 'profil', 'pengaturan']), 'icon' => 'desktop', 'desc' => 'Preferensi tampilan aplikasi untuk akun ini'],
         ];
 
         // Submodul passphrase tanda tangan elektronik (bila plugin eSignature aktif).
@@ -737,6 +741,43 @@ class Admin extends AdminModule
         } catch (\Throwable $e) {
             // Diabaikan.
         }
+    }
+
+    /**
+     * Preferensi tampilan per pengguna. Pilihan disimpan di cookie dan
+     * localStorage browser lewat JavaScript, sehingga tidak mengubah
+     * pengaturan global di database.
+     */
+    public function getPengaturan()
+    {
+        $this->_addHeaderFiles();
+
+        $entitled = License::modules();
+        $activeDir = AdminTheme::dir();
+        $cookieDir = AdminTheme::cookieRequested();
+        $globalDir = trim((string) $this->settings->get('settings.admin_theme_layout'));
+        $layouts = [];
+
+        foreach (AdminTheme::available() as $layout) {
+            $slug = $layout['requires'];
+            $owned = $slug === '' || in_array('*', $entitled, true) || in_array($slug, $entitled, true);
+
+            $layouts[] = array_merge($layout, [
+                'owned' => $owned,
+                'active' => $layout['dir'] === $activeDir,
+                'thumb_url' => url(THEMES . '/' . $layout['dir'] . '/' . $layout['thumb']),
+                'license_label' => $slug === '' ? 'Gratis' : ($owned ? 'Termasuk lisensi' : 'Berbayar'),
+            ]);
+        }
+
+        return $this->draw('pengaturan.html', [
+            'layouts' => htmlspecialchars_array($layouts),
+            'active_dir' => htmlspecialchars($activeDir),
+            'cookie_dir' => htmlspecialchars($cookieDir),
+            'global_dir' => htmlspecialchars($globalDir !== '' ? $globalDir : AdminTheme::DEFAULT_DIR),
+            'cookie_name' => AdminTheme::COOKIE,
+            'locked' => AdminTheme::reason() === 'license',
+        ]);
     }
 
     public function getJavascript()
