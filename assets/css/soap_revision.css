@@ -142,6 +142,20 @@ tr.js-soap-voided-item td.js-void-strike {
   text-decoration: line-through;
   color: #991b1b;
 }
+tr.js-soap-voided-item td {
+  text-decoration: line-through;
+  color: #991b1b !important;
+  background-color: #fef2f2 !important;
+}
+tr.js-soap-voided-item td:last-child {
+  text-decoration: none;
+  color: #7f1d1d !important;
+}
+.js-soap-voided-wrap h5 {
+  color: #b91c1c;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
 .rme-rev-tooltip {
   position: fixed;
   z-index: 10650;

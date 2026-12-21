@@ -9,7 +9,7 @@
 <div id="display_icd">
   {include: ../plugins/igd/view/admin/display.icd.html}
 </div>
-<h4>Rincian Riwayat</h4>
+<h4>Rincian Riwayat {if: !empty($pemeriksaan_void) || !empty($pemeriksaan_ranap_void)}<button type="button" class="btn btn-warning btn-xs js-toggle-voided-soap" data-showing="0" data-show-label="Tampilkan Dibatalkan (VOID)" data-hide-label="Sembunyikan Dibatalkan (VOID)" style="margin-left:8px;"><i class="fa fa-eye"></i> <span class="js-void-btn-lbl">Tampilkan Dibatalkan (VOID)</span></button>{/if}</h4>
 <div class="table-responsive no-margin">
   <table class="table table-bordered no-padding" width="100%">
     <thead>
@@ -29,7 +29,7 @@
       </tr>
     </thead>
     <tbody>
-      {loop: $pemeriksaan}
+      {loop: $pemeriksaan_aktif}
       <tr>
         <td rowspan="7" style="vertical-align:top;">{?=isset_or($value.nomor)?}</td>
         <td rowspan="6" style="vertical-align:top;white-space: nowrap;">
@@ -150,7 +150,7 @@
         <td colspan="7">{?=isset_or($value.rtl)?}</td>
       </tr>
       {/loop}
-      {loop: $pemeriksaan_ranap as $data}
+      {loop: $pemeriksaan_ranap_aktif as $data}
       <tr>
         <td rowspan="6" style="vertical-align:top;">{?=isset_or($data.nomor)?}</td>
         <td rowspan="5" style="vertical-align:top;white-space: nowrap;">
@@ -266,6 +266,57 @@
     </tbody>
   </table>
 </div>
+{if: !empty($pemeriksaan_void) || !empty($pemeriksaan_ranap_void)}
+<div class="js-soap-voided-wrap" style="display:none;margin-top:12px;">
+  <h5><i class="fa fa-ban"></i> Catatan Dibatalkan (VOID) <small>urut tanggal &amp; jam</small></h5>
+  <div class="table-responsive no-margin">
+    <table class="table table-bordered no-padding" width="100%">
+      <thead>
+        <tr>
+          <th width="20">No</th>
+          <th width="170">Tanggal</th>
+          <th>Subyektif</th>
+          <th>Obyektif</th>
+          <th>Assesment</th>
+          <th>Plan</th>
+          <th>Petugas</th>
+          <th>Alasan VOID</th>
+        </tr>
+      </thead>
+      <tbody>
+        {if: !empty($pemeriksaan_void)}
+        {loop: $pemeriksaan_void as $data}
+        <tr class="js-soap-voided-item">
+          <td>{?=isset_or($data.nomor)?}</td>
+          <td style="white-space:nowrap;"><b>Rawat Jalan</b><br>{?=isset_or($data.tgl_perawatan)?} {?=isset_or($data.jam_rawat)?}</td>
+          <td>{?=isset_or($data.keluhan)?}</td>
+          <td>{?=isset_or($data.pemeriksaan)?}</td>
+          <td>{?=isset_or($data.penilaian)?}</td>
+          <td>{?=isset_or($data.rtl)?}</td>
+          <td>{?=isset_or($data.nama_petugas)?}</td>
+          <td>{?=isset_or($data.void_info.void_reason)?}</td>
+        </tr>
+        {/loop}
+        {/if}
+        {if: !empty($pemeriksaan_ranap_void)}
+        {loop: $pemeriksaan_ranap_void as $data}
+        <tr class="js-soap-voided-item">
+          <td>{?=isset_or($data.nomor)?}</td>
+          <td style="white-space:nowrap;"><b>Rawat Inap</b><br>{?=isset_or($data.tgl_perawatan)?} {?=isset_or($data.jam_rawat)?}</td>
+          <td>{?=isset_or($data.keluhan)?}</td>
+          <td>{?=isset_or($data.pemeriksaan)?}</td>
+          <td>{?=isset_or($data.penilaian)?}</td>
+          <td>{?=isset_or($data.rtl)?}</td>
+          <td>{?=isset_or($data.nama_petugas)?}</td>
+          <td>{?=isset_or($data.void_info.void_reason)?}</td>
+        </tr>
+        {/loop}
+        {/if}
+      </tbody>
+    </table>
+  </div>
+</div>
+{/if}
 <script type="text/javascript">
   $(".alert-dismissible").fadeTo(3000, 500).slideUp(500);
 </script>

@@ -1223,7 +1223,7 @@ class Admin extends AdminModule
       $i = 1;
       $row['nama_petugas'] = '';
       $row['departemen_petugas'] = '';
-      $rows = \Systems\Lib\SoapRevision::fetchSoapRows($pdo, 'pemeriksaan_ralan', $_POST['no_rawat'], false, 'ASC');
+      $rows = \Systems\Lib\SoapRevision::fetchSoapRows($pdo, 'pemeriksaan_ralan', $_POST['no_rawat'], true, 'ASC');
       $result = [];
       foreach ($rows as $row) {
        $row['nomor'] = $i++;
@@ -1243,7 +1243,7 @@ class Admin extends AdminModule
        $result[] = $row;
       }
 
-      $rows_ranap = \Systems\Lib\SoapRevision::fetchSoapRows($pdo, 'pemeriksaan_ranap', $_POST['no_rawat'], false, 'ASC');
+      $rows_ranap = \Systems\Lib\SoapRevision::fetchSoapRows($pdo, 'pemeriksaan_ranap', $_POST['no_rawat'], true, 'ASC');
       $result_ranap = [];
       foreach ($rows_ranap as $row) {
        $row['nomor'] = $i++;
@@ -1262,10 +1262,16 @@ class Admin extends AdminModule
        }
        $result_ranap[] = $row;
       }
-      $result = \Systems\Lib\SoapRevision::enrichRows($this->core, 'pemeriksaan_ralan', $result, $current_user);
-      $result_ranap = \Systems\Lib\SoapRevision::enrichRows($this->core, 'pemeriksaan_ranap', $result_ranap, $current_user);
-      $void_count = count(array_filter($result, function ($r) { return !empty($r['is_voided']); }));
-      $void_ranap_count = count(array_filter($result_ranap, function ($r) { return !empty($r['is_voided']); }));
+      $result_all = \Systems\Lib\SoapRevision::enrichRows($this->core, 'pemeriksaan_ralan', $result, $current_user);
+      $result_ranap_all = \Systems\Lib\SoapRevision::enrichRows($this->core, 'pemeriksaan_ranap', $result_ranap, $current_user);
+      $result_void = array_values(array_filter($result_all, function ($r) { return !empty($r['is_voided']); }));
+      $result_ranap_void = array_values(array_filter($result_ranap_all, function ($r) { return !empty($r['is_voided']); }));
+      $result_aktif = array_values(array_filter($result_all, function ($r) { return empty($r['is_voided']); }));
+      $result_ranap_aktif = array_values(array_filter($result_ranap_all, function ($r) { return empty($r['is_voided']); }));
+      $result = $result_all;
+      $result_ranap = $result_ranap_all;
+      $void_count = count($result_void);
+      $void_ranap_count = count($result_ranap_void);
 
       $mapping_snomeds = $this->db('mlite_mapping_snomed_icd')
         ->where('no_rawat', $_POST['no_rawat'])
@@ -1287,7 +1293,7 @@ class Admin extends AdminModule
         $mapping_snomed_icd9[] = $row_mapping_snomed_icd9;
       }
 
-      echo $this->draw('soap.html', ['pemeriksaan' => htmlspecialchars_array($result), 'pemeriksaan_ranap' => htmlspecialchars_array($result_ranap), 'void_count' => $void_count, 'void_ranap_count' => $void_ranap_count, 'current_user' => $current_user, 'diagnosa' => htmlspecialchars_array($diagnosa), 'prosedur' => htmlspecialchars_array($prosedur), 'mapping_snomed' => htmlspecialchars_array($mapping_snomed), 'mapping_snomed_icd9' => htmlspecialchars_array($mapping_snomed_icd9)]);
+      echo $this->draw('soap.html', ['pemeriksaan' => htmlspecialchars_array($result), 'pemeriksaan_ranap' => htmlspecialchars_array($result_ranap), 'pemeriksaan_aktif' => htmlspecialchars_array($result_aktif), 'pemeriksaan_ranap_aktif' => htmlspecialchars_array($result_ranap_aktif), 'pemeriksaan_void' => htmlspecialchars_array($result_void), 'pemeriksaan_ranap_void' => htmlspecialchars_array($result_ranap_void), 'void_count' => $void_count, 'void_ranap_count' => $void_ranap_count, 'current_user' => $current_user, 'diagnosa' => htmlspecialchars_array($diagnosa), 'prosedur' => htmlspecialchars_array($prosedur), 'mapping_snomed' => htmlspecialchars_array($mapping_snomed), 'mapping_snomed_icd9' => htmlspecialchars_array($mapping_snomed_icd9)]);
       exit();
     }
 

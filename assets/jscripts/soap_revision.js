@@ -584,21 +584,6 @@
         });
       });
 
-      // Handle toggle for voided entries
-      $root.off('click.rmeToggleVoid').on('click.rmeToggleVoid', '.js-toggle-voided-soap', function() {
-        var $btn = $(this);
-        var showing = $btn.attr('data-showing') === '1';
-        var $voidItems = $root.find('.js-soap-voided-item');
-        if (showing) {
-          $voidItems.hide();
-          $btn.attr('data-showing', '0').removeClass('active');
-          $btn.find('.js-void-btn-lbl').text('Tampilkan Dibatalkan');
-        } else {
-          $voidItems.show();
-          $btn.attr('data-showing', '1').addClass('active');
-          $btn.find('.js-void-btn-lbl').text('Sembunyikan Dibatalkan');
-        }
-      });
     },
 
     promptReason: function(opts, onSubmit) {
@@ -825,6 +810,30 @@
     var fld = $el.attr('data-field') || '';
     if (key) {
       openHistoryModal(mod, tbl, key, fld);
+    }
+  });
+
+  // Global toggle for hidden VOID rows in Rincian Riwayat SOAP
+  $(document).off('click.rmeToggleVoidGlobal').on('click.rmeToggleVoidGlobal', '.js-toggle-voided-soap', function(e) {
+    e.preventDefault();
+    var $btn = $(this);
+    var showing = $btn.attr('data-showing') === '1';
+    var $scope = $btn.closest('#soap, .modal-content, .box, .panel');
+    if (!$scope.length) $scope = $(document.body);
+    var $voidItems = $scope.find('.js-soap-voided-item');
+    var $voidWrap = $scope.find('.js-soap-voided-wrap');
+    var showLbl = $btn.attr('data-show-label') || 'Tampilkan Dibatalkan';
+    var hideLbl = $btn.attr('data-hide-label') || 'Sembunyikan Dibatalkan';
+    if (showing) {
+      $voidItems.hide();
+      $voidWrap.hide();
+      $btn.attr('data-showing', '0').removeClass('active');
+      $btn.find('.js-void-btn-lbl').text(showLbl);
+    } else {
+      $voidItems.show();
+      $voidWrap.show();
+      $btn.attr('data-showing', '1').addClass('active');
+      $btn.find('.js-void-btn-lbl').text(hideLbl);
     }
   });
 
