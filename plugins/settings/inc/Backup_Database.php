@@ -269,7 +269,7 @@ class Backup_Database {
 
     protected function backupTablesSqlite($tables = '*') {
         $pdo = $this->conn;
-        
+
         if($tables == '*') {
             $tables = array();
             $query = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'");
@@ -280,47 +280,88 @@ class Backup_Database {
             $tables = is_array($tables) ? $tables : explode(',', str_replace(' ', '', $tables));
         }
 
-        $sql = "PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\n\n";
-
-        foreach($tables as $table) {
-            if( in_array($table, IGNORE_TABLES) )
-                continue;
-            
-            $this->obfPrint("Backing up `".$table."` table...".str_repeat('.', 50-strlen($table)), 0, 0);
-
-            // Get CREATE TABLE
-            $stmt = $pdo->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='$table'");
-            $createSql = $stmt->fetchColumn();
-            $sql .= $createSql . ";\n\n";
-
-            // Get Data
-            $stmt = $pdo->query("SELECT * FROM `$table`");
-            $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
-            
-            if (count($rows) > 0) {
-                foreach ($rows as $row) {
-                    $cols = array_keys($row);
-                    $vals = array_values($row);
-                    
-                    $valStrs = [];
-                    foreach ($vals as $val) {
-                        if ($val === null) {
-                            $valStrs[] = "NULL";
-                        } else {
-                            $valStrs[] = "'" . str_replace("'", "''", $val) . "'";
-                        }
-                    }
-                    
-                    $sql .= "INSERT INTO `$table` (`" . implode("`, `", $cols) . "`) VALUES (" . implode(", ", $valStrs) . ");\n";
-                }
-                $sql .= "\n";
-            }
-            $this->obfPrint('OK');
+        if (!file_exists($this->backupDir)) {
+            mkdir($this->backupDir, 0777, true);
+        }
+        $filePath = $this->backupDir . '/' . $this->backupFile;
+        $fp = fopen($filePath, 'wb');
+        if (!$fp) {
+            throw new \Exception('ERROR: could not open backup file ' . $filePath);
         }
 
-        $sql .= "COMMIT;\n";
-        
-        $this->saveFile($sql);
+        try {
+            fwrite($fp, "PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\n\n");
+
+            foreach($tables as $table) {
+                if( in_array($table, IGNORE_TABLES) )
+                    continue;
+
+                $this->obfPrint("Backing up `".$table."` table...".str_repeat('.', 50-strlen($table)), 0, 0);
+
+                $stmt = $pdo->query("SELECT sql FROM sqlite_master WHERE type='table' AND name=" . $pdo->quote($table));
+                $createSql = $stmt->fetchColumn();
+                if (!$createSql) {
+                    $this->obfPrint('SKIP');
+                    continue;
+                }
+                fwrite($fp, $createSql . ";\n\n");
+
+                $stmt = $pdo->query("SELECT * FROM `" . str_replace('`', '``', $table) . "`");
+                $cols = null;
+                $colSql = '';
+                $batch = array();
+                $batchCount = 0;
+
+                while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
+                    if ($cols === null) {
+                        $cols = array_keys($row);
+                        $colSql = "(`" . implode("`, `", $cols) . "`)";
+                    }
+                    $valStrs = array();
+                    foreach ($row as $val) {
+                        if ($val === null) {
+                            $valStrs[] = "NULL";
+                        } elseif (is_int($val) || is_float($val)) {
+                            $valStrs[] = (string) $val;
+                        } else {
+                            $quoted = $pdo->quote((string) $val);
+                            // Keep each INSERT on one line so restore can stream line by line
+                            $quoted = str_replace(
+                                array("\r", "\n", "\0"),
+                                array("' || char(13) || '", "' || char(10) || '", "' || char(0) || '"),
+                                $quoted
+                            );
+                            $valStrs[] = $quoted;
+                        }
+                    }
+                    $batch[] = "(" . implode(", ", $valStrs) . ")";
+                    $batchCount++;
+
+                    if ($batchCount >= $this->batchSize) {
+                        fwrite($fp, "INSERT INTO `" . str_replace('`', '``', $table) . "` " . $colSql . " VALUES\n" . implode(",\n", $batch) . ";\n\n");
+                        $batch = array();
+                        $batchCount = 0;
+                    }
+                }
+
+                if ($batchCount > 0) {
+                    fwrite($fp, "INSERT INTO `" . str_replace('`', '``', $table) . "` " . $colSql . " VALUES\n" . implode(",\n", $batch) . ";\n\n");
+                }
+                $this->obfPrint('OK');
+            }
+
+            // Restore indexes, triggers and views after all data is written
+            $objects = $pdo->query("SELECT sql FROM sqlite_master WHERE type IN ('index','trigger','view') AND sql IS NOT NULL");
+            while ($obj = $objects->fetch(\PDO::FETCH_COLUMN)) {
+                fwrite($fp, $obj . ";\n\n");
+            }
+
+            fwrite($fp, "COMMIT;\n");
+        } catch (\Exception $e) {
+            fclose($fp);
+            throw $e;
+        }
+        fclose($fp);
 
         if ($this->gzipBackupFile) {
             $this->gzipBackupFile();

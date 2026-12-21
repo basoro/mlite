@@ -982,7 +982,7 @@ class Admin extends AdminModule
 	    $get_table->execute();
 	    $result = $get_table->fetchAll();
 
-        $backup_files = glob('../backups/*.sql.gz');
+        $backup_files = glob(BASE_DIR . '/backups/*.sql.gz');
         // $backup_files = pathinfo($backup_files);
         return $this->draw('backup.restore.html', ['databases' => htmlspecialchars_array($result), 'files' => htmlspecialchars_array($backup_files)]);
     }
@@ -1065,8 +1065,8 @@ class Admin extends AdminModule
              exit();
         }
 
-        if (file_exists('../backups/' . $file_name)) {
-            unlink('../backups/' . $file_name);
+        if (file_exists(BASE_DIR . '/backups/' . $file_name)) {
+            unlink(BASE_DIR . '/backups/' . $file_name);
         }
         exit();
     }

@@ -193,23 +193,15 @@ class Restore_Database {
     }
 
     protected function restoreDbSqlite() {
+        $backupFileIsGzipped = false;
         try {
             // Force close existing connection to release locks
             $this->conn = null;
-            
-            // Re-open fresh connection
-            $pdo = new \PDO("sqlite:" . $this->dbName);
-            $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
-            
-            // Optimization settings
-            $pdo->exec("PRAGMA synchronous = OFF");
-            $pdo->exec("PRAGMA journal_mode = MEMORY");
-            $pdo->exec("PRAGMA foreign_keys = OFF");
 
             $backupDir = $this->backupDir;
             $backupFile = $this->backupFile;
 
-            // ... (gunzip logic remains same)
+            // Gunzip file if gzipped
             $backupFileIsGzipped = substr($backupFile, -3, 3) == '.gz' ? true : false;
             if ($backupFileIsGzipped) {
                 if (!$backupFile = $this->gunzipBackupFile()) {
@@ -217,83 +209,105 @@ class Restore_Database {
                 }
             }
 
-            // Close connection before replacement to avoid "database is locked"
-            $pdo = null; 
-            
-            // Replace the database file
             $sourceSql = $backupDir . '/' . $backupFile;
-            
-            // If it is a full binary copy or we treat it as import?
-            // Wait, the file is SQL dump, not binary DB file. 
-            // So we MUST execute SQL.
-            
-            // Re-open connection
+            if (!is_readable($sourceSql)) {
+                throw new \Exception("ERROR: couldn't open backup file " . $sourceSql);
+            }
+
             $pdo = new \PDO("sqlite:" . $this->dbName);
             $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
-            
-            // Drop all tables first for clean restore
+            $pdo->exec("PRAGMA busy_timeout = 15000");
+            $pdo->exec("PRAGMA foreign_keys = OFF");
+
+            // Drop all tables first for a clean restore
             $tablesQuery = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'");
             $tables = $tablesQuery->fetchAll(\PDO::FETCH_COLUMN);
-            
-            $pdo->exec("PRAGMA foreign_keys = OFF");
+
             $pdo->beginTransaction();
             foreach ($tables as $table) {
-                $pdo->exec("DROP TABLE IF EXISTS `$table`");
+                $pdo->exec("DROP TABLE IF EXISTS `" . str_replace('`', '``', $table) . "`");
             }
             $pdo->commit();
-            
-            // Now execute the dump
-            $handle = fopen($backupDir . '/' . $backupFile, "r");
-            if ($handle) {
-                $sql = '';
-                $multiLineComment = false;
-                
-                // $pdo->beginTransaction(); // Dump usually has transaction
 
-                while (($line = fgets($handle)) !== false) {
-                     // ... (existing parsing logic)
-                    $line = trim($line);
-                    if (strlen($line) > 1) { 
-                        $lineIsComment = false;
-                        if (preg_match('/^\/\*/', $line)) {
-                            $multiLineComment = true;
-                            $lineIsComment = true;
-                        }
-                        if ($multiLineComment or preg_match('/^\/\//', $line) or preg_match('/^--/', $line)) {
-                            $lineIsComment = true;
-                        }
-                        if (!$lineIsComment) {
-                            $sql .= $line . "\n";
-                            if (preg_match('/;$/', trim($line))) {
-                                try {
-                                    $pdo->exec($sql);
-                                    if (preg_match('/^CREATE TABLE `?([^`\s]+)`?/i', $sql, $tableName)) {
-                                        $this->obfPrint("Table successfully restored: `" . $tableName[1] . "`");
-                                    }
-                                } catch (\PDOException $e) {
-                                    $this->obfPrint("WARNING: " . $e->getMessage());
-                                }
-                                $sql = '';
-                            }
-                        } else if (preg_match('/\*\/$/', $line)) {
-                            $multiLineComment = false;
-                        }
-                    }
-                }
-                
-                // $pdo->commit();
-                fclose($handle);
+            // Execute the dump statement by statement
+            $handle = fopen($sourceSql, "r");
+            if (!$handle) {
+                throw new \Exception("ERROR: couldn't open backup file " . $sourceSql);
             }
 
+            $sql = '';
+            $multiLineComment = false;
+
+            while (($line = fgets($handle)) !== false) {
+                $line = trim($line);
+                if ($line === '') {
+                    continue;
+                }
+
+                $lineIsComment = false;
+                if (preg_match('/^\/\*/', $line)) {
+                    $multiLineComment = true;
+                    $lineIsComment = true;
+                }
+                if ($multiLineComment or preg_match('/^\/\//', $line) or preg_match('/^--/', $line)) {
+                    $lineIsComment = true;
+                }
+                if ($lineIsComment) {
+                    if ($multiLineComment && preg_match('/\*\/$/', $line)) {
+                        $multiLineComment = false;
+                    }
+                    continue;
+                }
+
+                $sql .= $line . "\n";
+                if (preg_match('/;\s*$/', $line)) {
+                    $statement = trim($sql);
+                    $sql = '';
+                    if ($statement === '' || strtoupper($statement) === 'COMMIT;') {
+                        // The dump wraps its own transaction; ignore COMMIT from dump
+                        // because statements run in autocommit mode here.
+                        if (strtoupper($statement) === 'COMMIT;' && $pdo->inTransaction()) {
+                            $pdo->commit();
+                        }
+                        continue;
+                    }
+                    try {
+                        if (strtoupper($statement) === 'BEGIN TRANSACTION;' || strtoupper($statement) === 'BEGIN;') {
+                            if (!$pdo->inTransaction()) {
+                                $pdo->beginTransaction();
+                            }
+                        } else {
+                            $pdo->exec($statement);
+                        }
+                        if (preg_match('/^CREATE TABLE `?([^`\s(]+)`?/i', $statement, $tableName)) {
+                            $this->obfPrint("Table successfully restored: `" . $tableName[1] . "`");
+                        }
+                    } catch (\PDOException $e) {
+                        throw new \Exception("ERROR: SQL execution error: " . $e->getMessage());
+                    }
+                }
+            }
+            fclose($handle);
+
+            if ($pdo->inTransaction()) {
+                $pdo->commit();
+            }
+            $pdo = null;
+
         } catch (\Exception $e) {
-             // ...
-             print_r($e->getMessage());
-             return false;
+            if (!empty($handle) && is_resource($handle)) {
+                fclose($handle);
+            }
+            print_r($e->getMessage());
+            if ($backupFileIsGzipped && !empty($backupFile) && file_exists($this->backupDir . '/' . $backupFile)) {
+                @unlink($this->backupDir . '/' . $backupFile);
+            }
+            return false;
         }
-        
-        // Cleanup
-        if ($backupFileIsGzipped) {
-            unlink($backupDir . '/' . $backupFile);
+
+        // Cleanup temp gunzipped file
+        if ($backupFileIsGzipped && !empty($backupFile) && file_exists($this->backupDir . '/' . $backupFile)) {
+            @unlink($this->backupDir . '/' . $backupFile);
         }
 
         return true;
