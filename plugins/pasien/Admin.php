@@ -1430,6 +1430,9 @@ class Admin extends AdminModule
         ->join('pegawai', 'pegawai.nik=pemeriksaan_ralan.nip')
         ->where('no_rawat', $row['no_rawat'])
         ->toArray();
+      $row['pemeriksaan_ralan'] = array_values(array_filter($row['pemeriksaan_ralan'], function ($p) {
+        return empty($p['deleted_at']);
+      }));
       $row['rawat_jl_dr'] = $this->db('rawat_jl_dr')
         ->join('jns_perawatan', 'jns_perawatan.kd_jenis_prw=rawat_jl_dr.kd_jenis_prw')
         ->join('dokter', 'dokter.kd_dokter=rawat_jl_dr.kd_dokter')
@@ -1469,6 +1472,9 @@ class Admin extends AdminModule
         ->desc('tgl_perawatan')
         ->desc('jam_rawat')
         ->toArray();
+      $row['pemeriksaan_ranap'] = array_values(array_filter($row['pemeriksaan_ranap'], function ($p) {
+        return empty($p['deleted_at']);
+      }));
       $row['rawat_inap_dr'] = $this->db('rawat_inap_dr')
         ->join('jns_perawatan_inap', 'jns_perawatan_inap.kd_jenis_prw=rawat_inap_dr.kd_jenis_prw')
         ->join('dokter', 'dokter.kd_dokter=rawat_inap_dr.kd_dokter')

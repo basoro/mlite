@@ -619,7 +619,7 @@ class SoapRevision
     /**
      * Fetch SOAP rows cleanly (supporting both active-only and including VOID rows).
      */
-    public static function fetchSoapRows(\PDO $pdo, $table, $noRawat, $includeVoided = true, $orderDir = 'ASC')
+    public static function fetchSoapRows(\PDO $pdo, $table, $noRawat, $includeVoided = false, $orderDir = 'ASC')
     {
         self::ensureSchema($pdo);
         if (!in_array($table, ['pemeriksaan_ralan', 'pemeriksaan_ranap'], true)) {

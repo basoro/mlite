@@ -818,12 +818,12 @@ class Admin extends AdminModule
          $diagnosa[] = $row;
        }
 
+      $pdo = $this->db()->pdo();
+      $current_user = $this->core->getUserInfo('username');
       $i = 1;
       $row['nama_petugas'] = '';
       $row['departemen_petugas'] = '';
-      $rows = $this->db('pemeriksaan_ralan')
-        ->where('no_rawat', $_POST['no_rawat'])
-        ->toArray();
+      $rows = \Systems\Lib\SoapRevision::fetchSoapRows($pdo, 'pemeriksaan_ralan', $_POST['no_rawat'], false, 'ASC');
       $result = [];
       foreach ($rows as $row) {
         $row['nomor'] = $i++;
@@ -843,9 +843,7 @@ class Admin extends AdminModule
         $result[] = $row;
       }
 
-      $rows_ranap = $this->db('pemeriksaan_ranap')
-        ->where('no_rawat', $_POST['no_rawat'])
-        ->toArray();
+      $rows_ranap = \Systems\Lib\SoapRevision::fetchSoapRows($pdo, 'pemeriksaan_ranap', $_POST['no_rawat'], false, 'ASC');
       $result_ranap = [];
       foreach ($rows_ranap as $row) {
         $row['nomor'] = $i++;
@@ -864,6 +862,10 @@ class Admin extends AdminModule
         }
         $result_ranap[] = $row;
       }
+      $result = \Systems\Lib\SoapRevision::enrichRows($this->core, 'pemeriksaan_ralan', $result, $current_user);
+      $result_ranap = \Systems\Lib\SoapRevision::enrichRows($this->core, 'pemeriksaan_ranap', $result_ranap, $current_user);
+      $void_count = count(array_filter($result, function ($r) { return !empty($r['is_voided']); }));
+      $void_ranap_count = count(array_filter($result_ranap, function ($r) { return !empty($r['is_voided']); }));
 
       $mapping_snomeds = $this->db('mlite_mapping_snomed_icd')->where('no_rawat', $_POST['no_rawat'])->toArray();
       $mapping_snomed = [];
@@ -872,8 +874,13 @@ class Admin extends AdminModule
       $mapping_snomed_icd9 = [];
       foreach ($mapping_snomeds_icd9 as $row) { $t = $this->db('icd9')->where('kode', $row['kd_tindakan'])->oneArray(); $row['nm_tindakan'] = $t ? $t['deskripsi_panjang'] : ''; $mapping_snomed_icd9[] = $row; }
 
-      echo $this->draw('soap.html', ['pemeriksaan' => htmlspecialchars_array($result), 'pemeriksaan_ranap' => htmlspecialchars_array($result_ranap), 'diagnosa' => htmlspecialchars_array($diagnosa), 'prosedur' => htmlspecialchars_array($prosedur), 'mapping_snomed' => htmlspecialchars_array($mapping_snomed), 'mapping_snomed_icd9' => htmlspecialchars_array($mapping_snomed_icd9)]);
+      echo $this->draw('soap.html', ['pemeriksaan' => htmlspecialchars_array($result), 'pemeriksaan_ranap' => htmlspecialchars_array($result_ranap), 'void_count' => $void_count, 'void_ranap_count' => $void_ranap_count, 'current_user' => $current_user, 'diagnosa' => htmlspecialchars_array($diagnosa), 'prosedur' => htmlspecialchars_array($prosedur), 'mapping_snomed' => htmlspecialchars_array($mapping_snomed), 'mapping_snomed_icd9' => htmlspecialchars_array($mapping_snomed_icd9)]);
       exit();
+    }
+
+    public function anySoapHistory()
+    {
+      \Systems\Lib\SoapRevision::outputHistoryJson($this->core);
     }
 
     public function anyFormSoap()
@@ -949,11 +956,11 @@ class Admin extends AdminModule
     {
       $_POST['nip'] = $this->core->getUserInfo('username', null, true);
 
-      if(!$this->db('pemeriksaan_ranap')->where('no_rawat', $_POST['no_rawat'])->where('tgl_perawatan', $_POST['tgl_perawatan'])->where('jam_rawat', $_POST['jam_rawat'])->where('nip', $_POST['nip'])->oneArray()) {
-        $this->db('pemeriksaan_ranap')->save($_POST);
-      } else {
-        $this->db('pemeriksaan_ranap')->where('no_rawat', $_POST['no_rawat'])->where('tgl_perawatan', $_POST['tgl_perawatan'])->where('jam_rawat', $_POST['jam_rawat'])->where('nip', $_POST['nip'])->save($_POST);
-      }
+      // Lewat SoapRevision agar koreksi tercatat sebagai revisi berjejak audit.
+      $res = \Systems\Lib\SoapRevision::saveSoap($this->core, 'rawat_inap', 'pemeriksaan_ranap', $_POST);
+
+      header('Content-Type: application/json; charset=utf-8');
+      echo json_encode($res, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
       exit();
     }
 
@@ -1102,7 +1109,20 @@ class Admin extends AdminModule
 
     public function postHapusSOAP()
     {
-      $this->db('pemeriksaan_ranap')->where('no_rawat', $_POST['no_rawat'])->where('tgl_perawatan', $_POST['tgl_perawatan'])->where('jam_rawat', $_POST['jam_rawat'])->delete();
+      // Soft-delete (VOID) supaya jejak catatan tetap tersimpan untuk audit.
+      $reason = trim((string) ($_POST['void_reason'] ?? ''));
+      $res = \Systems\Lib\SoapRevision::voidSoap(
+        $this->core,
+        'rawat_inap',
+        'pemeriksaan_ranap',
+        $_POST['no_rawat'] ?? '',
+        $_POST['tgl_perawatan'] ?? '',
+        $_POST['jam_rawat'] ?? '',
+        $reason
+      );
+
+      header('Content-Type: application/json; charset=utf-8');
+      echo json_encode($res, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
       exit();
     }
 
@@ -3559,6 +3579,8 @@ class Admin extends AdminModule
         $this->core->addJS(url('assets/jscripts/moment-with-locales.js'));
         $this->core->addJS(url('assets/jscripts/bootstrap-datetimepicker.js'));
         $this->core->addJS('https://cdn.jsdelivr.net/npm/chart.js');
+        $this->core->addCSS(url('assets/css/soap_revision.css'));
+        $this->core->addJS(url('assets/jscripts/soap_revision.js'));
         $this->core->addJS(url([ADMIN, 'rawat_inap', 'javascript']), 'footer');
     }
 

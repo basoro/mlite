@@ -192,7 +192,7 @@ $("#form_soap").on("click", "#simpan_soap", function(event){
     var spo2            = $('input:text[name=spo2]').val();
 
     var url = baseURL + '/dokter_ranap/savesoap?t=' + mlite.token;
-    $.post(url, {no_rawat : no_rawat,
+    var soapPayload = {no_rawat : no_rawat,
     tgl_perawatan: tgl_perawatan,
     jam_rawat: jam_rawat,
     suhu_tubuh : suhu_tubuh,
@@ -211,7 +211,9 @@ $("#form_soap").on("click", "#simpan_soap", function(event){
     instruksi : instruksi,
     evaluasi : evaluasi,
     spo2 : spo2
-    }, function(data) {
+    };
+
+    var afterSave = function(data) {
       var res = data;
       try { if (typeof res === 'string') res = JSON.parse(res); } catch(e) { res = {}; }
       if (res && (res.status == 'success' || res.status == 'error')) {
@@ -261,7 +263,13 @@ $("#form_soap").on("click", "#simpan_soap", function(event){
       "Data soap telah disimpan!"+
       "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\">&times;</button>"+
       "</div>").show();
-    });
+    };
+
+    if (window.RmeSoapRevision) {
+      RmeSoapRevision.saveSoap('dokter_ranap', url, soapPayload, afterSave);
+    } else {
+      $.post(url, soapPayload, afterSave);
+    }
   {/if}
 });
 
@@ -272,6 +280,10 @@ $("#soap").on("click",".edit_soap", function(event){
   var no_rawat        = $(this).attr("data-no_rawat");
   var tgl_perawatan   = $(this).attr("data-tgl_perawatan");
   var jam_rawat       = $(this).attr("data-jam_rawat");
+  // Tandai mode koreksi (kunci tanggal/jam & tampilkan alasan bila perlu).
+  if (window.RmeSoapRevision) {
+    RmeSoapRevision.enterEdit($(this), 'dokter_ranap');
+  }
   var suhu_tubuh      = $(this).attr("data-suhu_tubuh");
   var tensi           = $(this).attr("data-tensi");
   var nadi            = $(this).attr("data-nadi");
@@ -320,6 +332,21 @@ $("#soap").on("click",".hapus_soap", function(event){
   var no_rawat = $(this).attr("data-no_rawat");
   var tgl_perawatan = $(this).attr("data-tgl_perawatan");
   var jam_rawat = $(this).attr("data-jam_rawat");
+
+  // Batalkan sebagai VOID berjejak audit, bukan DELETE permanen.
+  if (window.RmeSoapRevision) {
+    RmeSoapRevision.voidSoap($(this), 'dokter_ranap', url, function() {
+      var reloadUrl = baseURL + '/dokter_ranap/soap?t=' + mlite.token;
+      $.post(reloadUrl, {no_rawat: no_rawat}, function(data) {
+        $("#soap").html(data).show();
+        setTimeout(function() {
+          loadVitalSignsChart();
+        }, 500);
+      });
+      RmeSoapRevision.resetEdit(true);
+    });
+    return;
+  }
 
   // tampilkan dialog konfirmasi
   bootbox.confirm("Apakah Anda yakin ingin menghapus data ini?", function(result){
