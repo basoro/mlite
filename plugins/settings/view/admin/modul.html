@@ -53,9 +53,6 @@
                                 <th>Status</th>
                                 <th>Harga</th>
                                 <th>Lisensi</th>
-                                <th>Ukuran</th>
-                                <th>Min. versi</th>
-                                <th>Butuh modul</th>
                                 <th>Aksi</th>
                             </tr>
                         </thead>
@@ -80,9 +77,6 @@
                                     {/if}
                                 </td>
                                 <td><span class="label label-{?=isset_or($value.owned_class)?}">{?=isset_or($value.owned_text)?}</span></td>
-                                <td>{?=isset_or($value.size)?}</td>
-                                <td>{?=isset_or($value.min_core)?}</td>
-                                <td>{?=isset_or($value.requires)?}</td>
                                 <td>
                                     {if: $value.url_install != ''}
                                     <form method="post" action="{?=isset_or($value.url_install)?}" onsubmit="return confirm('Pasang paket ini sekarang? Pastikan sudah ada cadangan.');">
@@ -97,7 +91,7 @@
                             {/loop}
                             {if: $total == 0}
                             <tr>
-                                <td colspan="11" class="text-center text-muted">Belum ada modul atau tema yang bisa ditampilkan.</td>
+                                <td colspan="8" class="text-center text-muted">Belum ada modul atau tema yang bisa ditampilkan.</td>
                             </tr>
                             {/if}
                         </tbody>
