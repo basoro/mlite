@@ -27,6 +27,7 @@ class Admin extends AdminModule
     {
         return [
             'Manage PACS' => 'manage',
+            'Daftar PACS' => 'data',
             'Radiology Worklist' => 'worklist',
             'Pengaturan' => 'settings'
         ];
@@ -57,6 +58,19 @@ class Admin extends AdminModule
         if ($res = $this->_checkAccess()) {
             return $res;
         }
+        $sub_modules = [
+            ['name' => 'Daftar PACS', 'url' => url([ADMIN, 'mini_pacs', 'data']), 'icon' => 'list', 'desc' => 'Daftar study PACS'],
+            ['name' => 'Radiology Worklist', 'url' => url([ADMIN, 'mini_pacs', 'worklist']), 'icon' => 'calendar', 'desc' => 'Worklist radiologi'],
+            ['name' => 'Pengaturan', 'url' => url([ADMIN, 'mini_pacs', 'settings']), 'icon' => 'cogs', 'desc' => 'Pengaturan Mini PACS'],
+        ];
+        return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+    }
+
+    public function getData()
+    {
+        if ($res = $this->_checkAccess()) {
+            return $res;
+        }
         $this->_addHeaderFiles();
         $this->assign['title'] = 'Manage PACS';
         return $this->draw('manage.html', ['pacs' => htmlspecialchars_array($this->assign)]);
@@ -77,7 +91,7 @@ class Admin extends AdminModule
                 return $this->draw('detail.html', ['pacs' => htmlspecialchars_array($this->assign)]);
             } else {
                 $this->notify('failure', 'Data study tidak ditemukan di remote');
-                redirect(url([ADMIN, 'mini_pacs', 'manage']));
+                redirect(url([ADMIN, 'mini_pacs', 'data']));
             }
         }
         $this->_addHeaderFiles();
@@ -85,7 +99,7 @@ class Admin extends AdminModule
         $study = $this->db('mlite_mini_pacs_study')->join('reg_periksa', 'reg_periksa.no_rawat = mlite_mini_pacs_study.no_rawat')->join('pasien', 'pasien.no_rkm_medis = reg_periksa.no_rkm_medis')->where('id', $id)->oneArray();
         if (!$study) {
             $this->notify('failure', 'Data study tidak ditemukan');
-            redirect(url([ADMIN, 'mini_pacs', 'manage']));
+            redirect(url([ADMIN, 'mini_pacs', 'data']));
         }
         $this->assign['study'] = $study;
 
@@ -444,7 +458,7 @@ class Admin extends AdminModule
             if (isset($_POST['main']) && $_POST['main'] == "main") {
                 redirect(url([ADMIN, 'mini_pacs', 'main']));
             } else {
-                redirect(url([ADMIN, 'mini_pacs', 'manage']));
+                redirect(url([ADMIN, 'mini_pacs', 'data']));
             }
             exit();
         }
@@ -469,7 +483,7 @@ class Admin extends AdminModule
         if (isset($_POST['main']) && $_POST['main'] == "main") {
             redirect(url([ADMIN, 'mini_pacs', 'main']));
         } else {
-            redirect(url([ADMIN, 'mini_pacs', 'manage']));
+            redirect(url([ADMIN, 'mini_pacs', 'data']));
         }
         exit();
     }
@@ -499,25 +513,25 @@ class Admin extends AdminModule
     public function getSatusehat($id = null)
     {
         if (!$id) {
-            redirect(url([ADMIN, 'mini_pacs', 'manage']));
+            redirect(url([ADMIN, 'mini_pacs', 'data']));
         }
 
         $study = $this->db('mlite_mini_pacs_study')->where('id', $id)->oneArray();
         if (!$study) {
             $this->notify('failure', 'Data study tidak ditemukan');
-            redirect(url([ADMIN, 'mini_pacs', 'manage']));
+            redirect(url([ADMIN, 'mini_pacs', 'data']));
         }
 
         $series = $this->db('mlite_mini_pacs_series')->where('study_id', $id)->oneArray();
         if (!$series) {
             $this->notify('failure', 'Series tidak ditemukan');
-            redirect(url([ADMIN, 'mini_pacs', 'manage']));
+            redirect(url([ADMIN, 'mini_pacs', 'data']));
         }
 
         $instance = $this->db('mlite_mini_pacs_instance')->where('series_id', $series['id'])->oneArray();
         if (!$instance || !file_exists($instance['file_path'])) {
             $this->notify('failure', 'File DICOM tidak ditemukan atau belum dikonversi');
-            redirect(url([ADMIN, 'mini_pacs', 'manage']));
+            redirect(url([ADMIN, 'mini_pacs', 'data']));
         }
 
         try {
@@ -1163,7 +1177,7 @@ class Admin extends AdminModule
                 $cekUpload = validateUploadedFile($_FILES['file_image'], ['dcm', 'png', 'jpg', 'jpeg'], ['application/dicom', 'application/octet-stream', 'image/png', 'image/jpeg'], 100 * 1024 * 1024);
                 if (isset($cekUpload['error'])) {
                     $this->notify('failure', $cekUpload['error']);
-                    redirect(url([ADMIN, 'mini_pacs', 'manage']));
+                    redirect(url([ADMIN, 'mini_pacs', 'data']));
                 }
                 $data['file_image'] = new \CURLFile($_FILES['file_image']['tmp_name'], $cekUpload['mime'], $_FILES['file_image']['name']);
             }
@@ -1177,7 +1191,7 @@ class Admin extends AdminModule
             if ($_POST['main'] == "main") {
                 redirect(url([ADMIN, 'mini_pacs', 'main']));
             } else {
-                redirect(url([ADMIN, 'mini_pacs', 'manage']));
+                redirect(url([ADMIN, 'mini_pacs', 'data']));
             }
         }
         $no_rawat = $_POST['no_rawat'];
@@ -1189,7 +1203,7 @@ class Admin extends AdminModule
             if ($_POST['main'] == "main") {
                 redirect(url([ADMIN, 'mini_pacs', 'main']));
             } else {
-                redirect(url([ADMIN, 'mini_pacs', 'manage']));
+                redirect(url([ADMIN, 'mini_pacs', 'data']));
             }
         }
 
@@ -1199,14 +1213,14 @@ class Admin extends AdminModule
             if ($_POST['main'] == "main") {
                 redirect(url([ADMIN, 'mini_pacs', 'main']));
             } else {
-                redirect(url([ADMIN, 'mini_pacs', 'manage']));
+                redirect(url([ADMIN, 'mini_pacs', 'data']));
             }
         }
 
         $reg = $this->db('reg_periksa')->join('pasien', 'pasien.no_rkm_medis = reg_periksa.no_rkm_medis')->where('no_rawat', $no_rawat)->oneArray();
         if (!$reg) {
             $this->notify('failure', 'No Rawat tidak valid');
-            redirect(url([ADMIN, 'mini_pacs', 'manage']));
+            redirect(url([ADMIN, 'mini_pacs', 'data']));
         }
 
         $uploadDir = UPLOADS . '/pacs/';
@@ -1385,7 +1399,7 @@ class Admin extends AdminModule
         if ($_POST['main'] == "main") {
             redirect(url([ADMIN, 'mini_pacs', 'main']));
         } else {
-            redirect(url([ADMIN, 'mini_pacs', 'manage']));
+            redirect(url([ADMIN, 'mini_pacs', 'data']));
         }
 
     }
@@ -1606,7 +1620,7 @@ class Admin extends AdminModule
         $instance = $this->db('mlite_mini_pacs_instance')->where('id', $instance_id)->oneArray();
         if (!$instance || !file_exists($instance['file_path'])) {
             $this->notify('failure', 'File DICOM tidak ditemukan');
-            redirect(url([ADMIN, 'mini_pacs', 'manage']));
+            redirect(url([ADMIN, 'mini_pacs', 'data']));
         }
 
         $ae_title = $this->core->getSettings('mini_pacs', 'ae_title');
@@ -1670,7 +1684,7 @@ class Admin extends AdminModule
 
         if (!$study) {
             $this->notify('failure', 'Study tidak ditemukan');
-            redirect(url([ADMIN, 'mini_pacs', 'manage']));
+            redirect(url([ADMIN, 'mini_pacs', 'data']));
         }
 
         $series = $this->db('mlite_mini_pacs_series')->where('study_id', $id)->toArray();
@@ -1686,7 +1700,7 @@ class Admin extends AdminModule
 
         if (empty($files)) {
             $this->notify('failure', 'Tidak ada file untuk diunduh');
-            redirect(url([ADMIN, 'mini_pacs', 'manage']));
+            redirect(url([ADMIN, 'mini_pacs', 'data']));
         }
 
         $pasien_name = str_replace([' ', '/', '\\', ':', '*', '?', '"', '<', '>', '|'], '_', $study['nm_pasien']);
@@ -1713,7 +1727,7 @@ class Admin extends AdminModule
         }
 
         $this->notify('failure', 'Gagal membuat file ZIP');
-        redirect(url([ADMIN, 'mini_pacs', 'manage']));
+        redirect(url([ADMIN, 'mini_pacs', 'data']));
     }
 
     public function postApiForward($id)
@@ -1817,12 +1831,12 @@ class Admin extends AdminModule
             return $res;
         }
         if (!$studyId) {
-            redirect(url([ADMIN, 'mini_pacs', 'manage']));
+            redirect(url([ADMIN, 'mini_pacs', 'data']));
         }
         if ($this->_isMono()) {
             $study = $this->db('mlite_mini_pacs_study')->where('id', $studyId)->oneArray();
             if (!$study) {
-                redirect(url([ADMIN, 'mini_pacs', 'manage']));
+                redirect(url([ADMIN, 'mini_pacs', 'data']));
             }
         }
 

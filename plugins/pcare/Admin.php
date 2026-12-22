@@ -61,10 +61,26 @@ class Admin extends AdminModule
 
   public function getManage()
   {
-      $parsedown = new \Systems\Lib\Parsedown();
-      $readme_file = MODULES.'/pcare/README.md';
-      $readme =  $parsedown->text($this->tpl->noParse(file_get_contents($readme_file)));
-      return $this->draw('manage.html', ['readme' => $readme]);
+      $sub_modules = [
+        ['name' => 'Diagnosa', 'url' => url([ADMIN, 'pcare', 'refdiagnosa']), 'icon' => 'stethoscope', 'desc' => 'Referensi diagnosa PCare'],
+        ['name' => 'Dokter', 'url' => url([ADMIN, 'pcare', 'refdokter']), 'icon' => 'user-md', 'desc' => 'Referensi dokter PCare'],
+        ['name' => 'Kesadaran', 'url' => url([ADMIN, 'pcare', 'refkesadaran']), 'icon' => 'heartbeat', 'desc' => 'Referensi kesadaran PCare'],
+        ['name' => 'Kunjungan', 'url' => url([ADMIN, 'pcare', 'refkunjungan']), 'icon' => 'calendar', 'desc' => 'Referensi kunjungan PCare'],
+        ['name' => 'MCU', 'url' => url([ADMIN, 'pcare', 'refmcu']), 'icon' => 'file-text', 'desc' => 'Referensi MCU PCare'],
+        ['name' => 'Obat', 'url' => url([ADMIN, 'pcare', 'refobat']), 'icon' => 'medkit', 'desc' => 'Referensi obat PCare'],
+        ['name' => 'Pendaftaran', 'url' => url([ADMIN, 'pcare', 'refpendaftaran']), 'icon' => 'user-plus', 'desc' => 'Referensi pendaftaran PCare'],
+        ['name' => 'Peserta', 'url' => url([ADMIN, 'pcare', 'refpeserta']), 'icon' => 'users', 'desc' => 'Referensi peserta PCare'],
+        ['name' => 'Poli', 'url' => url([ADMIN, 'pcare', 'refpoli']), 'icon' => 'hospital-o', 'desc' => 'Referensi poli PCare'],
+        ['name' => 'Alergi', 'url' => url([ADMIN, 'pcare', 'refalergi']), 'icon' => 'exclamation-triangle', 'desc' => 'Referensi alergi PCare'],
+        ['name' => 'Prognosa', 'url' => url([ADMIN, 'pcare', 'refprognosa']), 'icon' => 'line-chart', 'desc' => 'Referensi prognosa PCare'],
+        ['name' => 'Provider', 'url' => url([ADMIN, 'pcare', 'refprovider']), 'icon' => 'building', 'desc' => 'Referensi provider PCare'],
+        ['name' => 'Tindakan', 'url' => url([ADMIN, 'pcare', 'reftindakan']), 'icon' => 'tools', 'desc' => 'Referensi tindakan PCare'],
+        ['name' => 'Status Pulang', 'url' => url([ADMIN, 'pcare', 'refstatuspulang']), 'icon' => 'sign-out', 'desc' => 'Referensi status pulang PCare'],
+        ['name' => 'Kelompok', 'url' => url([ADMIN, 'pcare', 'refkelompok']), 'icon' => 'tags', 'desc' => 'Referensi kelompok PCare'],
+        ['name' => 'Spesialis', 'url' => url([ADMIN, 'pcare', 'refspesialis']), 'icon' => 'user-md', 'desc' => 'Referensi spesialis PCare'],
+        ['name' => 'Pengaturan', 'url' => url([ADMIN, 'pcare', 'settings']), 'icon' => 'cogs', 'desc' => 'Pengaturan bridging PCare'],
+      ];
+      return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
   }
 
   public function getSettings()

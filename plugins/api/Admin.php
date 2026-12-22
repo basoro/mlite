@@ -26,7 +26,7 @@ class Admin extends AdminModule
         ['name' => 'Payment Duitku', 'url' => url([ADMIN, 'api', 'paymentduitku']), 'icon' => 'database', 'desc' => 'Pengaturan e-Payment API'],
         ['name' => 'Pengaturan API Key', 'url' => url([ADMIN, 'api', 'settingskey']), 'icon' => 'database', 'desc' => 'Pengaturan API Key'],
       ];
-      return $this->draw('manage.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+      return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
     }
 
     public function getNotifikasi()

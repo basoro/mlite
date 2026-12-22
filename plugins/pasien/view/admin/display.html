@@ -39,12 +39,12 @@
                 <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Pendaftaran</a>
                 <ul class="dropdown-menu">
                   {if: $this->core->ActiveModule('oral_diagnostic')}
-                  <li><a href="{?=url([ADMIN,'oral_diagnostic','manage'])?}&no_rkm_medis={?=isset_or($value.no_rkm_medis)?}">Oral Diagnostic</a></li>
+                  <li><a href="{?=url([ADMIN,'oral_diagnostic','data'])?}&no_rkm_medis={?=isset_or($value.no_rkm_medis)?}">Oral Diagnostic</a></li>
                   {/if} 
                   {if: $this->core->ActiveModule('igd')}
-                  <li><a href="{?=url([ADMIN,'igd','manage'])?}&no_rkm_medis={?=isset_or($value.no_rkm_medis)?}">IGD / UGD</a></li>
+                  <li><a href="{?=url([ADMIN,'igd','data'])?}&no_rkm_medis={?=isset_or($value.no_rkm_medis)?}">IGD / UGD</a></li>
                   {/if}
-                  <li><a href="{?=url([ADMIN,'rawat_jalan','manage'])?}&no_rkm_medis={?=isset_or($value.no_rkm_medis)?}">Poliklinik / Rawat Jalan</a></li>
+                  <li><a href="{?=url([ADMIN,'rawat_jalan','data'])?}&no_rkm_medis={?=isset_or($value.no_rkm_medis)?}">Poliklinik / Rawat Jalan</a></li>
                 </ul>
               </li>              
               <li><a href="{?=url([ADMIN, 'pasien', 'riwayatperawatan', $value.no_rkm_medis])?}" data-toggle="modal" data-target="#riwayatModal">Elektronik Rekam Medis</a></li>

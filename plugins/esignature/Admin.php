@@ -19,12 +19,23 @@ class Admin extends AdminModule
     {
         return [
             'Kelola' => 'manage',
+            'Audit Log' => 'data',
             'Passphrase' => 'passphrase',
             'Pengaturan' => 'settings'
         ];
     }
 
-    public function anyManage($page = 1)
+    public function getManage()
+    {
+        $sub_modules = [
+            ['name' => 'Audit Log', 'url' => url([ADMIN, 'esignature', 'data']), 'icon' => 'sticky-note-o', 'desc' => 'Audit log tanda tangan elektronik'],
+            ['name' => 'Passphrase', 'url' => url([ADMIN, 'esignature', 'passphrase']), 'icon' => 'key', 'desc' => 'Kelola passphrase tanda tangan elektronik'],
+            ['name' => 'Pengaturan', 'url' => url([ADMIN, 'esignature', 'settings']), 'icon' => 'wrench', 'desc' => 'Pengaturan modul e-signature'],
+        ];
+        return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+    }
+
+    public function anyData($page = 1)
     {
         $perpage = '10';
         $phrase = '';
@@ -37,7 +48,7 @@ class Admin extends AdminModule
             ->like('signer_name', '%' . $phrase . '%')
             ->orLike('ref_id', '%' . $phrase . '%')
             ->toArray();
-        $pagination = new \Systems\Lib\Pagination($page, count($totalRecords), $perpage, url([ADMIN, 'esignature', 'manage', '%d']));
+        $pagination = new \Systems\Lib\Pagination($page, count($totalRecords), $perpage, url([ADMIN, 'esignature', 'data', '%d']));
         $this->assign['pagination'] = $pagination->nav('pagination', '5');
         $this->assign['totalRecords'] = count($totalRecords);
 
@@ -61,7 +72,7 @@ class Admin extends AdminModule
     {
         if ($this->core->getUserInfo('role') != 'admin') {
             $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
-            redirect(url([ADMIN, 'esignature', 'manage']));
+            redirect(url([ADMIN, 'esignature', 'data']));
         }
         $master_berkas_digital = $this->db('master_berkas_digital')->toArray();
         return $this->draw('settings.html', ['settings' => $this->settings('esignature'), 'master_berkas_digital' => htmlspecialchars_array($master_berkas_digital)]);
@@ -71,7 +82,7 @@ class Admin extends AdminModule
     {
         if ($this->core->getUserInfo('role') != 'admin') {
             $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
-            redirect(url([ADMIN, 'esignature', 'manage']));
+            redirect(url([ADMIN, 'esignature', 'data']));
         }
         foreach ($_POST['esignature'] as $key => $val) {
             $this->settings('esignature', $key, $val);
@@ -740,7 +751,7 @@ class Admin extends AdminModule
     {
         if ($this->core->getUserInfo('role') != 'admin') {
             $this->notify('failure', 'Anda tidak memiliki hak akses untuk tindakan ini.');
-            redirect(url([ADMIN, 'esignature', 'manage']));
+            redirect(url([ADMIN, 'esignature', 'data']));
         }
 
         $target = (string) ($_POST['user_id'] ?? '');
@@ -774,7 +785,7 @@ class Admin extends AdminModule
     {
         if ($this->core->getUserInfo('role') != 'admin') {
             $this->notify('failure', 'Anda tidak memiliki hak akses untuk tindakan ini.');
-            redirect(url([ADMIN, 'esignature', 'manage']));
+            redirect(url([ADMIN, 'esignature', 'data']));
         }
 
         $target = (string) ($_POST['user_id'] ?? '');

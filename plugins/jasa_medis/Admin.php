@@ -22,7 +22,7 @@ class Admin extends AdminModule
             ['name' => 'Jasa Medis', 'url' => url([ADMIN, 'jasa_medis', 'dokter']), 'icon' => 'user-md', 'desc' => 'Laporan remunerasi jasa medis dokter'],
             ['name' => 'Jasa Paramedis', 'url' => url([ADMIN, 'jasa_medis', 'perawat']), 'icon' => 'user', 'desc' => 'Laporan remunerasi jasa paramedis perawat'],
         ];
-        return $this->draw('manage.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+        return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
     }
 
     public function getDokter(){

@@ -12,10 +12,29 @@ class Admin extends AdminModule
   {
     return [
       'Manage' => 'manage',
+      'Dashboard' => 'data',
     ];
   }
 
   public function getManage()
+  {
+    $sub_modules = [
+      ['name' => 'Dashboard', 'url' => url([ADMIN, 'inventaris', 'data']), 'icon' => 'dashboard', 'desc' => 'Ringkasan data inventaris'],
+      ['name' => 'Data Aset', 'url' => url([ADMIN, 'inventaris', 'dataaset']), 'icon' => 'list', 'desc' => 'Daftar aset inventaris'],
+      ['name' => 'Pemeliharaan', 'url' => url([ADMIN, 'inventaris', 'pemeliharaan']), 'icon' => 'wrench', 'desc' => 'Data pemeliharaan inventaris'],
+      ['name' => 'Permintaan Perbaikan', 'url' => url([ADMIN, 'inventaris', 'permintaanperbaikan']), 'icon' => 'tools', 'desc' => 'Permintaan perbaikan inventaris'],
+      ['name' => 'Peminjaman', 'url' => url([ADMIN, 'inventaris', 'peminjaman']), 'icon' => 'exchange', 'desc' => 'Data peminjaman inventaris'],
+      ['name' => 'Data Barang', 'url' => url([ADMIN, 'inventaris', 'inventarisbarang']), 'icon' => 'cubes', 'desc' => 'Master barang inventaris'],
+      ['name' => 'Jenis', 'url' => url([ADMIN, 'inventaris', 'inventarisjenis']), 'icon' => 'tags', 'desc' => 'Master jenis barang'],
+      ['name' => 'Kategori', 'url' => url([ADMIN, 'inventaris', 'inventariskategori']), 'icon' => 'folder', 'desc' => 'Master kategori barang'],
+      ['name' => 'Merk', 'url' => url([ADMIN, 'inventaris', 'inventarismerk']), 'icon' => 'bookmark', 'desc' => 'Master merk barang'],
+      ['name' => 'Produsen', 'url' => url([ADMIN, 'inventaris', 'inventarisprodusen']), 'icon' => 'industry', 'desc' => 'Master produsen barang'],
+      ['name' => 'Ruang', 'url' => url([ADMIN, 'inventaris', 'inventarisruang']), 'icon' => 'home', 'desc' => 'Master ruang inventaris'],
+    ];
+    return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+  }
+
+  public function getData()
   {
     $this->_addHeaderFiles();
     $date_start = date('Y-m-d');

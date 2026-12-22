@@ -523,7 +523,7 @@ class Admin extends AdminModule
         ['name' => 'Bank Pembayaran', 'url' => url([ADMIN, 'master', 'bank']), 'icon' => 'university', 'desc' => 'Master perbankan payroll pembayaran', 'category' => 'sdm'],
         ['name' => 'Emergency Index', 'url' => url([ADMIN, 'master', 'emergencyindex']), 'icon' => 'ambulance', 'desc' => 'Master indeks kegawatdaruratan triase', 'category' => 'sdm'],
       ];
-      return $this->draw('manage.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+      return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
     }
 
     /* Start Dokter Section */

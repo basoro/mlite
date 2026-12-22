@@ -89,7 +89,17 @@ class Admin extends AdminModule
   {
     return [
       'Kelola' => 'manage',
+      'Laboratorium' => 'data',
     ];
+  }
+
+  public function getManage()
+  {
+    $sub_modules = [
+      ['name' => 'Rawat Jalan', 'url' => url([ADMIN, 'laboratorium', 'data']), 'icon' => 'flask', 'desc' => 'Daftar pasien laboratorium rawat jalan'],
+      ['name' => 'Rawat Inap', 'url' => url([ADMIN, 'laboratorium', 'data', 'ranap']), 'icon' => 'hotel', 'desc' => 'Daftar pasien laboratorium rawat inap'],
+    ];
+    return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
   }
 
   public function apiList()
@@ -697,7 +707,7 @@ class Admin extends AdminModule
     }
   }
 
-  public function anyManage($type = "ralan")
+  public function anyData($type = "ralan")
   {
     $page = 1;
     $tgl_kunjungan = date('Y-m-d');
@@ -934,7 +944,7 @@ class Admin extends AdminModule
     $this->assign['q'] = $q;
     $this->assign['status_periksa'] = $status_periksa;
 
-    $pageBase = url(array_merge([ADMIN, 'laboratorium', 'manage'], ($type !== '' && $type !== 'ralan') ? [$type] : []));
+    $pageBase = url(array_merge([ADMIN, 'laboratorium', 'data'], ($type !== '' && $type !== 'ralan') ? [$type] : []));
     $pageQuery = [
       'tgl_awal' => $tgl_kunjungan,
       'tgl_akhir' => $tgl_kunjungan_akhir

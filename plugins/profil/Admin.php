@@ -77,7 +77,7 @@ class Admin extends AdminModule
         if (!empty($cek_profil['photo'])) {
             $fotoURL = WEBAPPS_URL . '/penggajian/' . $cek_profil['photo'];
         }
-        return $this->draw('manage.html', ['sub_modules' => htmlspecialchars_array($sub_modules), 'profil' => htmlspecialchars_array($profil), 'tanggal' => htmlspecialchars_array($tanggal), 'presensi' => $presensi, 'absensi' => $absensi, 'fotoURL' => htmlspecialchars_array($fotoURL)]);
+        return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules), 'profil' => htmlspecialchars_array($profil), 'tanggal' => htmlspecialchars_array($tanggal), 'presensi' => $presensi, 'absensi' => $absensi, 'fotoURL' => htmlspecialchars_array($fotoURL)]);
     }
 
     public function getBiodata()

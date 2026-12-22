@@ -31,6 +31,7 @@ class SoapRevision
             'rtl'           => 'Plan (Rencana/RTL)',
             'instruksi'     => 'Instruksi',
             'evaluasi'      => 'Evaluasi',
+            'stts_daftar'   => 'Kunjungan',
             'kasus_poli'    => 'Jenis Kasus Poli',
         ];
     }
@@ -91,6 +92,16 @@ class SoapRevision
                     $existing = MigrationRunner::columns($pdo, $tbl);
 
                     foreach ($auditCols as $col => $def) {
+                        if (!in_array($col, $existing, true)) {
+                            $pdo->exec("ALTER TABLE `{$tbl}` ADD COLUMN `{$col}` {$def}");
+                        }
+                    }
+
+                    $soapMetaCols = [
+                        'stts_daftar' => 'VARCHAR(10) NULL DEFAULT NULL',
+                        'kasus_poli'  => 'VARCHAR(10) NULL DEFAULT NULL',
+                    ];
+                    foreach ($soapMetaCols as $col => $def) {
                         if (!in_array($col, $existing, true)) {
                             $pdo->exec("ALTER TABLE `{$tbl}` ADD COLUMN `{$col}` {$def}");
                         }

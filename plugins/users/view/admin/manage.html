@@ -1,70 +1,21 @@
 <div class="row">
     <div class="col-md-12">
-        <div class="panel panel-default">
-            <div class="panel-heading">
-                <h3 class="panel-title">Kelola Pengguna</h3>
-            </div>
-            <div class="panel-body">
-				<div class="table-responsive no-margin">
-					<table class="table table-striped no-margin dataTables" width="100%">
-						<thead>
-							<tr>
-								<th>Nama Pengguna</th>
-								<th>Nama Lengkap</th>
-								<th>Email</th>
-								<th>Role</th>
-								<th>Capability</th>
-								<th>Access</th>
-								<th class="text-right">Aksi</th>
-							</tr>
-						</thead>
-						<tbody>
-							{loop: $users}
-							<tr>
-								<td><a href="{?=isset_or($value.editURL)?}">{?=isset_or($value.username)?}</a></td>
-								<td>{?=isset_or($value.fullname)?}</td>
-								<td>{?=isset_or($value.email)?}</td>
-								<td>{?=isset_or($value.role)?}</td>
-								<td>{?=isset_or($value.cap)?}</td>
-								<td>{?=isset_or($value.access)?}</td>
-								<td class="text-right">
-									<a href="{?=isset_or($value.editURL)?}" class="btn btn-xs btn-success">
-										<i class="fa fa-pencil"></i> <span class="hidden-xs">Edit</span>
-									</a>
-									<a href="{?=isset_or($value.permURL)?}" class="btn btn-xs btn-info">
-										<i class="fa fa-key"></i> <span class="hidden-xs">Hak Akses</span>
-									</a>
-									<a href="{?=isset_or($value.delURL)?}" class="btn btn-xs btn-danger {if: $value.id == 1 || $value.id == $myId}disabled{/if}" data-confirm="Anda yakin akan menghapus user ini?">
-										<i class="fa fa-trash-o"></i> <span class="hidden-xs">Hapus</span>
-									</a>
-								</td>
-							</tr>
-							{/loop}
-						</tbody>
-					</table>
-				</div>
-            </div>
-        </div>
+        <ul class="modules" style="padding:0;margin:0;">
+            {loop: $sub_modules}
+            <li class="module">
+                <div class="panel panel-default">
+                    <a href="{?=isset_or($value.url)?}" class="panel-body text-center">
+                        <div class="panel-thumb">
+                            <i class="fa fa-{?=isset_or($value.icon)?}"></i>
+                            <div class="desc">
+                                {?=isset_or($value.desc)?}
+                            </div>
+                        </div>
+                        <h4><b>{?=isset_or($value.name)?}</b></h4>
+                    </a>
+                </div>
+            </li>
+            {/loop}
+        </ul>
     </div>
 </div>
-<script type="text/javascript">
-	$('.dataTables').DataTable({
-	  "order": [[ 3, "desc" ]],
-	  "pagingType": "full",
-	  "language": {
-		"paginate": {
-		  "first": "&laquo;",
-		  "last": "&raquo;",
-		  "previous": "‹",
-		  "next":     "›"
-		},
-		"search": "",
-		"searchPlaceholder": "Search..."
-	  },
-	  "lengthChange": false,
-	  "scrollX": true,
-	  dom: "<<'data-table-title'><'datatable-search'f>><'row'<'col-sm-12'tr>><<'pmd-datatable-pagination' l i p>>"
-	});
-	var t = $(".dataTables").DataTable().rows().count();
-	$(".data-table-title").html('<h3 style="display:inline;float:left;margin-top:0;" class="hidden-xs">Total: ' + t + '</h3>');
-  </script>

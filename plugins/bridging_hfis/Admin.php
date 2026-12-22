@@ -34,7 +34,7 @@ class Admin extends AdminModule
       ['name' => 'Bridging Lihat HFIS', 'url' => url([ADMIN, 'bridging_hfis', 'lihathfis']), 'icon' => 'cubes', 'desc' => 'Bridging HFIS dari SIMRS ke BPJS'],
       ['name' => 'Jadwal Dokter', 'url' => url([ADMIN, 'bridging_hfis', 'jadwaldokter']), 'icon' => 'cubes', 'desc' => 'Bridging HFIS dari SIMRS ke BPJS'],
     ];
-    return $this->draw('manage.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+    return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
   }
 
   public function getUpdateHfis()

@@ -11,19 +11,19 @@ class Admin extends AdminModule
     public function navigation()
     {
         return [
-            'Kelola'    => 'index',
-            'Data Pengguna' => 'manage',
+            'Kelola'    => 'manage',
+            'Data Pengguna' => 'index',
             'Tambah Baru'                => 'add'
         ];
     }
 
-    public function getIndex()
+    public function getManage()
     {
       $sub_modules = [
-        ['name' => 'Data Pengguna', 'url' => url([ADMIN, 'users', 'manage']), 'icon' => 'users', 'desc' => 'Data pengguna'],
+        ['name' => 'Data Pengguna', 'url' => url([ADMIN, 'users', 'data']), 'icon' => 'users', 'desc' => 'Data pengguna'],
         ['name' => 'Tambah Baru', 'url' => url([ADMIN, 'users', 'add']), 'icon' => 'user-plus', 'desc' => 'Tambah pengguna baru'],
       ];
-      return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+      return $this->draw('manage.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
     }
 
     public function apiSave()
@@ -141,7 +141,7 @@ class Admin extends AdminModule
     /**
     * users list
     */
-    public function getManage()
+    public function getData()
     {
         $rows = $this->db('mlite_users')->toArray();
         foreach ($rows as &$row) {
@@ -157,7 +157,7 @@ class Admin extends AdminModule
         $this->core->addCSS(url([ADMIN, 'users', 'css']));
         $this->core->addJS(url('assets/jscripts/jquery.dataTables.min.js'));
         $this->core->addJS(url('assets/jscripts/dataTables.bootstrap.min.js'));
-        return $this->draw('manage.html', ['myId' => $this->core->getUserInfo('id'), 'users' => htmlspecialchars_array($rows)]);
+        return $this->draw('index.html', ['myId' => $this->core->getUserInfo('id'), 'users' => htmlspecialchars_array($rows)]);
     }
 
     /**
@@ -211,7 +211,7 @@ class Admin extends AdminModule
 
             return $this->draw('form.html', ['users' => htmlspecialchars_array($this->assign)]);
         } else {
-            redirect(url([ADMIN, 'users', 'manage']));
+            redirect(url([ADMIN, 'users', 'data']));
         }
     }
 
@@ -360,7 +360,7 @@ class Admin extends AdminModule
                 $this->notify('failure', 'Tak dapat menghapus pengguna.');
             }
         }
-        redirect(url([ADMIN, 'users', 'manage']));
+        redirect(url([ADMIN, 'users', 'data']));
     }
 
     /**
@@ -370,7 +370,7 @@ class Admin extends AdminModule
     {
         $user = $this->db('mlite_users')->oneArray($id);
         if (!$user) {
-             redirect(url([ADMIN, 'users', 'manage']));
+             redirect(url([ADMIN, 'users', 'data']));
         }
 
         $modules = $this->db('mlite_modules')->toArray();
@@ -417,7 +417,7 @@ class Admin extends AdminModule
     {
         $user = $this->db('mlite_users')->oneArray($id);
         if (!$user) {
-             redirect(url([ADMIN, 'users', 'manage']));
+             redirect(url([ADMIN, 'users', 'data']));
         }
         
         $modules = $this->db('mlite_modules')->toArray();

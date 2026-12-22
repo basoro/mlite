@@ -30,6 +30,7 @@ class Admin extends AdminModule
     public function navigation()
     {
         return [
+            'Kelola' => 'manage',
             'Data E-MR' => 'response',
             'Pemetaan' => 'mapping',
             'Master Device' => 'deviceMaster',
@@ -45,7 +46,7 @@ class Admin extends AdminModule
             ['name' => 'Master Device', 'url' => url([ADMIN, 'bpjs_emr', 'deviceMaster']), 'icon' => 'microchip', 'desc' => 'Master Alat Kesehatan / Device FHIR'],
             ['name' => 'Pengaturan', 'url' => url([ADMIN, 'bpjs_emr', 'settings']), 'icon' => 'tasks', 'desc' => 'Pengaturan BPJS EMR'],
         ];
-        return $this->draw('manage.html', ['sub_modules' => $sub_modules]);
+        return $this->draw('index.html', ['sub_modules' => $sub_modules]);
     }
 
     public function getResponse()

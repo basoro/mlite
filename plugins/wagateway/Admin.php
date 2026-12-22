@@ -36,7 +36,7 @@ class Admin extends AdminModule
           ['name' => 'Upload File', 'url' => url([ADMIN, 'wagateway', 'uploadfile']), 'icon' => 'cubes', 'desc' => 'Upload & kirim dokumen langsung'],
           ['name' => 'Settings', 'url' => url([ADMIN, 'wagateway', 'settings']), 'icon' => 'cubes', 'desc' => 'Settings WA Getaway'],
       ];
-      return $this->draw('manage.html', ['sub_modules' => htmlspecialchars_array($sub_modules), 'waapiserver' => htmlspecialchars_array($waapiserver), 'waapiphonenumber' => htmlspecialchars_array($waapiphonenumber)]);
+      return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules), 'waapiserver' => htmlspecialchars_array($waapiserver), 'waapiphonenumber' => htmlspecialchars_array($waapiphonenumber)]);
     }
 
     public function getWebHook()

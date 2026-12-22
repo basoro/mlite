@@ -11,11 +11,20 @@ class Admin extends AdminModule
   public function navigation()
   {
       return [
-          'Kelola' => 'manage'
+          'Kelola' => 'manage',
+          'Pengaturan' => 'settings'
       ];
   }
 
   public function getManage()
+  {
+      $sub_modules = [
+        ['name' => 'Pengaturan API AFM', 'url' => url([ADMIN, 'afm', 'settings']), 'icon' => 'cogs', 'desc' => 'Pengaturan Modul API AFM'],
+      ];
+      return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+  }
+
+  public function getSettings()
   {
       $this->assign['title'] = 'Pengaturan Modul API AFM';
       $this->assign['afm'] = htmlspecialchars_array($this->settings('afm'));
@@ -32,6 +41,6 @@ class Admin extends AdminModule
           $this->settings('afm', $key, $val);
       }
       $this->notify('success', 'Pengaturan telah disimpan');
-      redirect(url([ADMIN, 'afm', 'manage']));
+      redirect(url([ADMIN, 'afm', 'settings']));
   }
 }

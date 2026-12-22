@@ -11,11 +11,31 @@ class Admin extends AdminModule
     {
         return [
             'Kelola'   => 'manage',
+            'Dashboard' => 'data',
             'Pengaturan' => 'settings'
         ];
     }
 
     public function getManage()
+    {
+        $sub_modules = [
+            ['name' => 'Dashboard', 'url' => url([ADMIN, 'manajemen', 'data']), 'icon' => 'dashboard', 'desc' => 'Ringkasan manajemen rumah sakit'],
+            ['name' => 'Pendaftaran', 'url' => url([ADMIN, 'manajemen', 'pendaftaran']), 'icon' => 'user-plus', 'desc' => 'Data pendaftaran pasien'],
+            ['name' => 'Rawat Jalan', 'url' => url([ADMIN, 'manajemen', 'rawatjalan']), 'icon' => 'wheelchair', 'desc' => 'Data rawat jalan'],
+            ['name' => 'Rawat Inap', 'url' => url([ADMIN, 'manajemen', 'rawatinap']), 'icon' => 'bed', 'desc' => 'Data rawat inap'],
+            ['name' => 'Dokter', 'url' => url([ADMIN, 'manajemen', 'dokter']), 'icon' => 'user-md', 'desc' => 'Data dokter'],
+            ['name' => 'Laboratorium', 'url' => url([ADMIN, 'manajemen', 'laboratorium']), 'icon' => 'flask', 'desc' => 'Data laboratorium'],
+            ['name' => 'Radiologi', 'url' => url([ADMIN, 'manajemen', 'radiologi']), 'icon' => 'x-ray', 'desc' => 'Data radiologi'],
+            ['name' => 'Apotek', 'url' => url([ADMIN, 'manajemen', 'apotek']), 'icon' => 'medkit', 'desc' => 'Data apotek'],
+            ['name' => 'Farmasi', 'url' => url([ADMIN, 'manajemen', 'farmasi']), 'icon' => 'flask', 'desc' => 'Data farmasi'],
+            ['name' => 'Kasir', 'url' => url([ADMIN, 'manajemen', 'kasir']), 'icon' => 'money', 'desc' => 'Data kasir'],
+            ['name' => 'Presensi', 'url' => url([ADMIN, 'manajemen', 'presensi']), 'icon' => 'clock-o', 'desc' => 'Data presensi pegawai'],
+            ['name' => 'Pengaturan', 'url' => url([ADMIN, 'manajemen', 'settings']), 'icon' => 'cogs', 'desc' => 'Pengaturan manajemen'],
+        ];
+        return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+    }
+
+    public function getData()
     {
       $this->core->addCSS(url(MODULES.'/manajemen/css/admin/style.css'));
       $this->core->addJS(url('assets/jscripts/Chart.bundle.min.js'));
@@ -2182,7 +2202,7 @@ class Admin extends AdminModule
     {
         if ($this->core->getUserInfo('role') != 'admin') {
             $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
-            redirect(url([ADMIN, 'manajemen', 'manage']));
+            redirect(url([ADMIN, 'manajemen', 'data']));
         }
         $this->assign['penjab'] = $this->db('penjab')->where('status', '1')->toArray();
         $this->assign['manajemen'] = htmlspecialchars_array($this->settings('manajemen'));
@@ -2193,7 +2213,7 @@ class Admin extends AdminModule
     {
         if ($this->core->getUserInfo('role') != 'admin') {
             $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
-            redirect(url([ADMIN, 'manajemen', 'manage']));
+            redirect(url([ADMIN, 'manajemen', 'data']));
         }
         foreach ($_POST['manajemen'] as $key => $val) {
             $this->settings('manajemen', $key, $val);

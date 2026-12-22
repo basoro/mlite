@@ -11,14 +11,24 @@ class Admin extends AdminModule
     {
         return [
             'Kelola' => 'manage',
+            'Daftar Modul' => 'data',
             'Unggah' => 'upload'
         ];
+    }
+
+    public function getManage()
+    {
+        $sub_modules = [
+            ['name' => 'Daftar Modul', 'url' => url([ADMIN, 'modules', 'data']), 'icon' => 'plug', 'desc' => 'Modul aktif dan tidak aktif'],
+            ['name' => 'Unggah Modul', 'url' => url([ADMIN, 'modules', 'upload']), 'icon' => 'upload', 'desc' => 'Unggah paket modul baru'],
+        ];
+        return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
     }
 
     /**
      * list of active/inactive modules
      */
-    public function getManage($type = 'active')
+    public function getData($type = 'active')
     {
         $this->core->addCSS(url('assets/css/datatables.min.css'));
         $this->core->addJS(url('assets/jscripts/datatables.min.js'));
@@ -153,7 +163,7 @@ class Admin extends AdminModule
             $this->notify('failure', 'Tidak dapat mengaktifkan modul %s, sebab berkas kurang lengkap.', $dir);
         }
 
-        redirect(url([ADMIN, 'modules', 'manage', 'inactive']));
+        redirect(url([ADMIN, 'modules', 'data', 'inactive']));
     }
 
     public function getUninstall($dir)
@@ -166,7 +176,7 @@ class Admin extends AdminModule
 
         if (in_array($dir, $basicModules)) {
             $this->notify('failure', 'Tidak dapat menonaktifkan modul %s.', $dir);
-            redirect(url([ADMIN, 'modules', 'manage', 'active']));
+            redirect(url([ADMIN, 'modules', 'data', 'active']));
         }
 
         if ($this->db('mlite_modules')->delete('dir', $dir)) {
@@ -182,7 +192,7 @@ class Admin extends AdminModule
             $this->notify('failure', 'Tidak dapat menonaktifkan modul %s.', $dir);
         }
 
-        redirect(url([ADMIN, 'modules', 'manage', 'active']));
+        redirect(url([ADMIN, 'modules', 'data', 'active']));
     }
 
     public function getRemove($dir)
@@ -190,7 +200,7 @@ class Admin extends AdminModule
         // Security: Prevent path traversal
         if (strpos($dir, '..') !== false || strpos($dir, '/') !== false) {
             $this->notify('failure', 'Invalid module directory.');
-            redirect(url([ADMIN, 'modules', 'manage', 'inactive']));
+            redirect(url([ADMIN, 'modules', 'data', 'inactive']));
         }
 
         // Ensure BASIC_MODULES json_decode returns an array
@@ -201,7 +211,7 @@ class Admin extends AdminModule
 
         if (in_array($dir, $basicModules)) {
             $this->notify('failure', 'Tidak dapat menghapus berkas-berkas modul %s.', $dir);
-            redirect(url([ADMIN, 'modules', 'manage', 'inactive']));
+            redirect(url([ADMIN, 'modules', 'data', 'inactive']));
         }
 
         $path = MODULES . '/' . $dir;
@@ -212,7 +222,7 @@ class Admin extends AdminModule
                 $this->notify('failure', 'Tidak dapat menghapus berkas-berkas modul %s.', $dir);
             }
         }
-        redirect(url([ADMIN, 'modules', 'manage', 'inactive']));
+        redirect(url([ADMIN, 'modules', 'data', 'inactive']));
     }
 
     public function getDetails($dir)

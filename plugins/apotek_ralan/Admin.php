@@ -79,10 +79,19 @@ class Admin extends AdminModule
     {
         return [
             'Kelola'   => 'manage',
+            'Apotek Ralan' => 'data',
         ];
     }
 
-    public function anyManage()
+    public function getManage()
+    {
+      $sub_modules = [
+        ['name' => 'Apotek Ralan', 'url' => url([ADMIN, 'apotek_ralan', 'data']), 'icon' => 'shopping-cart', 'desc' => 'Daftar pasien dan pelayanan apotek rawat jalan'],
+      ];
+      return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+    }
+
+    public function anyData()
     {
         $tgl_kunjungan = date('Y-m-d');
         $tgl_kunjungan_akhir = date('Y-m-d');
@@ -236,7 +245,7 @@ class Admin extends AdminModule
         $this->assign['q'] = $q;
         $this->assign['status_periksa'] = $status_periksa;
 
-        $pageBase = url([ADMIN, 'apotek_ralan', 'manage']);
+        $pageBase = url([ADMIN, 'apotek_ralan', 'data']);
         $pageQuery = [
           'tgl_awal' => $tgl_kunjungan,
           'tgl_akhir' => $tgl_kunjungan_akhir

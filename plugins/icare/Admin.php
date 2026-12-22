@@ -34,10 +34,19 @@ class Admin extends AdminModule
   {
       return [
           'Kelola'   => 'manage',
+          'Pengaturan' => 'settings',
       ];
   }
 
   public function getManage()
+  {
+      $sub_modules = [
+        ['name' => 'Pengaturan iCare', 'url' => url([ADMIN, 'icare', 'settings']), 'icon' => 'cogs', 'desc' => 'Pengaturan Modul iCare'],
+      ];
+      return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+  }
+
+  public function getSettings()
   {
     $icare['url'] = $this->settings->get('icare.url');
     $icare['urlPCare'] = $this->settings->get('icare.urlPCare');
@@ -46,7 +55,7 @@ class Admin extends AdminModule
     $icare['userkey'] = $this->settings->get('icare.userkey');
     $icare['usernameICare'] = $this->settings->get('icare.usernameICare');
     $icare['passwordICare'] = $this->settings->get('icare.passwordICare');
-    return $this->draw('manage.html', ['icare' => htmlspecialchars_array($icare)]);
+    return $this->draw('settings.html', ['icare' => htmlspecialchars_array($icare)]);
   }
 
   public function postSaveSettings()
@@ -60,7 +69,7 @@ class Admin extends AdminModule
       }
 
       $this->notify('success', 'Pengaturan telah disimpan');
-      redirect(url([ADMIN, 'icare', 'manage']));
+      redirect(url([ADMIN, 'icare', 'settings']));
   }
 
   public function getRiwayat($no_rawat, $status = null)

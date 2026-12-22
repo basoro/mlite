@@ -63,7 +63,7 @@ class Admin extends AdminModule
         $expired_alert[] = $row;
       }
 
-      return $this->draw('manage.html', [
+      return $this->draw('index.html', [
         'sub_modules' => htmlspecialchars_array($sub_modules),
         'mlite_crud_permissions' => htmlspecialchars_array($mlite_crud_permissions),
         'expired_alert' => htmlspecialchars_array($expired_alert)

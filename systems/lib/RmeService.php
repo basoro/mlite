@@ -1526,7 +1526,7 @@ class RmeService
                     'message'        => mb_strimwidth(trim((string)($rj['isi_rujukan'] ?: 'Menunggu jawaban konsultasi rujukan internal poli.')), 0, 120, '...'),
                     'created_at'     => trim($rj['tgl_registrasi'] . ' ' . $rj['jam_reg']),
                     'action_type'    => 'open_link',
-                    'action_url'     => url([ADMIN, 'rawat_jalan', 'manage']),
+                    'action_url'     => url([ADMIN, 'rawat_jalan', 'data']),
                     'action_label'   => 'Buka Rawat Jalan',
                     'is_overdue'     => false,
                 ];
@@ -1611,7 +1611,7 @@ class RmeService
                         'message'        => 'Diagnosa klinis: ' . (trim((string)($rd['diagnosa_klinis'] ?? '')) ?: '-'),
                         'created_at'     => trim($rd['tgl_permintaan'] . ' ' . $rd['jam_permintaan']),
                         'action_type'    => 'open_link',
-                        'action_url'     => url([ADMIN, 'radiologi', 'manage']),
+                        'action_url'     => url([ADMIN, 'radiologi', 'data']),
                         'action_label'   => 'Buka Radiologi',
                         'is_overdue'     => false,
                     ];
@@ -1650,7 +1650,7 @@ class RmeService
                         'message'        => 'Diagnosa klinis: ' . (trim((string)($lb['diagnosa_klinis'] ?? '')) ?: '-'),
                         'created_at'     => trim($lb['tgl_permintaan'] . ' ' . $lb['jam_permintaan']),
                         'action_type'    => 'open_link',
-                        'action_url'     => url([ADMIN, 'laboratorium', 'manage']),
+                        'action_url'     => url([ADMIN, 'laboratorium', 'data']),
                         'action_label'   => 'Buka Lab',
                         'is_overdue'     => false,
                     ];

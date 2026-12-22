@@ -19,22 +19,22 @@ class Admin extends AdminModule
     public function navigation()
     {
         return [
-            'Kelola'   => 'index',
-            'Dokter Ralan'   => 'manage',
+            'Kelola'   => 'manage',
+            'Dokter Ralan'   => 'index',
             'Pengaturan' => 'settings'
         ];
     }
 
-    public function getIndex()
+    public function getManage()
     {
       $sub_modules = [
-        ['name' => 'Dokter Ralan', 'url' => url([ADMIN, 'dokter_ralan', 'manage']), 'icon' => 'wheelchair', 'desc' => 'Data pasien rawat jalan'],
+        ['name' => 'Dokter Ralan', 'url' => url([ADMIN, 'dokter_ralan', 'data']), 'icon' => 'wheelchair', 'desc' => 'Data pasien rawat jalan'],
         ['name' => 'Pengaturan', 'url' => url([ADMIN, 'dokter_ralan', 'settings']), 'icon' => 'wrench', 'desc' => 'Pengaturan dokter rawat jalan'],
       ];
       return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
     }
 
-    public function anyManage()
+    public function anyData()
     {
         $tgl_kunjungan = date('Y-m-d');
         $tgl_kunjungan_akhir = date('Y-m-d');
@@ -209,7 +209,7 @@ class Admin extends AdminModule
         $this->assign['q'] = $q;
         $this->assign['status_periksa'] = $status_periksa;
 
-        $pageBase = url([ADMIN, 'dokter_ralan', 'manage']);
+        $pageBase = url([ADMIN, 'dokter_ralan', 'data']);
         $pageQuery = [
           'tgl_awal' => $tgl_kunjungan,
           'tgl_akhir' => $tgl_kunjungan_akhir
@@ -1306,7 +1306,7 @@ class Admin extends AdminModule
         $row['nomor'] = $i++;
         $row['nama_petugas'] = $this->core->getPegawaiInfo('nama',$row['nip']);
         $row['departemen_petugas'] = $this->core->getDepartemenInfo($this->core->getPegawaiInfo('departemen',$row['nip']));
-        $row['stts_daftar'] = $stts_daftar;
+        $row['stts_daftar'] = !empty($row['stts_daftar']) ? $row['stts_daftar'] : $stts_daftar;
         $row['kasus_poli'] = !empty($row['kasus_poli']) ? $row['kasus_poli'] : $status_poli_reg;
         $row['status_poli'] = $row['kasus_poli'];
         $row['is_dokter'] = $check_dokter($row['nip']);
@@ -1338,6 +1338,9 @@ class Admin extends AdminModule
          $row['nomor'] = $i++;
          $row['nama_petugas'] = $this->core->getPegawaiInfo('nama',$row['nip']);
          $row['departemen_petugas'] = $this->core->getDepartemenInfo($this->core->getPegawaiInfo('departemen',$row['nip']));
+         $row['stts_daftar'] = !empty($row['stts_daftar']) ? $row['stts_daftar'] : $stts_daftar;
+         $row['kasus_poli'] = !empty($row['kasus_poli']) ? $row['kasus_poli'] : $status_poli_reg;
+         $row['status_poli'] = $row['kasus_poli'];
          $row['is_dokter'] = $check_dokter($row['nip']);
          $row['sign_ref_id'] = \Systems\Lib\SoapRevision::buildTteRefId($row['no_rawat'], $row['tgl_perawatan'], $row['jam_rawat']);
          $row['is_signed'] = false;
@@ -3327,7 +3330,7 @@ class Admin extends AdminModule
     {
         if ($this->core->getUserInfo('role') != 'admin') {
             $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
-            redirect(url([ADMIN, 'dokter_ralan', 'manage']));
+            redirect(url([ADMIN, 'dokter_ralan', 'data']));
         }
         $this->assign['title'] = 'Pengaturan Modul Dokter Ralan';
         $this->assign['dokter_ralan'] = htmlspecialchars_array($this->settings('dokter_ralan'));
@@ -3338,7 +3341,7 @@ class Admin extends AdminModule
     {
         if ($this->core->getUserInfo('role') != 'admin') {
             $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
-            redirect(url([ADMIN, 'dokter_ralan', 'manage']));
+            redirect(url([ADMIN, 'dokter_ralan', 'data']));
         }
         foreach ($_POST['dokter_ralan'] as $key => $val) {
             $this->settings('dokter_ralan', $key, $val);

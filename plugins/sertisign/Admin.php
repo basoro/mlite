@@ -24,7 +24,7 @@ class Admin extends AdminModule
         ['name' => 'TTE Invisible', 'url' => url([ADMIN, 'sertisign', 'signinginvisible']), 'icon' => 'database', 'desc' => 'TTE Invisible'],  
         ['name' => 'Settings', 'url' => url([ADMIN, 'sertisign', 'settings']), 'icon' => 'clipboard', 'desc' => 'Settings'],
         ];
-        return $this->draw('manage.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+        return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
     }
 
     public function getSigningInvisible()

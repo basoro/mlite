@@ -11,11 +11,21 @@ class Admin extends AdminModule
     {
         return [
             'Manage API' => 'manage',
+            'Daftar API' => 'data',
             'Alat Pengujian' => 'tools',
         ];
     }
 
     public function getManage()
+    {
+        $sub_modules = [
+            ['name' => 'Daftar API Key', 'url' => url([ADMIN, 'mlite_api_key', 'data']), 'icon' => 'key', 'desc' => 'Kelola API key mLITE'],
+            ['name' => 'Alat Pengujian', 'url' => url([ADMIN, 'mlite_api_key', 'tools']), 'icon' => 'flask', 'desc' => 'Dokumentasi dan alat pengujian API'],
+        ];
+        return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+    }
+
+    public function getData()
     {
         $this->_addHeaderFiles();
         $mlite_users = $this->db('mlite_users')->toArray();

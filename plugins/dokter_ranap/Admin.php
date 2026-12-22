@@ -11,10 +11,19 @@ class Admin extends AdminModule
     {
         return [
             'Kelola'   => 'manage',
+            'Dokter Ranap' => 'data',
         ];
     }
 
-    public function anyManage()
+    public function getManage()
+    {
+      $sub_modules = [
+        ['name' => 'Dokter Ranap', 'url' => url([ADMIN, 'dokter_ranap', 'data']), 'icon' => 'user-md', 'desc' => 'Daftar pasien dan pelayanan dokter rawat inap'],
+      ];
+      return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+    }
+
+    public function anyData()
     {
         $tgl_masuk = '';
         $tgl_masuk_akhir = '';
@@ -286,7 +295,7 @@ class Admin extends AdminModule
         $this->assign['status_pulang'] = $status_pulang;
         $this->assign['status_periksa'] = $status_periksa;
 
-        $pageBase = url([ADMIN, 'dokter_ranap', 'manage']);
+        $pageBase = url([ADMIN, 'dokter_ranap', 'data']);
         $pageQuery = [
           'tgl_awal' => $tgl_masuk,
           'tgl_akhir' => $tgl_masuk_akhir
@@ -1220,6 +1229,9 @@ class Admin extends AdminModule
 
       $pdo = $this->db()->pdo();
       $current_user = $this->core->getUserInfo('username');
+      $reg = $this->db('reg_periksa')->where('no_rawat', $_POST['no_rawat'])->oneArray();
+      $stts_daftar = !empty($reg['stts_daftar']) ? $reg['stts_daftar'] : '-';
+      $status_poli_reg = !empty($reg['status_poli']) ? $reg['status_poli'] : '-';
       $i = 1;
       $row['nama_petugas'] = '';
       $row['departemen_petugas'] = '';
@@ -1229,6 +1241,9 @@ class Admin extends AdminModule
        $row['nomor'] = $i++;
        $row['nama_petugas'] = $this->core->getPegawaiInfo('nama',$row['nip']);
        $row['departemen_petugas'] = $this->core->getDepartemenInfo($this->core->getPegawaiInfo('departemen',$row['nip']));
+       $row['stts_daftar'] = !empty($row['stts_daftar']) ? $row['stts_daftar'] : $stts_daftar;
+       $row['kasus_poli'] = !empty($row['kasus_poli']) ? $row['kasus_poli'] : $status_poli_reg;
+       $row['status_poli'] = $row['kasus_poli'];
        $row['sign_ref_id'] = \Systems\Lib\SoapRevision::buildTteRefId($row['no_rawat'], $row['tgl_perawatan'], $row['jam_rawat']);
        $row['is_signed'] = false;
        try {
@@ -1249,6 +1264,9 @@ class Admin extends AdminModule
        $row['nomor'] = $i++;
        $row['nama_petugas'] = $this->core->getPegawaiInfo('nama',$row['nip']);
        $row['departemen_petugas'] = $this->core->getDepartemenInfo($this->core->getPegawaiInfo('departemen',$row['nip']));
+       $row['stts_daftar'] = !empty($row['stts_daftar']) ? $row['stts_daftar'] : $stts_daftar;
+       $row['kasus_poli'] = !empty($row['kasus_poli']) ? $row['kasus_poli'] : $status_poli_reg;
+       $row['status_poli'] = $row['kasus_poli'];
        $row['sign_ref_id'] = \Systems\Lib\SoapRevision::buildTteRefId($row['no_rawat'], $row['tgl_perawatan'], $row['jam_rawat']);
        $row['is_signed'] = false;
        try {

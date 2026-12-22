@@ -42,10 +42,19 @@ class Admin extends AdminModule
 
   public function getManage()
   {
-    $parsedown = new \Systems\Lib\Parsedown();
-    $readme_file = MODULES . '/vclaim/README.md';
-    $readme =  $parsedown->text($this->tpl->noParse(file_get_contents($readme_file)));
-    return $this->draw('manage.html', ['readme' => $readme]);
+    $sub_modules = [
+      ['name' => 'Referensi', 'url' => url([ADMIN, 'vclaim', 'referensi']), 'icon' => 'book', 'desc' => 'Referensi BPJS VClaim'],
+      ['name' => 'Peserta', 'url' => url([ADMIN, 'vclaim', 'peserta']), 'icon' => 'user', 'desc' => 'Pencarian data peserta BPJS'],
+      ['name' => 'SEP', 'url' => url([ADMIN, 'vclaim', 'sep']), 'icon' => 'archive', 'desc' => 'Surat Eligibilitas Peserta'],
+      ['name' => 'Rencana Kontrol', 'url' => url([ADMIN, 'vclaim', 'rencanakontrol']), 'icon' => 'file-text', 'desc' => 'Rencana kontrol pasien'],
+      ['name' => 'Rujukan', 'url' => url([ADMIN, 'vclaim', 'rujukan']), 'icon' => 'bullseye', 'desc' => 'Surat rujukan BPJS'],
+      ['name' => 'PRB', 'url' => url([ADMIN, 'vclaim', 'prb']), 'icon' => 'flag-o', 'desc' => 'Program Rujuk Balik'],
+      ['name' => 'Lembar Pengajuan Klaim', 'url' => url([ADMIN, 'vclaim', 'lpk']), 'icon' => 'clipboard', 'desc' => 'Lembar pengajuan klaim'],
+      ['name' => 'Monitoring', 'url' => url([ADMIN, 'vclaim', 'monitoring']), 'icon' => 'line-chart', 'desc' => 'Monitoring data kunjungan dan klaim'],
+      ['name' => 'Mapping Poli', 'url' => url([ADMIN, 'vclaim', 'mappingpoli']), 'icon' => 'exchange', 'desc' => 'Mapping poliklinik BPJS'],
+      ['name' => 'Mapping Dokter', 'url' => url([ADMIN, 'vclaim', 'mappingdokter']), 'icon' => 'exchange', 'desc' => 'Mapping dokter BPJS'],
+    ];
+    return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
   }
 
   public function getReferensi()

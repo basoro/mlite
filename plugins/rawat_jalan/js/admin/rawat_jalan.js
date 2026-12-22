@@ -491,6 +491,8 @@ $("#form_soap").on("click", "#simpan_soap", function(event){
     var instruksi       = $('textarea[name=instruksi]').val();
     var evaluasi        = $('textarea[name=evaluasi]').val();
     var spo2            = $('input:text[name=spo2]').val();
+    var stts_daftar     = $('input[name=stts_daftar]:checked').val() || '';
+    var kasus_poli      = $('input[name=kasus_poli]:checked').val() || $('input[name=status_poli]:checked').val() || '';
 
     var url = baseURL + '/rawat_jalan/savesoap?t=' + mlite.token;
     var payload = {no_rawat : no_rawat,
@@ -512,7 +514,9 @@ $("#form_soap").on("click", "#simpan_soap", function(event){
     rtl : rtl,
     instruksi : instruksi,
     evaluasi : evaluasi,
-    spo2 : spo2
+    spo2 : spo2,
+    stts_daftar : stts_daftar,
+    kasus_poli : kasus_poli
     };
 
     var afterSave = function(data) {
@@ -599,6 +603,17 @@ $("#soap").on("click",".copy_soap", function(event){
   $('textarea[name=instruksi]').val(instruksi);
   $('textarea[name=evaluasi]').val(evaluasi);
   $('input:text[name=spo2]').val(spo2);
+  var stts_daftar = $(this).attr("data-stts_daftar") || '';
+  var kasus_poli = $(this).attr("data-kasus_poli") || $(this).attr("data-status_poli") || '';
+  $('input[name=stts_daftar]').prop('checked', false);
+  if (stts_daftar) {
+    $('input[name=stts_daftar][value="' + stts_daftar + '"]').prop('checked', true);
+  }
+  $('input[name=kasus_poli]').prop('checked', false);
+  if (kasus_poli) {
+    $('input[name=kasus_poli][value="' + kasus_poli + '"]').prop('checked', true);
+    $('input[name=status_poli][value="' + kasus_poli + '"]').prop('checked', true);
+  }
 
 });
 
@@ -645,6 +660,17 @@ $("#soap").on("click",".edit_soap", function(event){
   $('textarea[name=instruksi]').val(instruksi);
   $('textarea[name=evaluasi]').val(evaluasi);
   $('input:text[name=spo2]').val(spo2);
+  var stts_daftar = $(this).attr("data-stts_daftar") || '';
+  var kasus_poli = $(this).attr("data-kasus_poli") || $(this).attr("data-status_poli") || '';
+  $('input[name=stts_daftar]').prop('checked', false);
+  if (stts_daftar) {
+    $('input[name=stts_daftar][value="' + stts_daftar + '"]').prop('checked', true);
+  }
+  $('input[name=kasus_poli]').prop('checked', false);
+  if (kasus_poli) {
+    $('input[name=kasus_poli][value="' + kasus_poli + '"]').prop('checked', true);
+    $('input[name=status_poli][value="' + kasus_poli + '"]').prop('checked', true);
+  }
 
   // Tandai mode koreksi (kunci tanggal/jam & tampilkan alasan bila perlu).
   if (window.RmeSoapRevision) {

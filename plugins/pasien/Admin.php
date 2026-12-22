@@ -56,10 +56,20 @@ class Admin extends AdminModule
   {
     return [
       'Kelola' => 'manage',
+      'Data Pasien' => 'data',
     ];
   }
 
   public function getManage()
+  {
+    $sub_modules = [
+      ['name' => 'Data Pasien', 'url' => url([ADMIN, 'pasien', 'data']), 'icon' => 'users', 'desc' => 'Daftar dan pencarian data pasien'],
+      ['name' => 'Pengaturan', 'url' => url([ADMIN, 'pasien', 'settings']), 'icon' => 'cogs', 'desc' => 'Pengaturan nomor rekam medis'],
+    ];
+    return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+  }
+
+  public function getData()
   {
     $this->core->addJS(url(MODULES . '/dashboard/js/admin/webcam.js?v={$mlite.version}'));
     $this->_addHeaderFiles();
@@ -2232,9 +2242,9 @@ class Admin extends AdminModule
         $row['cekbynik'] = url([ADMIN, 'pasien', 'vclaim_bynik', $row['no_ktp'], date('Y-m-d')]);
         $row['pcare_bynokartu'] = url([ADMIN, 'pasien', 'pcare_bynokartu', $row['no_peserta']]);
         $row['pcare_bynik'] = url([ADMIN, 'pasien', 'pcare_bynik', $row['no_ktp']]);
-        $row['oral_diagnostic'] = url([ADMIN, 'oral_diagnostic', 'manage']) . '&no_rkm_medis=' . $row['no_rkm_medis'];
-        $row['igd'] = url([ADMIN, 'igd', 'manage']) . '&no_rkm_medis=' . $row['no_rkm_medis'];
-        $row['rawat_jalan'] = url([ADMIN, 'rawat_jalan', 'manage']) . '&no_rkm_medis=' . $row['no_rkm_medis'];
+        $row['oral_diagnostic'] = url([ADMIN, 'oral_diagnostic', 'data']) . '&no_rkm_medis=' . $row['no_rkm_medis'];
+        $row['igd'] = url([ADMIN, 'igd', 'data']) . '&no_rkm_medis=' . $row['no_rkm_medis'];
+        $row['rawat_jalan'] = url([ADMIN, 'rawat_jalan', 'data']) . '&no_rkm_medis=' . $row['no_rkm_medis'];
         $row['riwayatperawatan'] = url([ADMIN, 'pasien', 'riwayatperawatan', $row['no_rkm_medis']]);
         $row['folder'] = url([ADMIN, 'pasien', 'folder', $row['no_rkm_medis']]);
       }

@@ -36,11 +36,24 @@ class Admin extends AdminModule
     {
         return [
             'Kelola'   => 'manage',
+            'Kasir Rawat Jalan' => 'data',
             'Kasir'    => 'shift',
             'Laporan'  => 'report',
             'Penjualan Obat' => 'obatsales',
             'Rekap Shift' => 'shiftreport',
         ];
+    }
+
+    public function getManage()
+    {
+      $sub_modules = [
+        ['name' => 'Kasir Rawat Jalan', 'url' => url([ADMIN, 'kasir_rawat_jalan', 'data']), 'icon' => 'money', 'desc' => 'Daftar pasien dan pelayanan kasir rawat jalan'],
+        ['name' => 'Kasir', 'url' => url([ADMIN, 'kasir_rawat_jalan', 'shift']), 'icon' => 'money', 'desc' => 'Buka dan tutup kasir/shift'],
+        ['name' => 'Laporan', 'url' => url([ADMIN, 'kasir_rawat_jalan', 'report']), 'icon' => 'file-text', 'desc' => 'Laporan keuangan kasir rawat jalan'],
+        ['name' => 'Penjualan Obat', 'url' => url([ADMIN, 'kasir_rawat_jalan', 'obatsales']), 'icon' => 'medkit', 'desc' => 'Laporan penjualan obat'],
+        ['name' => 'Rekap Shift', 'url' => url([ADMIN, 'kasir_rawat_jalan', 'shiftreport']), 'icon' => 'calendar', 'desc' => 'Rekap laporan shift kasir'],
+      ];
+      return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
     }
 
     protected function getBillingClosingState($noRawat)
@@ -892,7 +905,7 @@ class Admin extends AdminModule
         exit;
     }
 
-    public function anyManage()
+    public function anyData()
     {
         $tgl_kunjungan = date('Y-m-d');
         $tgl_kunjungan_akhir = date('Y-m-d');
@@ -1053,7 +1066,7 @@ class Admin extends AdminModule
         $this->assign['q'] = $q;
         $this->assign['status_periksa'] = $status_periksa;
 
-        $pageBase = url([ADMIN, 'kasir_rawat_jalan', 'manage']);
+        $pageBase = url([ADMIN, 'kasir_rawat_jalan', 'data']);
         $pageQuery = [
           'tgl_awal' => $tgl_kunjungan,
           'tgl_akhir' => $tgl_kunjungan_akhir

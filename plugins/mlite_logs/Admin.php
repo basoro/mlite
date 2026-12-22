@@ -10,10 +10,19 @@ class Admin extends AdminModule
     {
         return [
             'Kelola' => 'manage',
+            'Daftar Log' => 'data',
         ];
     }
 
     public function getManage()
+    {
+        $sub_modules = [
+            ['name' => 'Daftar Log Query', 'url' => url([ADMIN, 'mlite_logs', 'data']), 'icon' => 'file-text', 'desc' => 'Riwayat query dan error database'],
+        ];
+        return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+    }
+
+    public function getData()
     {
         $this->_addHeaderFiles();
         return $this->draw('manage.html');

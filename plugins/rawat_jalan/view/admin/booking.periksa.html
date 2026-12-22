@@ -154,7 +154,7 @@ function KirimWA() {
             var nama = $(this).attr('data-nama');
             var no_telp = $(this).attr('data-no_telp');
             var alamat = $(this).attr('data-alamat');
-            var url = mlite.url + "/admin/pasien/manage?nama=" + encodeURIComponent(nama) + "&no_telp=" + encodeURIComponent(no_telp) + "&alamat=" + encodeURIComponent(alamat) +"&t=" + mlite.token;
+            var url = mlite.url + "/admin/pasien/data?nama=" + encodeURIComponent(nama) + "&no_telp=" + encodeURIComponent(no_telp) + "&alamat=" + encodeURIComponent(alamat) +"&t=" + mlite.token;
             //window.location.href = url;
             window.open(url);
         });

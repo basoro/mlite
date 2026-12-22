@@ -38,7 +38,7 @@ class Admin extends AdminModule
             ['name' => 'Surat Dalam Perawatan', 'url' => url([ADMIN, 'surat', 'perawatan']), 'icon' => 'bed', 'desc' => 'Kelola Surat Keterangan Dalam Perawatan'],
         ];
         
-        return $this->draw('manage.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+        return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
     }
 
     // SURAT RUJUKAN METHODS

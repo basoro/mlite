@@ -79,10 +79,19 @@ class Admin extends AdminModule
     {
         return [
             'Kelola'   => 'manage',
+            'Apotek Ranap' => 'data',
         ];
     }
 
-    public function anyManage()
+    public function getManage()
+    {
+      $sub_modules = [
+        ['name' => 'Apotek Ranap', 'url' => url([ADMIN, 'apotek_ranap', 'data']), 'icon' => 'shopping-cart', 'desc' => 'Daftar pasien dan pelayanan apotek rawat inap'],
+      ];
+      return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+    }
+
+    public function anyData()
     {
         $tgl_kunjungan = date('Y-m-d');
         $tgl_kunjungan_akhir = date('Y-m-d');
@@ -257,7 +266,7 @@ class Admin extends AdminModule
         $this->assign['q'] = $q;
         $this->assign['status_periksa'] = $status_pulang;
 
-        $pageBase = url([ADMIN, 'apotek_ranap', 'manage']);
+        $pageBase = url([ADMIN, 'apotek_ranap', 'data']);
         $pageQuery = [
           'tgl_awal' => $tgl_masuk,
           'tgl_akhir' => $tgl_masuk_akhir

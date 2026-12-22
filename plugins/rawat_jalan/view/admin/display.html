@@ -590,7 +590,7 @@
               // Kondisi redirect berdasarkan status_lanjut
               if (status_lanjut == 'Ranap') {
                 // redirect ke plugins/rawat_inap setelah menyimpan status lanjut
-                window.location.href = baseURL + '/rawat_inap/manage?t=' + mlite.token + '&no_rawat=' + no_rawat;
+                window.location.href = baseURL + '/rawat_inap/data?t=' + mlite.token + '&no_rawat=' + no_rawat;
               } else {
                 // reload display Rawat Jalan untuk status lainnya
                 $("#display").load(baseURL + '/rawat_jalan/display?t=' + mlite.token);

@@ -43,7 +43,7 @@ class Admin extends AdminModule
             ['name' => 'Penilaian Efektifitas ERM', 'url' => url([ADMIN, 'laporan', 'penilaianefektifitas']), 'icon' => 'fa fa-line-chart', 'desc' => 'Penilaian efektivitas elektronik rekam medis']
         ];
 
-        return $this->draw('manage.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+        return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
     }
 
     public function anyLaporanTb()

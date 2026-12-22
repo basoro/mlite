@@ -10,10 +10,19 @@ class Admin extends AdminModule
     {
         return [
             'Kelola'   => 'manage',
+            'Generator CRUD' => 'data',
         ];
     }
 
     public function getManage(){
+        $sub_modules = [
+            ['name' => 'Generator CRUD', 'url' => url([ADMIN, 'crud_generator', 'data']), 'icon' => 'magic', 'desc' => 'Buat modul CRUD dari tabel database'],
+            ['name' => 'Daftar Ikon', 'url' => url([ADMIN, 'crud_generator', 'icons']), 'icon' => 'font', 'desc' => 'Daftar ikon yang tersedia'],
+        ];
+        return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+    }
+
+    public function getData(){
         $this->_addHeaderFiles();
         return $this->draw('manage.html');
     }

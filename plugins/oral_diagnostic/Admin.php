@@ -18,10 +18,19 @@ class Admin extends AdminModule
     {
         return [
             'Kelola'   => 'manage',
+            'Oral Diagnostic' => 'data',
         ];
     }
 
-    public function anyManage()
+    public function getManage()
+    {
+      $sub_modules = [
+        ['name' => 'Oral Diagnostic', 'url' => url([ADMIN, 'oral_diagnostic', 'data']), 'icon' => 'ambulance', 'desc' => 'Daftar pasien dan pelayanan oral diagnostic'],
+      ];
+      return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+    }
+
+    public function anyData()
     {
         $tgl_kunjungan = date('Y-m-d');
         $tgl_kunjungan_akhir = date('Y-m-d');
@@ -176,7 +185,7 @@ class Admin extends AdminModule
         $this->assign['q'] = $q;
         $this->assign['status_periksa'] = $status_periksa;
 
-        $pageBase = url([ADMIN, 'oral_diagnostic', 'manage']);
+        $pageBase = url([ADMIN, 'oral_diagnostic', 'data']);
         $pageQuery = [
           'tgl_awal' => $tgl_kunjungan,
           'tgl_akhir' => $tgl_kunjungan_akhir

@@ -340,14 +340,14 @@
                 <li class="menu-icon"><a href="{?=url([ADMIN, 'igd', 'manage'])?}"{if: !$mlite.igd_access} class="btn disabled"{/if} style="border-radius: 5px !important;"><i class="fa fa-ambulance {if: $mlite.igd_access}text-danger{else}text-muted{/if}"></i> IGD</a></li>
                 {/if}
                 {if: $mlite.module_rawat_jalan}
-                <li class="menu-icon"><a href="{?=url([ADMIN, 'rawat_jalan', 'manage'])?}"{if: !$mlite.rawat_jalan_access} class="btn disabled"{/if} style="border-radius: 5px !important;"><i class="fa fa-wheelchair {if: $mlite.rawat_jalan_access}text-warning{else}text-muted{/if}"></i> Poliklinik</a></li>
+                <li class="menu-icon"><a href="{?=url([ADMIN, 'rawat_jalan', 'data'])?}"{if: !$mlite.rawat_jalan_access} class="btn disabled"{/if} style="border-radius: 5px !important;"><i class="fa fa-wheelchair {if: $mlite.rawat_jalan_access}text-warning{else}text-muted{/if}"></i> Poliklinik</a></li>
                 {/if}
                 {if: $mlite.module_rawat_inap}
-                <li class="menu-icon"><a href="{?=url([ADMIN, 'rawat_inap', 'manage'])?}"{if: !$mlite.rawat_inap_access} class="btn disabled"{/if} style="border-radius: 5px !important;"><i class="fa fa-hotel {if: $mlite.rawat_inap_access}text-info{else}text-muted{/if}"></i> Rawat Inap</a></li>
+                <li class="menu-icon"><a href="{?=url([ADMIN, 'rawat_inap', 'data'])?}"{if: !$mlite.rawat_inap_access} class="btn disabled"{/if} style="border-radius: 5px !important;"><i class="fa fa-hotel {if: $mlite.rawat_inap_access}text-info{else}text-muted{/if}"></i> Rawat Inap</a></li>
                 {/if}
               {/if}
               {if: $mlite.module_apotek_ralan}
-              <li class="menu-icon"><a href="{?=url([ADMIN, 'apotek_ralan', 'manage'])?}"{if: !$mlite.apotek_ralan_access} class="btn disabled"{/if} style="border-radius: 5px !important;"><i class="fa fa-medkit {if: $mlite.apotek_ralan_access}text-success{else}text-muted{/if}"></i> Apotek</a></li>
+              <li class="menu-icon"><a href="{?=url([ADMIN, 'apotek_ralan', 'data'])?}"{if: !$mlite.apotek_ralan_access} class="btn disabled"{/if} style="border-radius: 5px !important;"><i class="fa fa-medkit {if: $mlite.apotek_ralan_access}text-success{else}text-muted{/if}"></i> Apotek</a></li>
               {/if}
               {if: $mlite.module_laboratorium}
               <li class="menu-icon"><a href="{?=url([ADMIN, 'laboratorium', 'manage'])?}"{if: !$mlite.laboratorium_access} class="btn disabled"{/if} style="border-radius: 5px !important;"><i class="fa fa-flask {if: $mlite.laboratorium_access}text-warning{else}text-muted{/if}"></i> Laboratorium</a></li>
@@ -380,7 +380,7 @@
             <div class="container-fluid">
                 <div class="row">
                     <div class="col-lg-12" style="margin-bottom:0px !important;">
-                        <h3 class="content-title">{if: $module.name == 'Rawat Jalan' | $module.name == 'Pengguna'}<a href="{?=url([ADMIN,$module.dir,'index'])?}">{$module.name}</a>{else}<a href="{?=url([ADMIN,$module.dir,'manage'])?}">{$module.name}</a>{/if} <a href="{?=url([ADMIN,'dashboard','help',$module.dir])?}" data-toggle="modal" data-target="#moduleModal"><span class="pull-right"><small class="hidden-xs">Help</small> <i class="fa fa-question-circle-o" aria-hidden="true"></i></span></a></h3>
+                        <h3 class="content-title"><a href="{?=url([ADMIN,$module.dir,'manage'])?}">{$module.name}</a> <a href="{?=url([ADMIN,'dashboard','help',$module.dir])?}" data-toggle="modal" data-target="#moduleModal"><span class="pull-right"><small class="hidden-xs">Help</small> <i class="fa fa-question-circle-o" aria-hidden="true"></i></span></a></h3>
                         {$module.content}
                     </div>
                 </div>

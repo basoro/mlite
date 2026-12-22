@@ -58,7 +58,7 @@ class Admin extends AdminModule
                 ['name' => 'Jadwal Tambahan', 'url' => url([ADMIN, 'presensi', 'jadwal_tambahan']), 'icon' => 'cubes', 'desc' => 'Jadwal Tambahan Pegawai']
             ];
         }
-        return $this->draw('manage.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+        return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
     }
 
     public function getJamJaga($page = 1)

@@ -395,7 +395,8 @@ class Admin extends AdminModule
     {
         $this->_ensureSqliteCompatibility();
         return [
-            'Dashboard' => 'manage',
+            'Kelola' => 'manage',
+            'Dashboard' => 'dashboard',
             'Master CP' => 'master',
             'Template Harian' => 'template',
             'Template CPPT' => 'cppttemplate',
@@ -408,6 +409,22 @@ class Admin extends AdminModule
     }
 
     public function getManage()
+    {
+        $sub_modules = [
+            ['name' => 'Dashboard', 'url' => url([ADMIN, 'clinical_pathway', 'dashboard']), 'icon' => 'dashboard', 'desc' => 'Ringkasan Clinical Pathway'],
+            ['name' => 'Master CP', 'url' => url([ADMIN, 'clinical_pathway', 'master']), 'icon' => 'list', 'desc' => 'Master Clinical Pathway'],
+            ['name' => 'Template Harian', 'url' => url([ADMIN, 'clinical_pathway', 'template']), 'icon' => 'calendar', 'desc' => 'Template aktivitas harian'],
+            ['name' => 'Template CPPT', 'url' => url([ADMIN, 'clinical_pathway', 'cppttemplate']), 'icon' => 'file-text', 'desc' => 'Template CPPT berbasis ICD'],
+            ['name' => 'Mapping ICD', 'url' => url([ADMIN, 'clinical_pathway', 'mapping']), 'icon' => 'exchange', 'desc' => 'Mapping ICD-10 Clinical Pathway'],
+            ['name' => 'Evidence Engine', 'url' => url([ADMIN, 'clinical_pathway', 'evidence']), 'icon' => 'search', 'desc' => 'Evidence engine historis'],
+            ['name' => 'Generator CP', 'url' => url([ADMIN, 'clinical_pathway', 'generator']), 'icon' => 'magic', 'desc' => 'Generator CP otomatis'],
+            ['name' => 'Monitoring', 'url' => url([ADMIN, 'clinical_pathway', 'monitoring']), 'icon' => 'heartbeat', 'desc' => 'Monitoring pasien Clinical Pathway'],
+            ['name' => 'Variance', 'url' => url([ADMIN, 'clinical_pathway', 'variance']), 'icon' => 'warning', 'desc' => 'Variance Clinical Pathway'],
+        ];
+        return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+    }
+
+    public function getDashboard()
     {
         $this->_ensureSqliteCompatibility();
         $this->_addHeaderFiles();

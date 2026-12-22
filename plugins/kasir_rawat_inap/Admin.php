@@ -36,9 +36,20 @@ class Admin extends AdminModule
     {
         return [
             'Kelola'   => 'manage',
+            'Kasir Rawat Inap' => 'data',
             'Kasir'    => 'shift',
             'Laporan'  => 'report',
         ];
+    }
+
+    public function getManage()
+    {
+      $sub_modules = [
+        ['name' => 'Kasir Rawat Inap', 'url' => url([ADMIN, 'kasir_rawat_inap', 'data']), 'icon' => 'money', 'desc' => 'Daftar pasien dan pelayanan kasir rawat inap'],
+        ['name' => 'Kasir', 'url' => url([ADMIN, 'kasir_rawat_inap', 'shift']), 'icon' => 'money', 'desc' => 'Buka dan tutup kasir/shift'],
+        ['name' => 'Laporan', 'url' => url([ADMIN, 'kasir_rawat_inap', 'report']), 'icon' => 'file-text', 'desc' => 'Laporan keuangan kasir rawat inap'],
+      ];
+      return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
     }
 
     protected function getBillingClosingState($noRawat)
@@ -793,7 +804,7 @@ class Admin extends AdminModule
         exit;
     }
 
-    public function anyManage()
+    public function anyData()
     {
         $tgl_masuk = '';
         $tgl_masuk_akhir = '';
@@ -985,7 +996,7 @@ class Admin extends AdminModule
         $this->assign['status_pulang'] = $status_pulang;
         $this->assign['status_periksa'] = $status_periksa;
 
-        $pageBase = url([ADMIN, 'kasir_rawat_inap', 'manage']);
+        $pageBase = url([ADMIN, 'kasir_rawat_inap', 'data']);
         $pageQuery = [
           'tgl_awal' => $tgl_masuk,
           'tgl_akhir' => $tgl_masuk_akhir
