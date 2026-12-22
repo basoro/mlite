@@ -26,7 +26,7 @@ class Admin extends AdminModule
     {
         return [
             'Kelola'              => 'manage',
-            'Rawat Jalan'         => 'index',
+            'Rawat Jalan'         => 'data',
             'Booking Registrasi'  => 'booking',
             'Booking Periksa'     => 'bookingperiksa',
             'Jadwal Dokter'       => 'jadwal'
@@ -956,6 +956,11 @@ class Admin extends AdminModule
         ['name' => 'Jadwal Dokter', 'url' => url([ADMIN, 'rawat_jalan', 'jadwal']), 'icon' => 'user-md', 'desc' => 'Jadwal dokter rawat jalan'],
       ];
       return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+    }
+
+    public function anyIndex()
+    {
+        redirect(url([ADMIN, 'rawat_jalan', 'data']));
     }
 
     public function anyData()

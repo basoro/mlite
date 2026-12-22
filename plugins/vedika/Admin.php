@@ -28,7 +28,7 @@ class Admin extends AdminModule
   {
     return [
       'Manage' => 'manage',
-      'Index' => 'index',
+      'Index' => 'data',
       'Lengkap' => 'lengkap',
       'Pengajuan' => 'pengajuan',
       'Perbaikan' => 'perbaikan',
@@ -989,7 +989,7 @@ class Admin extends AdminModule
     }
 
     $sub_modules = [
-      ['name' => 'Index', 'url' => url([ADMIN, 'vedika', 'index']), 'icon' => 'code', 'desc' => 'Index Vedika'],
+      ['name' => 'Index', 'url' => url([ADMIN, 'vedika', 'data']), 'icon' => 'code', 'desc' => 'Index Vedika'],
       ['name' => 'Lengkap', 'url' => url([ADMIN, 'vedika', 'lengkap']), 'icon' => 'code', 'desc' => 'Index Lengkap Vedika'],
       ['name' => 'Pengajuan', 'url' => url([ADMIN, 'vedika', 'pengajuan']), 'icon' => 'code', 'desc' => 'Index Pengajuan Vedika'],
       ['name' => 'Perbaikan', 'url' => url([ADMIN, 'vedika', 'perbaikan']), 'icon' => 'code', 'desc' => 'Index Perbaikan Vedika'],
@@ -1033,6 +1033,11 @@ class Admin extends AdminModule
   }
 
   public function anyIndex($type = 'ralan', $page = 1)
+  {
+    redirect(url([ADMIN, 'vedika', 'data']));
+  }
+
+  public function anyData($type = 'ralan', $page = 1)
   {
     if (isset($_POST['submit'])) {
       if (!$this->db('mlite_vedika')->where('nosep', $_POST['nosep'])->oneArray()) {
@@ -1194,7 +1199,7 @@ class Admin extends AdminModule
     $totalRecords->execute($params);
     $totalRecords = $totalRecords->fetchAll();
 
-    $pagination = new \Systems\Lib\Pagination($page, count($totalRecords), $perpage, url([ADMIN, 'vedika', 'index', $type, '%d?s=' . $phrase . '&start_date=' . $start_date . '&end_date=' . $end_date]));
+    $pagination = new \Systems\Lib\Pagination($page, count($totalRecords), $perpage, url([ADMIN, 'vedika', 'data', $type, '%d?s=' . $phrase . '&start_date=' . $start_date . '&end_date=' . $end_date]));
     $this->assign['pagination'] = $pagination->nav('pagination', '5');
     $this->assign['totalRecords'] = $totalRecords;
 
@@ -1208,7 +1213,7 @@ class Admin extends AdminModule
       $totalRecords->execute($params);
       $totalRecords = $totalRecords->fetchAll();
 
-      $pagination = new \Systems\Lib\Pagination($page, count($totalRecords), $perpage, url([ADMIN, 'vedika', 'index', $type, '%d?s=' . $phrase . '&start_date=' . $start_date . '&end_date=' . $end_date]));
+      $pagination = new \Systems\Lib\Pagination($page, count($totalRecords), $perpage, url([ADMIN, 'vedika', 'data', $type, '%d?s=' . $phrase . '&start_date=' . $start_date . '&end_date=' . $end_date]));
       $this->assign['pagination'] = $pagination->nav('pagination', '5');
       $this->assign['totalRecords'] = $totalRecords;
 
@@ -1224,7 +1229,7 @@ class Admin extends AdminModule
       $totalRecords->execute($params);
       $totalRecords = $totalRecords->fetchAll();
 
-      $pagination = new \Systems\Lib\Pagination($page, count($totalRecords), $perpage, url([ADMIN, 'vedika', 'index', $type, '%d?s=' . $phrase . '&start_date=' . $start_date . '&end_date=' . $end_date]));
+      $pagination = new \Systems\Lib\Pagination($page, count($totalRecords), $perpage, url([ADMIN, 'vedika', 'data', $type, '%d?s=' . $phrase . '&start_date=' . $start_date . '&end_date=' . $end_date]));
       $this->assign['pagination'] = $pagination->nav('pagination', '5');
       $this->assign['totalRecords'] = $totalRecords;
 
@@ -1276,9 +1281,9 @@ class Admin extends AdminModule
     $this->core->addCSS(url('assets/jscripts/lightbox/lightbox.min.css'));
     $this->core->addJS(url('assets/jscripts/lightbox/lightbox.min.js'));
 
-    $this->assign['searchUrl'] =  url([ADMIN, 'vedika', 'index', $type, $page . '?s=' . $phrase . '&start_date=' . $start_date . '&end_date=' . $end_date]);
-    $this->assign['ralanUrl'] =  url([ADMIN, 'vedika', 'index', 'ralan', $page . '?s=' . $phrase . '&start_date=' . $start_date . '&end_date=' . $end_date]);
-    $this->assign['ranapUrl'] =  url([ADMIN, 'vedika', 'index', 'ranap', $page . '?s=' . $phrase . '&start_date=' . $start_date . '&end_date=' . $end_date]);
+    $this->assign['searchUrl'] =  url([ADMIN, 'vedika', 'data', $type, $page . '?s=' . $phrase . '&start_date=' . $start_date . '&end_date=' . $end_date]);
+    $this->assign['ralanUrl'] =  url([ADMIN, 'vedika', 'data', 'ralan', $page . '?s=' . $phrase . '&start_date=' . $start_date . '&end_date=' . $end_date]);
+    $this->assign['ranapUrl'] =  url([ADMIN, 'vedika', 'data', 'ranap', $page . '?s=' . $phrase . '&start_date=' . $start_date . '&end_date=' . $end_date]);
     return $this->draw('index.html', ['tab' => $type, 'vedika' => $this->assign]);
   }
 
@@ -2075,7 +2080,7 @@ class Admin extends AdminModule
       $totalRecords->execute($params);
       $totalRecords = $totalRecords->fetchAll();
 
-      $pagination = new \Systems\Lib\Pagination($page, count($totalRecords), $perpage, url([ADMIN, 'vedika', 'index', $type, '%d?s=' . $phrase . '&start_date=' . $start_date . '&end_date=' . $end_date]));
+      $pagination = new \Systems\Lib\Pagination($page, count($totalRecords), $perpage, url([ADMIN, 'vedika', 'data', $type, '%d?s=' . $phrase . '&start_date=' . $start_date . '&end_date=' . $end_date]));
       $this->assign['pagination'] = $pagination->nav('pagination', '5');
       $this->assign['totalRecords'] = $totalRecords;
 
@@ -2361,7 +2366,7 @@ class Admin extends AdminModule
       $this->notify('success', 'Simpan sukes');
     } else {
       $this->notify('failure', 'Simpan gagal');
-      // redirect(url([ADMIN, 'vedika', 'index']));
+      // redirect(url([ADMIN, 'vedika', 'data']));
     }
   }
 
@@ -2941,7 +2946,7 @@ class Admin extends AdminModule
 
   public function postSaveStatus()
   {
-    redirect(url([ADMIN, 'vedika', 'index']));
+    redirect(url([ADMIN, 'vedika', 'data']));
     //redirect(parseURL());
   }
 

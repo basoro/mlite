@@ -290,7 +290,7 @@
       </div>
       <div class="modal-body">
         <div class="alert alert-danger" style="margin-bottom:10px;">
-          <b>Perhatian:</b> Seluruh riwayat pasien dari <b>No. RM Sumber</b> akan dipindahkan ke <b>No. RM Tujuan</b>, lalu data pasien sumber akan dihapus. Tindakan ini tidak dapat dibatalkan.
+          <b>Perhatian:</b> Seluruh riwayat pasien dari <b>No. RM Sumber</b> akan dipindahkan ke <b>No. RM Tujuan</b>. Data pasien sumber diarsipkan (tidak dihapus) dan tercatat di log penggabungan. Tindakan ini tidak dapat dibatalkan dari layar ini.
         </div>
         <div class="form-group">
           <label>No. RM Sumber</label>
@@ -299,6 +299,10 @@
         <div class="form-group">
           <label>No. RM Tujuan</label>
           <input type="text" id="gabung_nrm_tujuan" class="form-control" placeholder="No. RM tujuan (pemilik hasil gabungan)">
+        </div>
+        <div class="form-group">
+          <label>Alasan Penggabungan <span class="text-danger">*</span></label>
+          <textarea id="gabung_nrm_alasan" class="form-control" rows="2" placeholder="Contoh: Pasien terdaftar ganda saat pendaftaran ulang."></textarea>
         </div>
         <div id="gabung_nrm_info"></div>
       </div>
@@ -363,6 +367,7 @@
     e.preventDefault();
     $('#gabung_nrm_sumber').val($(this).data('no_rkm_medis') || '');
     $('#gabung_nrm_tujuan').val('');
+    $('#gabung_nrm_alasan').val('');
     $('#gabung_nrm_info').empty();
     $('#btn_gabung_nrm_proses').prop('disabled', true);
     $('#gabungNrmModal').modal('show');
@@ -383,11 +388,17 @@
       alert('No. RM sumber dan No. RM tujuan tidak boleh sama.');
       return;
     }
-    if (!confirm('Yakin menggabungkan seluruh riwayat No. RM ' + sumber + ' ke No. RM ' + tujuan + '?\nData pasien No. RM ' + sumber + ' akan dihapus dan tindakan ini tidak dapat dibatalkan.')) {
+    var alasan = $.trim($('#gabung_nrm_alasan').val());
+    if (alasan.length < 5) {
+      alert('Alasan penggabungan wajib diisi minimal 5 karakter.');
+      $('#gabung_nrm_alasan').focus();
+      return;
+    }
+    if (!confirm('Yakin menggabungkan seluruh riwayat No. RM ' + sumber + ' ke No. RM ' + tujuan + '?\nData pasien No. RM ' + sumber + ' akan diarsipkan (tidak dihapus) dan tindakan ini tidak dapat dibatalkan dari layar ini.')) {
       return;
     }
     var $btn = $(this).prop('disabled', true).text('Memproses...');
-    $.post(gabungNrmBaseURL + '/pasien/gabungnrm?t=' + mlite.token, {no_rkm_medis: sumber, no_rkm_medis_tujuan: tujuan}, function(res) {
+    $.post(gabungNrmBaseURL + '/pasien/gabungnrm?t=' + mlite.token, {no_rkm_medis: sumber, no_rkm_medis_tujuan: tujuan, alasan: alasan}, function(res) {
       $btn.prop('disabled', false).text('Gabung');
       if (typeof res === 'string') res = JSON.parse(res);
       if (res.status === 'success') {

@@ -662,6 +662,38 @@ class Admin extends AdminModule
     $sumber = trim((string) ($_GET['no_rkm_medis'] ?? ''));
     $tujuan = trim((string) ($_GET['no_rkm_medis_tujuan'] ?? ''));
 
+    // Pakai layanan gabung RM terpusat (soft archive, semua tabel berkolom no_rkm_medis).
+    $pdoMerge = $this->db()->pdo();
+    $cmp = \Systems\Lib\PasienMergeService::compareTwo($pdoMerge, $sumber, $tujuan);
+    if (($cmp['status'] ?? '') !== 'success') {
+      echo json_encode(['status' => 'error', 'message' => (string) ($cmp['message'] ?? 'Gagal memeriksa data.')]);
+      exit();
+    }
+    $riwayat = [];
+    $tables = array_merge(self::GABUNG_NRM_TABLES, ['mlite_rme_submission', 'mlite_rme_form_revision', 'mlite_rme_form_audit']);
+    foreach ($tables as $table) {
+      if (!$this->gabungNrmTableExists($table)) {
+        continue;
+      }
+      $count = $this->gabungNrmCount($table, $sumber);
+      if ($count > 0) {
+        $riwayat[$table] = $count;
+      }
+    }
+    echo json_encode([
+      'status' => 'success',
+      'sumber' => [
+        'no_rkm_medis' => $cmp['source']['pasien']['no_rkm_medis'],
+        'nm_pasien' => (string) $cmp['source']['pasien']['nm_pasien'],
+      ],
+      'tujuan' => [
+        'no_rkm_medis' => $cmp['target']['pasien']['no_rkm_medis'],
+        'nm_pasien' => (string) $cmp['target']['pasien']['nm_pasien'],
+      ],
+      'riwayat' => $riwayat,
+    ]);
+    exit();
+
     if ($sumber === '' || $tujuan === '') {
       echo json_encode(['status' => 'error', 'message' => 'No. RM sumber dan No. RM tujuan wajib diisi.']);
       exit();
@@ -724,6 +756,35 @@ class Admin extends AdminModule
     header('Content-Type: application/json');
     $sumber = trim((string) ($_POST['no_rkm_medis'] ?? ''));
     $tujuan = trim((string) ($_POST['no_rkm_medis_tujuan'] ?? ''));
+    $alasan = trim((string) ($_POST['alasan'] ?? ''));
+    if ($alasan === '') {
+      $alasan = 'Penggabungan melalui menu Data Pasien';
+    }
+
+    // Pindah lewat layanan terpusat: soft archive + log + semua tabel berkolom no_rkm_medis.
+    $mergeRes = \Systems\Lib\PasienMergeService::executeMerge($this->core, $sumber, $tujuan, $alasan, true);
+    if (($mergeRes['status'] ?? '') === 'success') {
+      $pindah = [];
+      foreach (($mergeRes['affected_tables'] ?? []) as $at) {
+        if (!empty($at['moved'])) {
+          $pindah[(string) $at['table']] = (int) $at['moved'];
+        }
+      }
+      echo json_encode([
+        'status' => 'success',
+        'message' => (string) $mergeRes['message'],
+        'detail' => [
+          'pindah' => $pindah,
+          'konflik_dihapus' => [],
+          'field_diisi' => array_keys($mergeRes['biodata_updated'] ?? []),
+          'pasien_sumber_dihapus' => false,
+          'diarsipkan' => true,
+        ],
+      ]);
+    } else {
+      echo json_encode(['status' => 'error', 'message' => (string) ($mergeRes['message'] ?? 'Gagal menggabungkan data.')]);
+    }
+    exit();
 
     if ($sumber === '' || $tujuan === '') {
       echo json_encode(['status' => 'error', 'message' => 'No. RM sumber dan No. RM tujuan wajib diisi.']);

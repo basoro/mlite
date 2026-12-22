@@ -12,7 +12,7 @@ class Admin extends AdminModule
     {
         return [
             'Kelola'    => 'manage',
-            'Data Pengguna' => 'index',
+            'Data Pengguna' => 'data',
             'Tambah Baru'                => 'add'
         ];
     }
@@ -141,6 +141,11 @@ class Admin extends AdminModule
     /**
     * users list
     */
+    public function getIndex()
+    {
+        redirect(url([ADMIN, 'users', 'data']));
+    }
+
     public function getData()
     {
         $rows = $this->db('mlite_users')->toArray();

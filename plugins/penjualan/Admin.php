@@ -20,7 +20,7 @@ class Admin extends AdminModule
     {
         return [
             'Kelola'   => 'manage',
-            'Penjualan' => 'index',
+            'Penjualan' => 'data',
             'Order Baru' => 'order',
             'Barang Jualan' => 'barang',
             // 'Laporan' => 'laporan',
@@ -31,7 +31,7 @@ class Admin extends AdminModule
     public function getManage()
     {
       $sub_modules = [
-        ['name' => 'Penjualan', 'url' => url([ADMIN, 'penjualan', 'index']), 'icon' => 'money', 'desc' => 'Data Penjualan'],
+        ['name' => 'Penjualan', 'url' => url([ADMIN, 'penjualan', 'data']), 'icon' => 'money', 'desc' => 'Data Penjualan'],
         ['name' => 'Order Baru', 'url' => url([ADMIN, 'penjualan', 'order']), 'icon' => 'cart-plus', 'desc' => 'Data Penjualan'],
         ['name' => 'Barang Jualan', 'url' => url([ADMIN, 'penjualan', 'barang']), 'icon' => 'money', 'desc' => 'Data Barang Jualan'],
         // ['name' => 'Laporan', 'url' => url([ADMIN, 'penjualan', 'laporan']), 'icon' => 'money', 'desc' => 'Laporan Penjualan'],
@@ -41,6 +41,11 @@ class Admin extends AdminModule
     }
 
     public function getIndex()
+    {
+        redirect(url([ADMIN, 'penjualan', 'data']));
+    }
+
+    public function getData()
     {
         $this->_addHeaderFiles();
         $rows = $this->db('mlite_penjualan')->toArray();
@@ -158,7 +163,7 @@ class Admin extends AdminModule
     {
         if ($this->core->getUserInfo('role') != 'admin') {
             $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
-            redirect(url([ADMIN, 'penjualan', 'index']));
+            redirect(url([ADMIN, 'penjualan', 'data']));
         }
 
     }
@@ -401,13 +406,13 @@ class Admin extends AdminModule
     public function postDelete($id = '')
     {
       if ($id === '') {
-        redirect(url([ADMIN, 'penjualan', 'index']));
+        redirect(url([ADMIN, 'penjualan', 'data']));
       }
       $this->db('mlite_penjualan_detail')->where('id_penjualan', $id)->delete();
       $this->db('mlite_penjualan_billing')->where('id_penjualan', $id)->delete();
       $ok = $this->db('mlite_penjualan')->where('id', $id)->delete();
       $this->notify($ok ? 'success' : 'failure', $ok ? 'Data penjualan telah dihapus' : 'Data penjualan gagal dihapus');
-      redirect(url([ADMIN, 'penjualan', 'index']));
+      redirect(url([ADMIN, 'penjualan', 'data']));
     }
 
     public function anyFaktur()

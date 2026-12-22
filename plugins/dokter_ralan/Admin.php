@@ -20,7 +20,7 @@ class Admin extends AdminModule
     {
         return [
             'Kelola'   => 'manage',
-            'Dokter Ralan'   => 'index',
+            'Dokter Ralan'   => 'data',
             'Pengaturan' => 'settings'
         ];
     }
@@ -32,6 +32,11 @@ class Admin extends AdminModule
         ['name' => 'Pengaturan', 'url' => url([ADMIN, 'dokter_ralan', 'settings']), 'icon' => 'wrench', 'desc' => 'Pengaturan dokter rawat jalan'],
       ];
       return $this->draw('index.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
+    }
+
+    public function anyIndex()
+    {
+        redirect(url([ADMIN, 'dokter_ralan', 'data']));
     }
 
     public function anyData()

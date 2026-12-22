@@ -30,6 +30,8 @@ plugins/apam
 plugins/utd/www
 plugins/lisensi
 plugins/rme_pro
+plugins/rme_gigi
+plugins/rme_bedah
 plugins/vedika_pro
 plugins/licenserver
 plugins/foo

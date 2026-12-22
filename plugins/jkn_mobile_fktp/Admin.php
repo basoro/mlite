@@ -41,7 +41,7 @@ class Admin extends AdminModule
     {
         return [
             'Kelola' => 'manage',
-            'Katalog' => 'index',
+            'Katalog' => 'data',
             'Mapping Poli' => 'mappingpoli',
             'Mapping Dokter' => 'mappingdokter',
             'Pengaturan' => 'settings',
@@ -51,7 +51,7 @@ class Admin extends AdminModule
     public function getManage()
     {
       $sub_modules = [
-        ['name' => 'Katalog', 'url' => url([ADMIN, 'jkn_mobile_fktp', 'index']), 'icon' => 'cube', 'desc' => 'Katalog antrian pcare'],
+        ['name' => 'Katalog', 'url' => url([ADMIN, 'jkn_mobile_fktp', 'data']), 'icon' => 'cube', 'desc' => 'Katalog antrian pcare'],
         ['name' => 'Mapping Poli', 'url' => url([ADMIN, 'jkn_mobile_fktp', 'mappingpoli']), 'icon' => 'cube', 'desc' => 'Mapping poli pcare'],
         ['name' => 'Mapping Dokter', 'url' => url([ADMIN, 'jkn_mobile_fktp', 'mappingdokter']), 'icon' => 'cube', 'desc' => 'Mapping dokter pcare'],
         ['name' => 'Pengaturan', 'url' => url([ADMIN, 'jkn_mobile_fktp', 'settings']), 'icon' => 'cube', 'desc' => 'Pengaturan antrian pcare'],
@@ -61,6 +61,11 @@ class Admin extends AdminModule
 
     public function getIndex()
     {
+        redirect(url([ADMIN, 'jkn_mobile_fktp', 'data']));
+    }
+
+    public function getData()
+    {
         return $this->draw('index.html');
     }
 
@@ -68,7 +73,7 @@ class Admin extends AdminModule
     {
         if ($this->core->getUserInfo('role') != 'admin') {
             $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
-            redirect(url([ADMIN, 'jkn_mobile_fktp', 'index']));
+            redirect(url([ADMIN, 'jkn_mobile_fktp', 'data']));
         }
         $this->_addHeaderFiles();
         $this->assign['title'] = 'Pengaturan Modul JKN Mobile FKTP';
@@ -146,7 +151,7 @@ class Admin extends AdminModule
     {
         if ($this->core->getUserInfo('role') != 'admin') {
             $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
-            redirect(url([ADMIN, 'jkn_mobile_fktp', 'index']));
+            redirect(url([ADMIN, 'jkn_mobile_fktp', 'data']));
         }
         if (isset($_POST['jkn_mobile_fktp']['display'])) {
             $_POST['jkn_mobile_fktp']['display'] = implode(',', $_POST['jkn_mobile_fktp']['display']);

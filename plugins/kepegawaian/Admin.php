@@ -11,7 +11,7 @@ class Admin extends AdminModule
     {
         return [
             'Kelola' => 'manage',
-            'Data Pegawai' => 'index',
+            'Data Pegawai' => 'data',
             'Tambah Baru' => 'add',
         ];
     }
@@ -19,13 +19,18 @@ class Admin extends AdminModule
     public function getManage()
     {
       $sub_modules = [
-        ['name' => 'Data Pegawai', 'url' => url([ADMIN, 'kepegawaian', 'index']), 'icon' => 'group', 'desc' => 'Data Pegawai'],
+        ['name' => 'Data Pegawai', 'url' => url([ADMIN, 'kepegawaian', 'data']), 'icon' => 'group', 'desc' => 'Data Pegawai'],
         ['name' => 'Add Pegawai', 'url' => url([ADMIN, 'kepegawaian', 'add']), 'icon' => 'group', 'desc' => 'Tambah Data Pegawai'],
       ];
       return $this->draw('manage.html', ['sub_modules' => htmlspecialchars_array($sub_modules)]);
     }
 
     public function getIndex($page = 1)
+    {
+        redirect(url([ADMIN, 'kepegawaian', 'data']));
+    }
+
+    public function getData($page = 1)
     {
 
         $this->_addHeaderFiles();
@@ -139,7 +144,7 @@ class Admin extends AdminModule
 
             return $this->draw('form.html', ['pegawai' => htmlspecialchars_array($this->assign)]);
         } else {
-            redirect(url([ADMIN, 'kepegawaian', 'index']));
+            redirect(url([ADMIN, 'kepegawaian', 'data']));
         }
     }
 
@@ -152,7 +157,7 @@ class Admin extends AdminModule
             $this->assign['pegawai'] = $row;
             $this->assign['petugas'] = $this->db('petugas')->where('nip',$row['nik'])->oneArray();
             $this->assign['stts_wp'] = $this->db('stts_wp')->where('stts',$row['stts_wp'])->oneArray();
-            $this->assign['manageURL'] = url([ADMIN, 'kepegawaian', 'index']);
+            $this->assign['manageURL'] = url([ADMIN, 'kepegawaian', 'data']);
 
             $this->assign['fotoURL'] = url(MODULES.'/kepegawaian/img/default.png');
             if(!empty($row['photo'])) {
@@ -161,7 +166,7 @@ class Admin extends AdminModule
 
             return $this->draw('view.html', ['kepegawaian' => htmlspecialchars_array($this->assign)]);
         } else {
-            redirect(url([ADMIN, 'kepegawaian', 'index']));
+            redirect(url([ADMIN, 'kepegawaian', 'data']));
         }
     }
 

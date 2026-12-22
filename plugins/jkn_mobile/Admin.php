@@ -29,7 +29,7 @@ class Admin extends AdminModule
             'Kelola' => 'manage',
             'WS BPJS' => 'wsbpjs',
             'WS RS' => 'wsrs',
-            'Katalog' => 'index',
+            'Katalog' => 'data',
             'Mapping Poliklinik' => 'mappingpoli',
             'Add Mapping Poliklinik' => 'addmappingpoli',
             'Mapping Dokter' => 'mappingdokter',
@@ -46,7 +46,7 @@ class Admin extends AdminModule
     public function getManage()
     {
       $sub_modules = [
-        ['name' => 'Katalog', 'url' => url([ADMIN, 'jkn_mobile', 'index']), 'icon' => 'tasks', 'desc' => 'Index JKN Mobile'],
+        ['name' => 'Katalog', 'url' => url([ADMIN, 'jkn_mobile', 'data']), 'icon' => 'tasks', 'desc' => 'Index JKN Mobile'],
         ['name' => 'WS BPJS', 'url' => url([ADMIN, 'jkn_mobile', 'wsbpjs']), 'icon' => 'tasks', 'desc' => 'WS BPJS JKN Mobile'],
         ['name' => 'WS RS', 'url' => url([ADMIN, 'jkn_mobile', 'wsrs']), 'icon' => 'tasks', 'desc' => 'WS RS JKN Mobile'],
         ['name' => 'Mapping Poliklinik', 'url' => url([ADMIN, 'jkn_mobile', 'mappingpoli']), 'icon' => 'tasks', 'desc' => 'Mapping Poliklinik JKN Mobile'],
@@ -66,6 +66,11 @@ class Admin extends AdminModule
     }
 
     public function getIndex()
+    {
+        redirect(url([ADMIN, 'jkn_mobile', 'data']));
+    }
+
+    public function getData()
     {
         return $this->draw('index.html');
     }
@@ -1260,7 +1265,7 @@ class Admin extends AdminModule
     {
         if ($this->core->getUserInfo('role') != 'admin') {
             $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
-            redirect(url([ADMIN, 'jkn_mobile', 'index']));
+            redirect(url([ADMIN, 'jkn_mobile', 'data']));
         }
         $this->_addHeaderFiles();
         $this->assign['title'] = 'Pengaturan Modul JKN Mobile';
@@ -1284,7 +1289,7 @@ class Admin extends AdminModule
     {
         if ($this->core->getUserInfo('role') != 'admin') {
             $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
-            redirect(url([ADMIN, 'jkn_mobile', 'index']));
+            redirect(url([ADMIN, 'jkn_mobile', 'data']));
         }
         if (isset($_POST['jkn_mobile']['display']) && is_array($_POST['jkn_mobile']['display'])) {
             $_POST['jkn_mobile']['display'] = implode(',', $_POST['jkn_mobile']['display']);

@@ -11,7 +11,7 @@ class Admin extends AdminModule
     {
         return [
             'Kelola' => 'manage',
-            'Display' => 'index',
+            'Display' => 'data',
             'Pemanggil' => 'pemanggil',
             'Pengaturan' => 'settings',
         ];
@@ -20,7 +20,7 @@ class Admin extends AdminModule
     public function getManage()
     {
       $sub_modules = [
-        ['name' => 'Display', 'url' => url([ADMIN, 'anjungan', 'index']), 'icon' => 'desktop', 'desc' => 'Display-Display Informasi Anjungan'],
+        ['name' => 'Display', 'url' => url([ADMIN, 'anjungan', 'data']), 'icon' => 'desktop', 'desc' => 'Display-Display Informasi Anjungan'],
         ['name' => 'Pemanggil', 'url' => url([ADMIN, 'anjungan', 'pemanggil']), 'icon' => 'bullhorn', 'desc' => 'Pemanggil Antrian'],
         ['name' => 'Pengaturan', 'url' => url([ADMIN, 'anjungan', 'settings']), 'icon' => 'gear', 'desc' => 'Pengaturan Anjungan'],
       ];
@@ -28,6 +28,11 @@ class Admin extends AdminModule
     }
 
     public function getIndex()
+    {
+        redirect(url([ADMIN, 'anjungan', 'data']));
+    }
+
+    public function getData()
     {
         $polis = $this->db('poliklinik')->where('status', '1')->asc('nm_poli')->toArray();
         return $this->draw('index.html', [
@@ -1161,7 +1166,7 @@ class Admin extends AdminModule
     {
         if ($this->core->getUserInfo('role') != 'admin') {
             $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
-            redirect(url([ADMIN, 'anjungan', 'index']));
+            redirect(url([ADMIN, 'anjungan', 'data']));
         }
         $this->assign['title'] = 'Pengaturan Modul Anjungan';
         $this->assign['poliklinik'] = $this->_getPoliklinik($this->settings->get('anjungan.display_poli'));
@@ -1175,7 +1180,7 @@ class Admin extends AdminModule
     {
         if ($this->core->getUserInfo('role') != 'admin') {
             $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
-            redirect(url([ADMIN, 'anjungan', 'index']));
+            redirect(url([ADMIN, 'anjungan', 'data']));
             exit;
         }
 

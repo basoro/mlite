@@ -29,7 +29,7 @@ class Admin extends AdminModule
   {
     return [
       'Manage' => 'manage',
-      'Index' => 'index',
+      'Index' => 'data',
       'Apotek Online' => 'apotekonline',
       'Log Apotek Online' => 'logapotikonline',
       'Mapping Obat' => 'mappingobat',
@@ -41,7 +41,7 @@ class Admin extends AdminModule
   public function getManage()
   {
     $sub_modules = [
-      ['name' => 'Index', 'url' => url([ADMIN, 'veronisa', 'index']), 'icon' => 'list', 'desc' => 'Index veronisa'],
+      ['name' => 'Index', 'url' => url([ADMIN, 'veronisa', 'data']), 'icon' => 'list', 'desc' => 'Index veronisa'],
       ['name' => 'Apotek Online', 'url' => url([ADMIN, 'veronisa', 'apotekonline']), 'icon' => 'medkit', 'desc' => 'Apotek Online veronisa'],
       ['name' => 'Log Apotek Online', 'url' => url([ADMIN, 'veronisa', 'logapotikonline']), 'icon' => 'file-text', 'desc' => 'Log Pengiriman Apotek Online'],
       ['name' => 'Mapping Obat', 'url' => url([ADMIN, 'veronisa', 'mappingobat']), 'icon' => 'exchange', 'desc' => 'Mapping Obat veronisa'],
@@ -52,6 +52,11 @@ class Admin extends AdminModule
   }
 
   public function anyIndex($page = 1)
+  {
+    redirect(url([ADMIN, 'veronisa', 'data']));
+  }
+
+  public function anyData($page = 1)
   {
     if (isset($_POST['submit'])) {
       if (!$this->db('mlite_veronisa')->where('nosep', $_POST['nosep'])->oneArray()) {
@@ -190,12 +195,12 @@ class Admin extends AdminModule
       $page,
       $totalRecords,
       $perpage,
-      url([ADMIN, 'veronisa', 'index', '%d?s=' . $phrase . '&start_date=' . $start_date . '&end_date=' . $end_date])
+      url([ADMIN, 'veronisa', 'data', '%d?s=' . $phrase . '&start_date=' . $start_date . '&end_date=' . $end_date])
     );
     $offset = $pagination->offset();
     $this->assign['pagination'] = $pagination->nav('pagination', '5');
     $this->assign['totalRecords'] = $totalRecords;
-    $this->assign['searchUrl'] = url([ADMIN, 'veronisa', 'index']);
+    $this->assign['searchUrl'] = url([ADMIN, 'veronisa', 'data']);
 
     // --- Query utama ---
     $query = $this->db()
@@ -281,7 +286,7 @@ class Admin extends AdminModule
     $this->core->addCSS(url('assets/jscripts/lightbox/lightbox.min.css'));
     $this->core->addJS(url('assets/jscripts/lightbox/lightbox.min.js'));
 
-    $this->assign['searchUrl'] =  url([ADMIN, 'veronisa', 'index', $page . '?s=' . $phrase . '&start_date=' . $start_date . '&end_date=' . $end_date]);
+    $this->assign['searchUrl'] =  url([ADMIN, 'veronisa', 'data', $page . '?s=' . $phrase . '&start_date=' . $start_date . '&end_date=' . $end_date]);
     return $this->draw('index.html', ['veronisa' => htmlspecialchars_array($this->assign)]);
   }
 
@@ -1474,7 +1479,7 @@ public function postHapusResepResponse()
   public function getBatal($id)
   {
     $delete = $this->db('mlite_veronisa')->where('no_rawat', $this->revertNorawat($id))->delete();
-    redirect(url([ADMIN, 'veronisa', 'index']));
+    redirect(url([ADMIN, 'veronisa', 'data']));
   }
 
   public function getPDF($id)
@@ -1913,7 +1918,7 @@ public function postHapusResepResponse()
   {
     if ($this->core->getUserInfo('role') != 'admin') {
         $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
-        redirect(url([ADMIN, 'veronisa', 'index']));
+        redirect(url([ADMIN, 'veronisa', 'data']));
     }
     $this->_addHeaderFiles();
     $this->assign['title'] = 'Pengaturan Modul veronisa';
@@ -1926,7 +1931,7 @@ public function postHapusResepResponse()
   {
     if ($this->core->getUserInfo('role') != 'admin') {
         $this->notify('failure', 'Anda tidak memiliki hak akses untuk halaman ini.');
-        redirect(url([ADMIN, 'veronisa', 'index']));
+        redirect(url([ADMIN, 'veronisa', 'data']));
     }
     foreach ($_POST['veronisa'] as $key => $val) {
       $this->settings('veronisa', $key, $val);
