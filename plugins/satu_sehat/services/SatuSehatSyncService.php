@@ -60,10 +60,25 @@ class SatuSehatSyncService
 
     $pipeline = $this->erm->buildResourceEntries($no_rawat);
     $entries = $pipeline['entries'];
-    $validation = $this->validator->validate($entries);
+
+    // Bila Encounter sudah pernah dibuat (alur lama), jangan dikirim ulang;
+    // rujuk ke Encounter yang sama agar tidak ditolak sebagai duplikat.
+    $encounterId = $this->legacyEncounterId($no_rawat);
+    if ($encounterId !== '') {
+      $localEncounterUuid = (string) ($pipeline['ctx']['uuid_encounter'] ?? '');
+      if ($localEncounterUuid !== '') {
+        $entries = $this->replaceRefs($entries, 'urn:uuid:' . $localEncounterUuid, 'Encounter/' . $encounterId);
+      }
+      $entries = array_values(array_filter($entries, function ($entry) {
+        return ($entry['resource']['resourceType'] ?? '') !== 'Encounter';
+      }));
+    }
+
+    $validation = $this->validator->validate($entries, $encounterId !== '');
     $result['warnings'] = $validation['warnings'];
 
     $bundle = $this->erm->buildTransactionBundle($no_rawat);
+    $bundle['entry'] = $entries;
     $requestJson = json_encode($bundle, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
     if (!$validation['valid']) {
@@ -106,7 +121,9 @@ class SatuSehatSyncService
       $this->mapping->registerCreatedResources($no_rawat, $parsed['created']);
       $ctx = $pipeline['ctx'];
       $save = ['status_kirim' => 'terkirim'];
-      if (!empty($parsed['created']['Encounter'][0])) {
+      if ($encounterId !== '') {
+        $save['encounter_id'] = $encounterId;
+      } elseif (!empty($parsed['created']['Encounter'][0])) {
         $save['encounter_id'] = (string) $parsed['created']['Encounter'][0];
       }
       $refPatient = (string) (($ctx['ref']['patient']) ?? '');
@@ -128,6 +145,39 @@ class SatuSehatSyncService
     }
 
     return $result;
+  }
+
+  /** Ambil ID Encounter dari tabel respons alur lama bila ada. */
+  private function legacyEncounterId($no_rawat)
+  {
+    try {
+      $stmt = $this->core->db()->pdo()->prepare(
+        'SELECT `id_encounter` FROM `mlite_satu_sehat_response` WHERE `no_rawat` = ? LIMIT 1'
+      );
+      $stmt->execute([(string) $no_rawat]);
+      $id = trim((string) $stmt->fetchColumn());
+      return $id !== '' ? $id : '';
+    } catch (\Throwable $e) {
+      return '';
+    }
+  }
+
+  /** Ganti referensi lokal (urn:uuid:...) secara rekursif. */
+  private function replaceRefs($value, $from, $to)
+  {
+    if ($from === '') {
+      return $value;
+    }
+    if (is_array($value)) {
+      foreach ($value as $k => $v) {
+        $value[$k] = $this->replaceRefs($v, $from, $to);
+      }
+      return $value;
+    }
+    if (is_string($value)) {
+      return str_replace($from, $to, $value);
+    }
+    return $value;
   }
 
   /**

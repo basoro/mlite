@@ -38,8 +38,14 @@ class DiagnosticReportBuilder
       $nama = (string) ($group['nm_perawatan'] ?? ($map['display'] ?? ($group['kd_jenis_prw'] ?? '')));
       $groupKey = ObservationBuilder::labGroupKey($group);
 
+      $result = self::resultReferences($ctx, 'observations_lab', $groupKey);
+      $basedOn = self::basedOnReference($ctx, (string) ($group['kd_jenis_prw'] ?? ''));
+      if (empty($result) || $basedOn === '') {
+        continue;
+      }
       $report = self::baseReport($ctx, 'laboratory', 'Laboratory', $map, $nama, $group);
-      $report['result'] = self::resultReferences($ctx, 'observations_lab', $groupKey);
+      $report['result'] = $result;
+      $report['basedOn'] = [['reference' => $basedOn]];
 
       $entries[] = SatuSehatBundleBuilder::entry($report);
     }
@@ -56,8 +62,16 @@ class DiagnosticReportBuilder
       $item = (array) $item;
       $map = (array) ($item['map'] ?? []);
       $nama = (string) ($item['nm_perawatan'] ?? ($map['display'] ?? ($item['kd_jenis_prw'] ?? '')));
+      $key = (string) ($item['kd_jenis_prw'] ?? '') . '@' . ($item['tgl_periksa'] ?? '') . '@' . ($item['jam'] ?? '');
+      $result = self::radResultReferences($ctx, $key);
+      $basedOn = self::basedOnReference($ctx, (string) ($item['kd_jenis_prw'] ?? ''));
+      if (empty($result) || $basedOn === '') {
+        continue;
+      }
 
       $report = self::baseReport($ctx, 'radiology', 'Radiology', $map, $nama, $item);
+      $report['result'] = $result;
+      $report['basedOn'] = [['reference' => $basedOn]];
       $hasil = trim((string) ($item['hasil'] ?? ''));
       if ($hasil !== '') {
         $report['conclusion'] = $hasil;
@@ -90,7 +104,7 @@ class DiagnosticReportBuilder
       'resourceType' => 'DiagnosticReport',
       'identifier' => [
         [
-          'system' => 'http://sys-ids.kemkes.go.id/erm-ralan/report/' . (string) ($ctx['organization_id'] ?? ''),
+          'system' => 'http://sys-ids.kemkes.go.id/diagnostic/' . (string) ($ctx['organization_id'] ?? '') . '/' . ($categoryCode === 'laboratory' ? 'lab' : 'rad'),
           'value' => (string) ($source['kd_jenis_prw'] ?? '') . '@' . ($source['tgl_periksa'] ?? '') . '@' . ($source['jam'] ?? ''),
         ],
       ],
@@ -131,5 +145,42 @@ class DiagnosticReportBuilder
       }
     }
     return $refs;
+  }
+
+  /** Referensi Observation hasil radiologi (identifier = kd@tgl@jam). */
+  private static function radResultReferences(array $ctx, $key)
+  {
+    $refs = [];
+    if ($key === '') {
+      return $refs;
+    }
+    foreach ((array) ($ctx['built']['observations_rad'] ?? []) as $entry) {
+      $value = (string) ($entry['resource']['identifier'][0]['value'] ?? '');
+      if ($value === $key) {
+        $refs[] = ['reference' => (string) ($entry['fullUrl'] ?? '')];
+      }
+    }
+    return $refs;
+  }
+
+  /** Referensi ServiceRequest (basedOn) dengan kd_jenis_prw sama. */
+  private static function basedOnReference(array $ctx, $kd)
+  {
+    if ($kd === '') {
+      return '';
+    }
+    $built = (array) ($ctx['built'] ?? []);
+    $lists = array_merge(
+      (array) ($built['servicerequests'] ?? []),
+      (array) ($built['servicerequests_lab'] ?? []),
+      (array) ($built['servicerequests_rad'] ?? [])
+    );
+    foreach ($lists as $entry) {
+      $value = (string) ($entry['resource']['identifier'][0]['value'] ?? '');
+      if ($value === $kd || strpos($value, '-' . $kd) !== false) {
+        return (string) ($entry['fullUrl'] ?? '');
+      }
+    }
+    return '';
   }
 }

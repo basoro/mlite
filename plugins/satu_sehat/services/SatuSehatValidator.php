@@ -13,7 +13,7 @@ class SatuSehatValidator
    * @param array $entries Entri hasil resource builder (fullUrl + resource).
    * @return array{valid:bool,errors:array<string>,warnings:array<string>}
    */
-  public function validate(array $entries)
+  public function validate(array $entries, $allowExistingEncounter = false)
   {
     $errors = [];
     $warnings = [];
@@ -103,7 +103,7 @@ class SatuSehatValidator
       }
     }
 
-    if ($encounters === 0) {
+    if ($encounters === 0 && !$allowExistingEncounter) {
       $errors[] = 'Bundle ERM wajib memuat minimal satu Encounter.';
     } elseif ($encounters > 1) {
       $warnings[] = 'Bundle memuat lebih dari satu Encounter (' . $encounters . ').';
@@ -163,9 +163,9 @@ class SatuSehatValidator
   /**
    * Validasi sebuah Bundle siap kirim (wrapper untuk isi entry).
    */
-  public function validateBundle(array $bundle)
+  public function validateBundle(array $bundle, $allowExistingEncounter = false)
   {
     $entries = is_array($bundle['entry'] ?? null) ? $bundle['entry'] : [];
-    return $this->validate($entries);
+    return $this->validate($entries, $allowExistingEncounter);
   }
 }

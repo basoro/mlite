@@ -56,13 +56,11 @@ class ProcedureBuilder
         'resourceType' => 'Procedure',
         'status' => 'completed',
         'category' => [
-          [
-            'coding' => [
-              [
-                'system' => 'http://snomed.info/sct',
-                'code' => '387713003',
-                'display' => 'Surgical procedure',
-              ],
+          'coding' => [
+            [
+              'system' => 'http://snomed.info/sct',
+              'code' => '387713003',
+              'display' => 'Surgical procedure',
             ],
           ],
         ],
@@ -137,12 +135,10 @@ class ProcedureBuilder
       'resourceType' => 'Procedure',
       'status' => 'completed',
       'category' => [
-        [
-          'coding' => [
-            ['system' => 'http://snomed.info/sct', 'code' => '409073007', 'display' => 'Education'],
-          ],
-          'text' => 'Education',
+        'coding' => [
+          ['system' => 'http://snomed.info/sct', 'code' => '409073007', 'display' => 'Education'],
         ],
+        'text' => 'Education',
       ],
       'code' => [
         'coding' => [

@@ -165,7 +165,7 @@ class ServiceRequestBuilder
           'resourceType' => 'ServiceRequest',
           'identifier' => [
             [
-              'system' => 'http://sys-ids.kemkes.go.id/erm-ralan/order/' . (string) ($ctx['organization_id'] ?? ''),
+              'system' => 'http://sys-ids.kemkes.go.id/servicerequest/' . (string) ($ctx['organization_id'] ?? ''),
               'value' => (string) ($permintaan['noorder'] ?? '') . '-' . (string) ($item['kd_jenis_prw'] ?? ''),
             ],
           ],
@@ -194,6 +194,7 @@ class ServiceRequestBuilder
             ? $auth->fhirTime((($permintaan['tgl_permintaan'] ?? '') . ' ' . ($permintaan['jam_permintaan'] ?? '')), true)
             : $occurrence,
           'requester' => ['reference' => (string) (($ctx['ref'] ?? [])['practitioner'] ?? '')],
+          'performer' => [['reference' => (string) (($ctx['ref'] ?? [])['practitioner'] ?? '')]],
         ];
 
         $diagnosaKlinis = trim((string) ($permintaan['diagnosa_klinis'] ?? ''));

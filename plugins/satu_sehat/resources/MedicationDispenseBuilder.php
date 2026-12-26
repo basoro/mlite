@@ -99,10 +99,7 @@ class MedicationDispenseBuilder
       $requestRef = MedicationRequestBuilder::ensureRequest($ctx, $item, $medicationRef, $handedOver, $extra, $map);
       $dispense['authorizingPrescription'] = [['reference' => $requestRef]];
 
-      // Nomor batch memakai elemen batch.lotNumber bawaan FHIR.
-      if (trim((string) ($item['no_batch'] ?? '')) !== '') {
-        $dispense['batch'] = ['lotNumber' => (string) $item['no_batch']];
-      }
+      // Elemen batch tidak diizinkan profil SATUSEHAT; nomor batch tidak dikirim.
 
       $entries[] = SatuSehatBundleBuilder::entry($dispense);
     }

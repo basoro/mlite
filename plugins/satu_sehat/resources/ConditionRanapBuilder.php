@@ -33,13 +33,16 @@ class ConditionRanapBuilder
   /**
    * Keluhan utama -> Condition kategori chief-complaint (sistem terminology.kemkes.go.id).
    */
-  public static function buildChiefComplaints(array $ctx): array
+  public static function buildChiefComplaints(array $ctx, $fallback = false): array
   {
     $emr = (array) ($ctx['emr'] ?? []);
     $pemeriksaan = (array) ($emr['pemeriksaan'] ?? []);
     $keluhan = trim((string) ($pemeriksaan['keluhan'] ?? ''));
     if ($keluhan === '') {
-      return [];
+      if (!$fallback) {
+        return [];
+      }
+      $keluhan = 'Tidak ada keluhan utama tercatat';
     }
 
     $condition = [

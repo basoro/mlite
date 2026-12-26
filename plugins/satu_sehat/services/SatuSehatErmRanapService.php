@@ -277,6 +277,11 @@ class SatuSehatErmRanapService extends SatuSehatErmRalanService
       ];
     }
 
+    $this->applyRmeFinal($result, $no_rawat, [
+      'tgl' => (string) ($p['tgl_perawatan'] ?? ''),
+      'jam' => (string) ($p['jam_rawat'] ?? ''),
+    ]);
+
     // ---- Laboratorium (BAB 10a) ----
     foreach ($this->fetchAll(
       'SELECT l.*, j.nm_perawatan FROM periksa_lab l
@@ -548,6 +553,12 @@ class SatuSehatErmRanapService extends SatuSehatErmRalanService
     // ref rasional klinis sudah deterministik dari buildContext().
     $conditionsDx = ConditionRanapBuilder::buildDiagnoses($ctx);
     $ctx['built']['conditions_dx'] = $conditionsDx;
+    if (empty($conditionsCc) && empty($conditionsDx)) {
+      // ERM hanya berisi Encounter: tetap buat Condition agar Encounter.diagnosis
+      // (rule 10457) terpenuhi.
+      $conditionsCc = ConditionRanapBuilder::buildChiefComplaints($ctx, true);
+      $ctx['built']['conditions_cc'] = $conditionsCc;
+    }
 
     $encounter = EncounterRanapBuilder::build($ctx);
 

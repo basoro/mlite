@@ -60,12 +60,10 @@ class ProcedureIgdBuilder
         'resourceType' => 'Procedure',
         'status' => 'completed',
         'category' => [
-          [
-            'coding' => [
-              ['system' => 'http://snomed.info/sct', 'code' => '373110003', 'display' => 'Emergency procedure'],
-            ],
-            'text' => 'Prosedur emergensi',
+          'coding' => [
+            ['system' => 'http://snomed.info/sct', 'code' => '373110003', 'display' => 'Emergency procedure'],
           ],
+          'text' => 'Prosedur emergensi',
         ],
         'code' => ['coding' => $coding, 'text' => $nama !== '' ? $nama : $kode],
         'subject' => [
@@ -116,10 +114,8 @@ class ProcedureIgdBuilder
       'resourceType' => 'Procedure',
       'status' => 'not-done',
       'category' => [
-        [
-          'coding' => [
-            ['system' => 'http://snomed.info/sct', 'code' => '103693007', 'display' => 'Diagnostic procedure'],
-          ],
+        'coding' => [
+          ['system' => 'http://snomed.info/sct', 'code' => '103693007', 'display' => 'Diagnostic procedure'],
         ],
       ],
       'code' => [

@@ -25,7 +25,7 @@ class ConditionBuilder
   /**
    * Keluhan utama dari pemeriksaan_ralan.keluhan (BAB 3).
    */
-  public static function buildChiefComplaints(array $ctx): array
+  public static function buildChiefComplaints(array $ctx, $fallback = false): array
   {
     $emr = (array) ($ctx['emr'] ?? []);
     $pemeriksaan = (array) ($emr['pemeriksaan'] ?? []);
@@ -39,7 +39,10 @@ class ConditionBuilder
       $keluhan = trim((string) ($pemeriksaan['penilaian'] ?? ''));
     }
     if ($keluhan === '') {
-      return [];
+      if (!$fallback) {
+        return [];
+      }
+      $keluhan = 'Tidak ada keluhan utama tercatat';
     }
 
     $condition = [

@@ -31,6 +31,18 @@ class ConditionIgdBuilder
     ];
   }
 
+  /** Condition cadangan bila ERM hanya berisi Encounter (tanpa diagnosis/keluhan). */
+  public static function buildFallback(array $ctx): array
+  {
+    $coding = [[
+      'system' => 'http://snomed.info/sct',
+      'code' => '386661006',
+      'display' => 'Chief complaint',
+    ]];
+    $condition = self::condition($ctx, $coding, 'Tidak ada keluhan utama tercatat');
+    return [SatuSehatBundleBuilder::entry($condition)];
+  }
+
   /** Diagnosis awal (Admission diagnosis) dari triase IGD. */
   public static function buildDiagnosisAwal(array $ctx): array
   {

@@ -235,6 +235,12 @@ class SatuSehatErmIgdService extends SatuSehatErmRalanService
     $ctx['built']['conditions_awal'] = $conditionsAwal;
     $ctx['built']['conditions_kerja'] = $conditionsKerja;
     $ctx['built']['conditions_banding'] = $conditionsBanding;
+    if (empty($conditionsAwal) && empty($conditionsKerja) && empty($conditionsBanding)) {
+      // ERM hanya berisi Encounter: tetap buat Condition agar Encounter.diagnosis
+      // (rule 10457) terpenuhi.
+      $conditionsAwal = ConditionIgdBuilder::buildFallback($ctx);
+      $ctx['built']['conditions_awal'] = $conditionsAwal;
+    }
     $ctx['built']['conditions'] = array_merge($conditionsAwal, $conditionsKerja, $conditionsBanding);
     $ctx['built']['conditions_dx'] = array_merge($conditionsKerja, $conditionsBanding);
 

@@ -59,6 +59,7 @@ plugins/website_ausy
 plugins/rsgmgha
 plugins/pasien_galleries
 # plugins/log_antrian_taskid
+plugins/satu_sehat_pro
 
 mobile-react/node_modules
 frontend-react/node_modules

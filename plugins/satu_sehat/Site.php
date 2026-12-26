@@ -8,6 +8,7 @@ class Site extends SiteModule
 {
     public function routes()
     {
+        $this->route('satu-sehat/ping', 'pingAutoSend');
         $this->route('satu-sehat/encounter/(:any)', 'forwardEncounter');
         $this->route('satu-sehat/condition/(:any)', 'forwardCondition');
         $this->route('satu-sehat/observation/(:any)/(:any)', 'forwardObservation');
@@ -28,6 +29,17 @@ class Site extends SiteModule
         $this->route('satu-sehat/forward-norawat', 'forwardByNoRawat');
         $this->route('satu-sehat/forward-tanggal/(:any)', 'forwardByDate');
         $this->route('satu-sehat/forward-tanggal', 'forwardByDate');
+    }
+
+    public function pingAutoSend()
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'status' => 'ok',
+            'plugin' => 'satu_sehat',
+            'time' => date('Y-m-d H:i:s'),
+        ], JSON_UNESCAPED_SLASHES);
+        exit();
     }
 
     public function forwardEncounter($no_rawat = null)

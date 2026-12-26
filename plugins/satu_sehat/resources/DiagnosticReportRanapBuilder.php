@@ -127,6 +127,10 @@ class DiagnosticReportRanapBuilder
         $report['conclusionCode'] = [$conclusion];
       }
 
+      if (empty($report['result']) || empty($report['basedOn'])) {
+        continue;
+      }
+
       $entries[] = SatuSehatBundleBuilder::entry($report);
     }
 
@@ -211,6 +215,10 @@ class DiagnosticReportRanapBuilder
           $report['basedOn'] = [['reference' => (string) ($entry['fullUrl'] ?? '')]];
           break;
         }
+      }
+
+      if (empty($report['result']) || empty($report['basedOn'])) {
+        continue;
       }
 
       $entries[] = SatuSehatBundleBuilder::entry($report);

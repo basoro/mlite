@@ -113,9 +113,9 @@ class ObservationBuilder
         'code' => [
           'coding' => [
             [
-              'system' => 'http://snomed.info/sct',
-              'code' => '248240008',
-              'display' => 'Glasgow coma scale',
+              'system' => 'http://loinc.org',
+              'code' => '67775-7',
+              'display' => 'Level of responsiveness',
             ],
           ],
           'text' => 'Tingkat Kesadaran',

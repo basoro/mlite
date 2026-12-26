@@ -11,6 +11,7 @@ use Plugins\Satu_Sehat\Resources\MedicationBuilder;
 use Plugins\Satu_Sehat\Resources\MedicationDispenseBuilder;
 use Plugins\Satu_Sehat\Resources\MedicationRequestBuilder;
 use Plugins\Satu_Sehat\Resources\ObservationBuilder;
+use Plugins\Satu_Sehat\Resources\ObservationRanapBuilder;
 use Plugins\Satu_Sehat\Resources\ProcedureBuilder;
 use Plugins\Satu_Sehat\Resources\QuestionnaireResponseBuilder;
 use Plugins\Satu_Sehat\Resources\ServiceRequestBuilder;
@@ -108,6 +109,122 @@ class SatuSehatErmRalanService
   protected function kptlMap($kode)
   {
     return $this->mapping->kptlMap($kode);
+  }
+
+  /**
+   * Data final RME Pro untuk kunjungan ini (adapter baca). Null bila belum ada
+   * lembar "Resume Medis untuk Klaim & Satu Sehat" yang final.
+   */
+  protected function rmeFinal($no_rawat)
+  {
+    try {
+      if (!class_exists('\\Plugins\\Rme_Pro\\Src\\RmeIntegration')) {
+        return null;
+      }
+      return \Plugins\Rme_Pro\Src\RmeIntegration::getFinalData($this->pdo(), (string) $no_rawat);
+    } catch (\Throwable $e) {
+      return null;
+    }
+  }
+
+  /**
+   * Timpa diagnosis, tindakan, dan resume dengan data final RME Pro bila ada.
+   * Tabel lama tidak diubah; ini hanya lapisan baca.
+   */
+  protected function applyRmeFinal(array &$result, $no_rawat, array $waktu = [])
+  {
+    $rme = $this->rmeFinal($no_rawat);
+    if ($rme === null) {
+      return;
+    }
+    $tgl = (string) ($waktu['tgl'] ?? ($result['pemeriksaan']['tgl_perawatan'] ?? ''));
+    $jam = (string) ($waktu['jam'] ?? ($result['pemeriksaan']['jam_rawat'] ?? ''));
+    if (!empty($rme['diagnosa_items'])) {
+      $result['diagnosa_items'] = $rme['diagnosa_items'];
+      $result['diagnosa'] = [];
+      foreach ($rme['diagnosa_items'] as $item) {
+        $result['diagnosa'][] = [
+          (string) ($item['prioritas'] ?? ''),
+          (string) ($item['kode'] ?? ''),
+          (string) ($item['nama'] ?? ''),
+          (string) (($item['status_penyakit'] ?? '') !== '' ? $item['status_penyakit'] : ($item['status'] ?? '')),
+        ];
+      }
+    }
+    if (!empty($rme['tindakan_items'])) {
+      $result['tindakan_items'] = [];
+      $result['tindakan'] = [];
+      foreach ($rme['tindakan_items'] as $item) {
+        $tglItem = trim((string) ($item['tgl'] ?? ''));
+        $jamItem = trim((string) ($item['jam'] ?? ''));
+        if ($tglItem === '') {
+          $tglItem = $tgl;
+        }
+        if ($jamItem === '') {
+          $jamItem = $jam;
+        }
+        $row = [
+          'sumber' => 'tindakan',
+          'kode' => (string) ($item['kode'] ?? ''),
+          'nama' => (string) ($item['nama'] ?? ''),
+          'tgl' => $tglItem,
+          'jam' => $jamItem,
+          'map' => (array) ($item['map'] ?? []),
+        ];
+        $result['tindakan_items'][] = $row;
+        $result['tindakan'][] = [
+          'TINDAKAN',
+          (string) ($item['kode'] ?? ''),
+          (string) ($item['nama'] ?? ''),
+          trim($tglItem . ' ' . $jamItem),
+        ];
+      }
+    }
+    foreach ((array) ($rme['prosedur'] ?? []) as $p) {
+      $kode = trim((string) ($p['kode'] ?? ''));
+      if ($kode === '') {
+        continue;
+      }
+      $exists = false;
+      foreach ($result['tindakan_items'] as $it) {
+        if (($it['sumber'] ?? '') === 'icd9' && (string) ($it['kode'] ?? '') === $kode) {
+          $exists = true;
+          break;
+        }
+      }
+      if ($exists) {
+        continue;
+      }
+      $result['tindakan_items'][] = [
+        'sumber' => 'icd9',
+        'kode' => $kode,
+        'nama' => (string) ($p['deskripsi_panjang'] ?? ''),
+        'prioritas' => (int) ($p['prioritas'] ?? 0),
+        'tgl' => $tgl,
+        'jam' => $jam,
+      ];
+      $result['tindakan'][] = [
+        'ICD9',
+        $kode,
+        (string) ($p['deskripsi_panjang'] ?? ''),
+        trim($tgl . ' ' . $jam),
+      ];
+    }
+    $resume = (array) ($rme['resume'] ?? []);
+    if (trim((string) ($resume['keluhan_utama'] ?? '')) !== '') {
+      $result['pemeriksaan']['keluhan'] = trim((string) $resume['keluhan_utama']);
+    }
+    if (trim((string) ($resume['instruksi_pulang'] ?? '')) !== '') {
+      $result['pemeriksaan']['rtl'] = trim((string) $resume['instruksi_pulang']);
+    }
+    if (!empty($rme['diagnosa_items']) && trim((string) ($result['pemeriksaan']['penilaian'] ?? '')) === '') {
+      $result['pemeriksaan']['penilaian'] = (string) ($resume['diagnosa_utama'] ?? '');
+    }
+    $result['rme_final'] = [
+      'submission_id' => (int) ($rme['submission_id'] ?? 0),
+      'tte_at' => (string) ($rme['tte_at'] ?? ''),
+      'warnings' => (array) ($rme['warnings'] ?? []),
+    ];
   }
 
   // ==================================================================
@@ -276,6 +393,8 @@ class SatuSehatErmRalanService
         trim((string) (($item['tgl'] ?? '') . ' ' . ($item['jam'] ?? ''))),
       ];
     }
+
+    $this->applyRmeFinal($result, $no_rawat);
 
     // ---- Laboratorium (BAB 10a) ----
     foreach ($this->fetchAll(
@@ -493,6 +612,11 @@ class SatuSehatErmRalanService
     // Urutan build penting: referensi antar resource diambil dari ctx['built'].
     $conditionsCc = ConditionBuilder::buildChiefComplaints($ctx);
     $conditionsDx = ConditionBuilder::buildDiagnoses($ctx);
+    if (empty($conditionsCc) && empty($conditionsDx)) {
+      // ERM hanya berisi Encounter: tetap buat Condition agar Encounter.diagnosis
+      // (rule 10457) terpenuhi.
+      $conditionsCc = ConditionBuilder::buildChiefComplaints($ctx, true);
+    }
     $ctx['built']['conditions'] = array_merge($conditionsCc, $conditionsDx);
     $ctx['built']['conditions_dx'] = $conditionsDx;
 
@@ -502,6 +626,8 @@ class SatuSehatErmRalanService
     $obsLab = ObservationBuilder::buildLabObservations($ctx);
     $ctx['built']['observations'] = array_merge($obsVital, $obsLab);
     $ctx['built']['observations_lab'] = $obsLab;
+    $obsRad = ObservationRanapBuilder::buildRadiologyResults($ctx);
+    $ctx['built']['observations_rad'] = $obsRad;
 
     $allergy = AllergyIntoleranceBuilder::build($ctx);
     $procedures = ProcedureBuilder::build($ctx);
@@ -524,12 +650,12 @@ class SatuSehatErmRalanService
     $groups = [
       'encounter' => $encounter,
       'condition' => array_merge($conditionsCc, $conditionsDx),
-      'observation' => array_merge($obsVital, $obsLab),
+      'observation' => array_merge($obsVital, $obsLab, $obsRad),
       'allergy' => $allergy,
       'procedure' => $procedures,
       'care_plan' => $carePlans,
       'laboratory' => array_merge($srLab, $obsLab, $drLab),
-      'radiology' => array_merge($srRad, $drRad),
+      'radiology' => array_merge($srRad, $obsRad, $drRad),
       'medication' => array_merge($medications, $medRequests, $medDispenses, $questionnaires),
       'clinical_impression' => $clinicalImpressions,
     ];
